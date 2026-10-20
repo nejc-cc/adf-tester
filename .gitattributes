@@ -1,0 +1,9 @@
+# KiCad and CAD files: keep line endings exactly as KiCad writes them
+*.kicad_pcb -text
+*.kicad_sch -text
+*.kicad_pro -text
+*.kicad_mod -text
+*.kicad_sym -text
+*-lib-table -text
+*.step -text
+*.stp -text

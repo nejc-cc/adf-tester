@@ -1,0 +1,206 @@
+# ADF tester – merilnik časa zatemnitve varilnega filtra
+
+Meri, kako hitro avtomatski varilni filter (ADF) preklopi iz svetlega v temno stanje
+(cilj: ločljivost ~µs pri preklopu reda 70 µs, razpon do DIN 2 → DIN 12 ≈ 19 000×).
+
+## Arhitektura
+
+```
+IR LED ──► senzorji ADF            bela LED ──► [ ADF ] ──► BPW21 ─► TIA (x1) ─► SIG_LO ─┐
+  ▲                                                                    └► x101 ─► SIG_HI ─┤
+  │ IR_TRIG                                                                               ▼
+Raspberry Pi Pico (RP2040): ADC + DMA 2 kanala (~250 kS/s/kanal), povprečenje N meritev
+  │ UART
+ESP32: web vmesnik (graf krivulje), izvoz CSV / XLSX / PDF v brskalniku
+```
+
+## Strojna oprema – `hardware/`
+
+| Datoteka | Opis |
+|---|---|
+| `ADF_tester.kicad_pro`, `ADF_tester.kicad_sch` | KiCad 10 projekt, ena stran A3 |
+| `ADF_tester.pdf` | izvoz sheme |
+| `fp-lib-table` | projektna knjižnica `project_parts` → `../libraries/footprints/project_parts.pretty` |
+
+ERC: **0 napak, 0 opozoril.** Odtisi so iz standardne knjižnice KiCad, razen WAGO 254
+(`libraries/`, prevzeto iz projekta ESP32 CAN, kjer je preverjen na izdelani plošči;
+3D model WAGO 254-846 je CC BY-ND 4.0, uporabljen nespremenjen).
+
+### Bloki na shemi
+- **Napajanje 5 V** – J1 = 2× WAGO 254-846 (pin 1 +5V, pin 2 GND) + končna ploščica 254-400, PTC varovalka 2 A, TVS SMAJ5.0A (zaščita pred obrnjeno polariteto skupaj s PTC), 470 µF.
+  Ločen nizkošumni LDO **LP5907-3.3** (+3.3VA) za analogni del.
+- **Fotodioda + TIA** – BPW21 → OPA365 (TIA, Rf 27k ‖ 15p; z U9 še 3k ‖ 47p) → SIG_LO.
+  Drugi OPA365 ×101 → SIG_HI. Tretji OPA365 kot pufer VBIAS ≈ 97 mV (izhod nikoli ne sede na 0 V).
+  Testne točke TP1–TP5 za osciloskop.
+- **Raspberry Pi Pico** – napajanje VSYS prek Schottky diode (USB in 5 V lahko hkrati),
+  ADC_VREF = 3,0 V (LM4040), ADC filtri 1k/1n, NTC (J4) za temperaturo **kasete ADF**
+  (hitrost tekočega kristala je močno odvisna od temperature; EN 379 meri pri −5, 23 in 55 °C).
+- **Zaslon Nextion** – NX4832K035 (3,5", 480×320, dotik) na **J10** (JST XH 4-pin, v vrstnem redu konektorja na Nextionu):
+  1 = +5V, 2 = TX Nextiona → ESP32 GP7 (RX2), 3 = RX Nextiona ← ESP32 GP8 (TX2), 4 = GND.
+  Level shifter ni potreben: TX Nextiona je 3,3 V, RX je 5 V toleranten. Pred prvim priklopom izmeri TX v mirovanju (~3,3 V).
+  Napaja se s +5V plošče (do nekaj sto mA), ne prek modula ESP32. Napajalnik naj ima ≥ 2,5 A, če gre bela LED na maksimum.
+- **Temperatura okolice** – Qwiic/STEMMA QT konektor **J9 na ESP32** (GP4 = SDA, GP5 = SCL, pull-up R30/R31 4,7k)
+  za SHT45 (temperatura + vlaga) ali TMP117. Napaja ga 3,3 V iz LDO na modulu ESP32, ne Picov 3V3, da ne moti ADC_VREF.
+  Senzor naj bo na kablu, stran od Q3 in R16, ki se grejeta. J7 (Pico I2C0, GP8/GP9) ostane kot rezerva.
+  **GNDA** (analogna masa ADC) je povezana z GND samo prek Picovega pina AGND.
+- **ESP32-S3-Zero (U10) na plošči** – Waveshare, na ženskih letvicah 2× 1×9 (snemljiv, USB-C za programiranje).
+  Napaja se s +5 V prek Schottky diode **D5 (1N5819HW, SOD-123)**, ker ima modul USB VBUS zvezan neposredno na pin 5V
+  (brez diode) – brez D5 bi USB-C med programiranjem napajal celo ploščo oz. bi se napajalnik in USB „tepla“.
+  Na pinu 5V je zato ~4,45–4,7 V; 3,3 V naredi LDO na modulu (ME6217C33, 800 mA, padec ≤ ~0,3 V pri 250 mA), kar je dovolj.
+  Dodatni regulator (LD29150) ni potreben.
+  Povezave: GP13 = RX1 ← Pico TX, GP12 = TX1 → Pico RX, GP11 = READY (vhod), GP10 = START (prek R20),
+  GP6 = ESP_RUN (reset Pica prek Q1), GP4/GP5 = SDA/SCL (Qwiic J9), 3V3 modula → J9, GP7/GP8 = RX2/TX2 (Nextion J10).
+  UART0 (GP43/44) je namenoma prost, ker ROM ob zagonu tja izpiše sporočila.
+- **Začetek meritve** – SMD tipka SW1, tipka na ohišju (J8, JST XH) **ali** ESP32 (GP10 prek R20 1k); vse vzporedno na GP3, aktivno nizko.
+  ESP32 lahko meritev sproži tudi z ukazom po UART (gumb „Meri“ na spletni strani), brez te linije.
+- **Samodejni preklop ojačanja (U9, TMUX1101)** – GAIN_LO (GP12) vklopi vejo 3k ‖ 47p vzporedno z 27k ‖ 15p:
+  GAIN_LO = 0 → Rf 27k (šibka svetloba, do ~100 µA, ~300–390 kHz), GAIN_LO = 1 → Rf ≈ 2,7k (močna svetloba, ~1 mA, ~950 kHz).
+  FW izmeri svetlo stanje in izbere območje (cilj: TP1 ~2–2,8 V). Privzeto (R29 pull-down) je visoko ojačanje.
+  TMUX1101 ima 3 pA uhajanja, zato ne pokvari meritve pri nA. Prej je bil tu ročni mostiček JP1.
+- **IR LED – nastavljiv tokovni ponor** – OPA365 (U8) + SI2300DS (Q2) + 1 Ω (R23): tok = V(IR_LEVEL)/1 Ω = 0–300 mA.
+  IR_LEVEL je PWM (~100 kHz, GP13) skozi RC (R24/R26/C26, 0–0,3 V). IR_TRIG sklene Q5 (zaporedno stikalo na nastavitvi);
+  C12/R10 strojno omejita impulz na ~20 ms. TP4 = tok IR (1 V/A), prikladno za osciloskop in za točen t0.
+  Uporaba: prag občutljivosti ADF in odvisnost časa preklopa od jakosti bliska. 2 LED zaporedno; pri >200 mA le kratki impulzi.
+- **Bela LED** – linearni tokovni ponor (MCP6001 + IRLR024N + 0,47 Ω), brez PWM, nastavljivo 175–940 mA z RV1,
+  privzeto ugasnjena (WLED_OFF).
+
+### Pico GPIO
+| GPIO | Funkcija | GPIO | Funkcija |
+|---|---|---|---|
+| GP0 | UART TX → ESP32 | GP8 / GP9 | I2C0 SDA / SCL (Qwiic J7, rezerva) |
+| GP1 | UART RX ← ESP32 | GP26 / ADC0 | NTC (kaseta ADF) |
+| GP2 | READY → ESP32 | GP27 / ADC1 | SIG_LO (×1) |
+| GP3 | START (SW1 ali ESP32, aktivno 0, notranji pull-up) | GP28 / ADC2 | SIG_HI (×101) |
+| GP4 | IR_TRIG (1 = IR vklopljen) | GP12 | GAIN_LO (1 = nizko ojačanje) |
+| GP5 | WLED_OFF (1 = ugasnjena) | GP13 | IR_LEVEL (PWM ~100 kHz) |
+| GP23 (interno) | = 1 → PWM način regulatorja (manj šuma) | | |
+
+## Kaj še potrebuješ (poleg Pica, ESP32 in BPW21)
+
+### Na plošči (ključni deli, zaloga TME 19. 10. 2026)
+| Del | Kos | TME | Opomba |
+|---|---|---|---|
+| OPA365AIDBVR | 4 | 2638 kos, 1,84 € | TIA, ×101, VBIAS, IR ponor |
+| TMUX1101DBVR | 1 | 162 kos, 1,64 € | preklop ojačanja TIA |
+| LP5907MFX-3.3/NOPB | 1 | 1554 kos, 0,54 € | analogni 3,3 V |
+| LM4040D30IDBZR | 1 | **samo 20 kos**, 0,99 € | ADC referenca |
+| MCP6001T-I/OT | 1 | 944 kos, 0,25 € | tokovni ponor LED |
+| IRLR024NTRPBF | 1 | 10225 kos, 0,62 € | D-PAK, ~1,2 W |
+| SI2300DS-T1-GE3 | 1 | 3604 kos | IR tokovni ponor (AO3400A ni naročljiv) |
+| 2N7002 (npr. 2N7002-DIO) | 3 | na zalogi | Q1, Q4, Q5 |
+| SS14 (npr. SS14-TSC) | 2 | 213 kos | |
+| 1N5819HW-7-F | 1 | 21749 kos, 0,33 € | D5, napajanje ESP32 (SOD-123) |
+| SMAJ5.0A (npr. SMAJ5.0A-BOU) | 1 | 116 kos | |
+| MF-MSMF200-2 | 1 | **samo 9 kos** | PTC 1812, 2 A |
+| BLM21PG221SN1D | 1 | na zalogi | feritna perla |
+| Bourns 3296W-1-502LF | 1 | 2728 kos, 1,68 € | večobratni trimer 5k |
+| WAGO 254-846 + 254-400 | 2 + 1 | na zalogi | +5V in GND, končna ploščica na strani pina 1 |
+| JST XH 2-pin (B2B-XH-A) | 4 | – | LED, IR, NTC, tipka na ohišju |
+| JST XH 4-pin (B4B-XH-A) | 1 | – | J10 Nextion (sprejme tudi Dupont vtičnice originalnega kabla) |
+| C&K PTS645 SMD 6×6 | 1 | – | SW1 (odtis SW_SPST_PTS645Sx43SMTR92) |
+| Ženska letvica 1×9, 2,54 mm | 2 | – | podnožje za ESP32-S3-Zero |
+| JST SH 4-pin pokončni (BM04B-SRSS-TB) | 2 | na zalogi | Qwiic I2C: J7 (Pico) in J9 (ESP32), SMD, kabel od zgoraj |
+| Pasivni deli 0805, 2× 2512, elektroliti | – | – | glej BOM v KiCad |
+
+C9, C10, C17, C18, C25 morajo biti **C0G/NP0**. 2512: R11 (3R3), R16 (0R47), R23 (1R).
+
+### Izven plošče
+- **Bela LED** 1–3 W na alu zvezdi + hladilnik (+ po želji leča za zbiranje svetlobe na BPW21).
+- **IR LED** 2× TSAL6100 (940 nm, ±10°) ali SFH 4550 (860 nm, zelo ozek snop ±3°).
+- **NTC 10k** (npr. NTCLE100E3103JB0) – pritrjen ob kaseto ADF.
+- **Senzor okolice**: Qwiic/STEMMA QT modul SHT45 ali TMP117 na J9 (ESP32) + Qwiic kabel.
+- **Zaslon**: Nextion NX4832K035 na J10 (kabel 4-pin XH ali originalni kabel z Dupont vtičnicami).
+- **Napajalnik 5 V / ≥ 2 A**, kabli z JST XH konektorji.
+- **Temna škatla / držalo**: bela LED + IR LED pred kaseto ADF, plošča z BPW21 takoj za njo,
+  zaslonka pred BPW21, bela LED zasenčena od senzorjev ADF.
+- Priporočeno: osciloskop za prvi zagon (TP1, TP2, TP4, TP5 = GND).
+
+## Preverjeno po izkušnjah iz projekta ESP32 CAN
+- **Polarnost** (iz netliste, ne iz simbola): D1 K→+5V, D2 A→+5V / K→VSYS, D4 K→gate / A→GND,
+  D3 (BPW21) A→GND / K→TIA, elektroliti + na +5V, SOT-23 FET 1=G 2=S 3=D, D-PAK 1=G 2=D 3=S. ✔
+  **BPW21: jeziček na ohišju = katoda** (ams-OSRAM datasheet, „Package marking: Cathode“).
+  KiCadov par simbol/odtis ima jeziček pri pinu 1 = anodi, kar je narobe. Zato sta v `TO-5-2_Window_LargePads` jeziček
+  (sitotisk, Fab, courtyard, 3D) in oznaka `K` pri padu 2 (K → TIA). Diodo vstavi z jezičkom ob oznaki `K`.
+  Pred spajkanjem jo preveri z multimetrom (dioda test, okence pokrito): ~0,5 V, ko je rdeča sonda na anodi. ✔
+- **Senzor BPW21 (ams-OSRAM, TME: BPW21-O)** – V(λ) filter je pravi za EN 379, ki DIN definira s svetlobno prepustnostjo.
+  Hitrost 1,5 µs je dovolj, ker je ADC (2–4 µs) počasnejši in maske preklapljajo v 30–100 µs.
+  Pri 850–1000 nm ima še ~10–14 % občutljivosti, vendar je nosilec zasnovan tako, da IR ne pride ne skozi kaseto ne okoli nje.
+  FW vseeno lahko posname kontrolni posnetek samo z IR (bela LED ugasnjena) in opozori, če je IR presluh nad šumom.
+
+  Alternativa v istem ohišju je Vishay BPW21R (420–675 nm), vendar pred zamenjavo preveri njeno kapacitivnost in hitrost.
+  V svetlem stanju ciljaj na 0,3–1 mA fotokoka; občutljivost med kosi se razlikuje do 3×.
+- **Napajalni scenariji**
+  - samo 5 V na J1: deluje vse (Pico prek D2 → VSYS);
+  - samo USB na Picu: deluje le Pico (programiranje), analogni del, LED in ESP32 so brez napajanja – namenoma (D2 blokira povratno napajanje);
+  - ESP32 na svojem USB, plošča brez napajanja: ESP32 TX napaja Pico prek zaščitnih diod GPIO1 → pri programiranju ESP32 naj bo plošča pod napetostjo;
+  - ESP32-S3-Zero nima diode med USB VBUS in pinom 5V (preverjeno v Waveshare shemi) → D5 na plošči; USB-C na ESP32 in napajalnik sta lahko priklopljena hkrati.
+- **Stanja ob zagonu**: WLED_OFF ima pull-up (LED ugasnjena), IR je kapacitivno sklopljen (ne more ostati vklopljen), RUN ima pull-down na vratih Q1, START ima notranji pull-up (ESP32 naj ga vodi kot open-drain). ✔
+- **Moč uporov**: R16 0,42 W v 2512; R11 0,3 W in R23 0,09 W med impulzom pri 300 mA (2512); ostali < 0,05 W. ✔
+
+## PCB – kontrolni seznam
+**Izdelava (JLCPCB, po izkušnjah iz projekta ESP32 CAN)**
+- 2 sloja z neprekinjeno maso spodaj zadostujeta; 4 sloji (Sig/GND/PWR/Sig) so boljši za TIA in pri JLC poceni. HASL je dovolj (ni fine pitch), ENIG po želji.
+- Če naročaš montažo (PCBA): **Part Placement Confirmation = Yes**; 3D predogled po uploadu ni prava postavitev.
+  JLC je SOT-23 in JST obračal za 180°, SOIC za +90° → vse preveri v potrditvi postavitve.
+  JLC montira iz LCSC (ne TME) → v BOM dodaj stolpec „LCSC Part #“. Ročno spajkane dele daj v ločen BOM/CPL.
+- JLC doda tehnološke robove, če so SMD deli tik ob robu; namerni izrezi na Edge.Cuts → napiši v Remark.
+- Uvoz v SLO (DHL): IOSS pokrije DDV, od 1. 7. 2026 še carina 3 € na tarifno oznako.
+
+**KiCad 10**
+- Osnovna pravila so v `.kicad_pro` (board.design_settings.rules), net classes v `net_settings`; napolni seznam `track_widths`.
+- Lastna pravila v `.kicad_dru`: ena napačna lastnost pokvari celo datoteko; `kicad-cli pcb drc` jo **tiho** preskoči → preveri s „kanarčkom“.
+- Za R16, Q3 in J1 uporabi `zone_connection solid` (brez thermal reliefov) zaradi toka ~1 A.
+- U8/Q2/R23 (IR ponor): kratka zanka, R23 s Kelvinovo povezavo do R27; C25 po potrebi prilagodi (hitrost/stabilnost).
+- Pred DRC in gerberji ponovno zalij cone (B); `kicad-cli pcb export gerbers --check-zones`.
+- JLC: steza/razmik 0,10 mm, via 0,15 mm, PTH obroček ≥ 0,20 mm. Gerberji: Protel končnice, brez X2, format 4.6; drill Excellon mm, PTH/NPTH ločeno.
+- Vzorec skripte za izvoz: `T:\Dropbox\KiCadPlayground\ESP32 CAN tunnel sniffer solarfocus emulator\fab\make_fab.py`.
+
+**Postavitev**
+- TIA: vozlišče −IN pri U2 čim krajše (BPW21, R3/C9, R4/C10 in U9 tik ob U2); okoli njega **guard ring na potencialu VBIAS**;
+  krmilna linija GAIN_LO naj ne teče ob vozlišču −IN;
+  pod TIA neprekinjena masa; digitalni signali stran. Po spajkanju **očisti flux** (ostanki puščajo pri nA).
+- GNDA speljati ločeno do Picovega pina AGND.
+- Q3 in R16 potrebujeta baker za hlajenje (~1,2 W).
+- BPW21 na strani plošče, ki gleda proti ADF.
+- J1 (WAGO 254): ohišje moli 1,7–4,2 mm čez rob plošče; na strani pina 1 pusti 1,5 mm za končno ploščico
+  in jo postavi kot odtis `project_parts:TerminalBlock_WAGO_254_EndPlate` (isti x, y, zasuk kot J1), da DRC ujame trk.
+- Luknje M3: do roba ~6,5 mm za podložko; obris z okroglimi merami in vzporednimi robovi.
+- 3D/STEP za ohišje: `kicad-cli pcb export step`; 3D modele preveri po nožicah, ne po bounding boxu.
+
+## PCB – stanje
+- `hardware/ADF_tester.kicad_pcb`: 170 × 50 mm, 4 sloji (F.Cu / In1 GND / In2 +5V in +3.3VA / B.Cu), zaobljeni robovi, 4× M3.
+  `ADF_tester_3D_top.png` je 3D pogled od zgoraj.
+- **Zvezana:** 0 nepovezanih povezav, DRC brez napak in brez opozoril.
+  Parity s shemo: odtisi in neti se ujemajo; razlikujejo se le opisna polja (Description, Datasheet, MPN) – v KiCadu jih prenese F8 (Update PCB from Schematic).
+- D5 je ob ESP32 (anoda z vijo na +5V ravnino In2). Peta luknja, dodana ročno, je preimenovana v **H5** (prej podvojena H4 – zaradi tega izvoz za Freerouting ni deloval).
+- Postopek vezave: vsak SMD pad na GND/+5V/+3.3VA ima kratek izhod z vijo v notranjo ravnino (skripta),
+  signale je zvezal Freerouting 2.5.0 (Java 25). Vije na močnostnih netih so 0,8/0,4 mm.
+- BPW21 na ozkem koncu (pada Ø2,4 mm, nožici vzporedno z robom, da ga lahko upogneš navzven), TIA tik ob njem.
+  Vozlišče −IN je dolgo ~15 mm in nima guard ringa; za nA območje je to sprejemljivo, po želji ga v KiCadu skrajšaj.
+- ESP32-S3-Zero na sredini zgornjega roba: izrez 12 × 4,5 mm in območje brez bakra pod anteno; USB-C kaže proti sredini, pas pod njim je prost.
+- Raspberry Pi Pico (RP2040, brez antene): odtis `project_parts:RaspberryPi_Pico_THT_NoAntenna` brez območja za anteno Pica W.
+- FB1 je na +5V delu notranje ravnine, R17/R19 na +3.3VA delu, da se lahko povežeta na ravnino z vijo.
+- Simbol in odtis za ESP32-S3-Zero sta v `libraries/` (mere iz Waveshare risbe: 18 × 23,5 mm, vrsti 15,24 mm, prvi pin 1,59 mm od roba).
+  3D model modula je `libraries/3dmodels/ESP32-S3_Zero.step` (vir: GitHub Person20020/Waveshare_ESP32-S3-Zero).
+  Odtis ima še ženski letvici 1×9 (8,5 mm) in moški letvici modula (2,5 mm distančnik). Spodnja stran modula je zato 11 mm nad ploščo,
+  kar je pomembno pri 3D tiskanem nosilcu (`kicad-cli pcb export step`).
+- **Sitotisk:** vse oznake 1,0 mm / 0,15 mm, vodoravno ali navpično (berljivo od spodaj/desno), tik ob svojem elementu,
+  ne pod ohišji, ne čez pade in vsaj 0,5 mm narazen.
+  - Konektorji imajo funkcijo in pinout:
+    - J1: `+5V` / `GND` ob sponkah.
+    - J5 `IR LED` in J6 `BELA LED`: `+` / `-` ob pinih.
+    - J7: `GND 3V3 SDA SCL` v vrstnem redu pinov.
+    - J4: `NTC`.
+    - J8: `TIPKA`.
+  - Testne točke imajo signal (`TP1 TIA`, `TP2 x101`, `TP3 VBIAS`, `TP4 I_IR 1V/A`, `TP5 GND`).
+  - Pod ESP32 je oznaka `USB-C` za pravilno orientacijo (vidna, ko je modul snet).
+  - Kombinirana besedila uporabljajo `${REFERENCE}` / `${VALUE}`, zato ostanejo usklajena s shemo.
+    Vsa besedila so del odtisov in se premikajo skupaj z elementi.
+  - „Kupčki“ (okvir okoli skupine + škatlica z oznakami) niso bili potrebni, ker se vse oznake prilegajo ob elemente.
+  - Silk obrisi A1 (Pico), U10 (ESP32) in EP1 so obrezani ob robu plošče oz. ob J1. Enako je popravljeno v knjižnici `project_parts`.
+- Pred naročilom: preglej vezavo v KiCadu (po želji počisti poševne povezave na B.Cu), preveri 3D in naredi gerberje.
+
+## Odprto / naslednji koraki
+1. **PCB** – vezava in sitotisk sta narejena; ostane pregled, gerberji in naročilo (glej kontrolni seznam zgoraj).
+2. **Firmware Pico** – ADC + DMA (round-robin ADC1/ADC2), proženje IR na znanem vzorcu, povprečenje, UART protokol.
+3. **Firmware ESP32** – web vmesnik (graf) ter izvoz CSV, XLSX in PDF v brskalniku.

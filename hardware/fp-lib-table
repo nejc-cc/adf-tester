@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "project_parts")(type "KiCad")(uri "${KIPRJMOD}/../libraries/footprints/project_parts.pretty")(options "")(descr "Projektni odtisi (WAGO 254, iz ESP32 CAN projekta)"))
+)
