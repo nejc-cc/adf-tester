@@ -10681,7 +10681,7 @@
 			(uuid "528e0398-daa8-4970-8aa3-c2512aa6249a")
 		)
 		(fp_text user "${REFERENCE}: (RP2040) GND 3V3 SDA SCL"
-			(at 11.941666 -2.554819 0)
+			(at 15.891666 -2.554819 0)
 			(layer "F.SilkS")
 			(uuid "938a7920-a983-4504-b31d-e6abde3913d4")
 			(effects
@@ -10776,7 +10776,7 @@
 		(descr "Raspberry Pi Pico (RP2040, brez antene) on 2.54 mm THT headers; Pico W antenna keep-out removed so copper may run under the module end")
 		(tags "module usb pcb antenna")
 		(property "Reference" "A1"
-			(at -2.979819 23.707382 0)
+			(at -2.979819 12.232144 0)
 			(unlocked yes)
 			(layer "F.SilkS")
 			(uuid "2a242cda-cbb4-4c16-baa8-038d2a74cfd3")
@@ -21631,13 +21631,14 @@
 			(layer "F.Fab")
 			(uuid "73bf3609-cc75-4328-8eca-30163ac2aec3")
 		)
-		(fp_text user "${REFERENCE} ${VALUE}"
-			(at 0.381 -7.62 90)
+		(fp_text user "${REFERENCE}\n${VALUE}"
+			(at -0.35 3.15 0)
 			(layer "F.SilkS")
 			(uuid "3ebdb41c-7d6b-4107-a8f1-4372aef13dad")
 			(effects
 				(font
-					(size 1 1)
+					(size 0.9 0.9)
+					(line_spacing 0.85)
 					(thickness 0.15)
 				)
 			)
@@ -27292,7 +27293,7 @@
 		(descr "Resistor SMD 0805 (2012 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R31"
-			(at 0 1.65 90)
+			(at 0 -1.5 90)
 			(layer "B.SilkS")
 			(uuid "70709f4b-e1bf-4410-864f-2a65d01d306d")
 			(effects
@@ -28609,14 +28610,6 @@
 		(layers "F.Cu" "B.Cu")
 		(net "+3.3VA")
 		(uuid "0779f38c-b8a9-46d9-85ee-cc02dc0b4c09")
-	)
-	(via
-		(at 114.7 121)
-		(size 0.6)
-		(drill 0.3)
-		(layers "F.Cu" "B.Cu")
-		(net "+3.3VA")
-		(uuid "187d0bd5-3e68-40c5-990c-930421c16e3a")
 	)
 	(via
 		(at 145.5 147.75)
