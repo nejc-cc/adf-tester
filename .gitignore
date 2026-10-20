@@ -16,3 +16,6 @@ _autosave-*
 # OS
 Thumbs.db
 desktop.ini
+
+# Fab: unpacked gerbers (the zip is committed)
+fab/gerber/

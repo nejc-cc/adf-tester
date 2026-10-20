@@ -197,7 +197,7 @@ Brez krimpanja (2× LCM-100-SYNC + originalni kabel Nextiona + gotov Qwiic kabel
   3D model modula je `libraries/3dmodels/ESP32-S3_Zero.step` (vir: GitHub Person20020/Waveshare_ESP32-S3-Zero).
   Odtis ima še ženski letvici 1×9 (8,5 mm) in moški letvici modula (2,5 mm distančnik). Spodnja stran modula je zato 11 mm nad ploščo,
   kar je pomembno pri 3D tiskanem nosilcu (`kicad-cli pcb export step`).
-- **Sitotisk:** vse oznake 1,0 mm / 0,15 mm, vodoravno ali navpično (berljivo od spodaj/desno), tik ob svojem elementu,
+- **Sitotisk:** oznake 1,0 mm / 0,15 mm (TP4 in okvir J9/J10 0,9 mm), vodoravno ali navpično (berljivo od spodaj/desno), tik ob svojem elementu,
   ne pod ohišji, ne čez pade in vsaj 0,5 mm narazen.
   - Konektorji imajo funkcijo in pinout:
     - J1: `+5V` / `GND` ob sponkah.
@@ -205,16 +205,17 @@ Brez krimpanja (2× LCM-100-SYNC + originalni kabel Nextiona + gotov Qwiic kabel
     - J7: `GND 3V3 SDA SCL` v vrstnem redu pinov.
     - J4: `NTC`.
     - J8: `TIPKA`.
-  - Testne točke imajo signal (`TP1 TIA`, `TP2 x101`, `TP3 VBIAS`, `TP4 I_IR 1V/A`, `TP5 GND`).
+  - Testne točke imajo signal (`TP1 TIA`, `TP2 x101`, `TP3 VBIAS`, `TP4 I_IR 1V/A` v dveh vrsticah, `TP5 GND`).
   - Pod ESP32 je oznaka `USB-C` za pravilno orientacijo (vidna, ko je modul snet).
   - Kombinirana besedila uporabljajo `${REFERENCE}` / `${VALUE}`, zato ostanejo usklajena s shemo.
     Vsa besedila so del odtisov in se premikajo skupaj z elementi.
-  - „Kupčki“ (okvir okoli skupine + škatlica z oznakami) niso bili potrebni, ker se vse oznake prilegajo ob elemente.
+  - J9 in J10 sta preblizu za oznake ob konektorju, zato imata skupen „kupček“ (okvir s pinoutoma in črtama do konektorjev) pod njima.
   - Silk obrisi A1 (Pico), U10 (ESP32) in EP1 so obrezani ob robu plošče oz. ob J1. Enako je popravljeno v knjižnici `project_parts`.
-- Pred naročilom: preglej vezavo v KiCadu (po želji počisti poševne povezave na B.Cu), preveri 3D in naredi gerberje.
+- **Izdelava:** gerberji, šablona, risba za sestavo in seznam delov so v `fab/`; navodila za naročilo so v `fab/NAROCILO_JLCPCB.md`.
+  Po vsaki spremembi plošče znova zaženi `fab/make_fab.py`.
 
 ## Odprto / naslednji koraki
-1. **PCB** – vezava in sitotisk sta narejena; ostane pregled, gerberji in naročilo (glej kontrolni seznam zgoraj).
+1. **PCB** – vezava, sitotisk in gerberji so narejeni (`fab/`); ostane naročilo pri JLCPCB (`fab/NAROCILO_JLCPCB.md`).
 2. **Firmware** – prva verzija je v `firmware/` (opis in protokol: `firmware/README.md`):
    - `pico/`: zajem ADC prek DMA, proženje IR na točnem vzorcu, preklop obsega in izračun časov (EN 379);
    - `esp32/`: WiFi, spletni vmesnik z izvozom, Nextion in senzor okolice.
