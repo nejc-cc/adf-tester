@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADF tester</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>ADF tester</h1>
+  <div class="conn" id="conn" aria-live="polite">povezujem …</div>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="meas" aria-selected="true">Meritev</button>
+  <button role="tab" data-tab="hist" aria-selected="false">Zgodovina</button>
+  <button role="tab" data-tab="set" aria-selected="false">Nastavitve</button>
+</nav>
+<main>
+  <section id="tab-meas">
+    <div class="actions">
+      <button class="primary" data-cmd="darken">Zatemnitev</button>
+      <button data-cmd="open">Odpiranje</button>
+      <button data-cmd="threshold">Prag občutljivosti</button>
+      <button class="ghost" data-cmd="abort">Prekini</button>
+      <span class="state" id="state">Pripravljen</span>
+    </div>
+    <div class="title" id="mtitle">Ni meritve</div>
+    <dl class="summary" id="summary"></dl>
+    <div class="chart-head">
+      <div class="seg" id="yaxis">
+        <button data-y="din" aria-pressed="true">DIN</button>
+        <button data-y="od" aria-pressed="false">Optična gostota</button>
+      </div>
+      <div class="seg" id="xzoom">
+        <button data-x="trans" aria-pressed="true">Prehod</button>
+        <button data-x="all" aria-pressed="false">Celoten zajem</button>
+      </div>
+      <div class="legend"><span><i class="dot lo"></i>SIG_LO</span><span><i class="dot hi"></i>SIG_HI</span><span><i class="bar mk"></i>oznake</span></div>
+    </div>
+    <div class="chart" id="chartbox"><canvas id="chart"></canvas><div class="tip" id="tip" hidden></div></div>
+    <div class="exports">
+      <span>Izvoz:</span>
+      <button data-exp="csv">CSV</button>
+      <button data-exp="xlsx">XLSX</button>
+      <button data-exp="pdf">PDF</button>
+    </div>
+    <details class="points">
+      <summary>Tabela točk</summary>
+      <div class="scroll"><table id="ptable"></table></div>
+    </details>
+  </section>
+
+  <section id="tab-hist" hidden>
+    <div class="scroll"><table id="htable"></table></div>
+  </section>
+
+  <section id="tab-set" hidden>
+    <form id="cfgform" class="form">
+      <fieldset>
+        <legend>IR blisk</legend>
+        <label>Tok IR (mA)<input type="number" id="ir_ma" min="0" max="300" step="1"></label>
+        <label>Utripanje (Hz, 0 = trajno)<input type="number" id="mod_hz" min="0" max="20000" step="1"></label>
+        <label>Razmerje vklopa (%)<input type="number" id="mod_duty" min="5" max="95" step="1"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Zatemnitev</legend>
+        <label>Ponovitve<input type="number" id="reps" min="1" max="16" step="1"></label>
+        <label class="chk"><input type="checkbox" id="ets"> Zamik proženja med ponovitvami (ločljivost 4 µs / ponovitve)</label>
+        <label>Dolžina zajema (ms)<input type="number" id="cap_ms" min="5" max="120" step="1"></label>
+        <label>Preklop na Rf 27 kΩ po (ms, 0 = brez)<input type="number" id="rf_sw_ms" min="0" max="119" step="1"></label>
+        <label>Obseg TIA<select id="gain"><option value="auto">samodejno</option><option value="hi">27 kΩ (šibka svetloba)</option><option value="lo">2,7 kΩ (močna svetloba)</option></select></label>
+      </fieldset>
+      <fieldset>
+        <legend>Odpiranje in tipka</legend>
+        <label>Zatemnjeno pred izklopom IR (ms)<input type="number" id="hold_ms" min="50" max="5000" step="10"></label>
+        <label>Zajem po izklopu IR (ms)<input type="number" id="open_ms" min="100" max="3000" step="10"></label>
+        <label>Tipka START sproži<select id="btn"><option value="darken">zatemnitev</option><option value="open">odpiranje</option><option value="threshold">prag občutljivosti</option></select></label>
+      </fieldset>
+      <div class="row"><button class="primary" type="submit">Shrani nastavitve</button><span class="note" id="cfgnote"></span></div>
+    </form>
+
+    <div class="form">
+      <fieldset>
+        <legend>Svetloba in kalibracija</legend>
+        <p class="note">Kalibracija izmeri belo LED brez maske v nosilcu. Brez nje so časi pravilni, stopnja DIN pa je le relativna.</p>
+        <div class="row">
+          <button data-cmd="light">Izmeri svetlobo</button>
+          <button data-cmd="calibrate">Kalibriraj (brez maske)</button>
+        </div>
+        <p class="note" id="lightnote"></p>
+      </fieldset>
+      <fieldset>
+        <legend>WiFi</legend>
+        <p class="note" id="wifinote"></p>
+        <label>Ime omrežja<input type="text" id="ssid" autocomplete="off"></label>
+        <label>Geslo<input type="password" id="pass" autocomplete="off"></label>
+        <div class="row"><button id="wifisave" type="button">Shrani in ponovno zaženi</button></div>
+      </fieldset>
+      <fieldset>
+        <legend>Naprava</legend>
+        <p class="note" id="devnote"></p>
+        <div class="row"><button id="picoreset" type="button" class="ghost">Ponovno zaženi Pico</button></div>
+      </fieldset>
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
