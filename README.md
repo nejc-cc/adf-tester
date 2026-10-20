@@ -202,5 +202,7 @@ C9, C10, C17, C18, C25 morajo biti **C0G/NP0**. 2512: R11 (3R3), R16 (0R47), R23
 
 ## Odprto / naslednji koraki
 1. **PCB** – vezava in sitotisk sta narejena; ostane pregled, gerberji in naročilo (glej kontrolni seznam zgoraj).
-2. **Firmware Pico** – ADC + DMA (round-robin ADC1/ADC2), proženje IR na znanem vzorcu, povprečenje, UART protokol.
-3. **Firmware ESP32** – web vmesnik (graf) ter izvoz CSV, XLSX in PDF v brskalniku.
+2. **Firmware** – prva verzija je v `firmware/` (opis in protokol: `firmware/README.md`):
+   - `pico/`: zajem ADC prek DMA, proženje IR na točnem vzorcu, preklop obsega in izračun časov (EN 379);
+   - `esp32/`: WiFi, spletni vmesnik z izvozom, Nextion in senzor okolice.
+   Prevedeno, na strojni opremi še nepreizkušeno. Strani za Nextion je treba narisati v Nextion Editorju po opisu.
