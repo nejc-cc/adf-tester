@@ -94,23 +94,36 @@ ERC: **0 napak, 0 opozoril.** Odtisi so iz standardne knjižnice KiCad, razen WA
 | MF-MSMF200-2 | 1 | **samo 9 kos** | PTC 1812, 2 A |
 | BLM21PG221SN1D | 1 | na zalogi | feritna perla |
 | Bourns 3296W-1-502LF | 1 | 2728 kos, 1,68 € | večobratni trimer 5k |
-| WAGO 254-846 + 254-400 | 2 + 1 | na zalogi | +5V in GND, končna ploščica na strani pina 1 |
-| JST XH 2-pin (B2B-XH-A) | 4 | – | LED, IR, NTC, tipka na ohišju |
-| JST XH 4-pin (B4B-XH-A) | 1 | – | J10 Nextion (sprejme tudi Dupont vtičnice originalnega kabla) |
+| WAGO 254-846 + 254-400 | 2 + 1 | 5428 kos, 0,53 € (min. 2) / 219 kos, 0,09 € (po 10) | J1: +5V in GND, končna ploščica na strani pina 1 |
+| JST XH 2-pin (B2B-XH-A) | 4 | 71343 kos, 0,07 € | J4 NTC, J5 IR LED, J6 bela LED, J8 tipka na ohišju |
+| JST XH 4-pin (B4B-XH-A) | 1 | 48491 kos, 0,11 € | J10 Nextion, pini v vrstnem redu Nextiona (kabel 1:1) |
 | C&K PTS645 SMD 6×6 | 1 | – | SW1 (odtis SW_SPST_PTS645Sx43SMTR92) |
-| Ženska letvica 1×9, 2,54 mm | 2 | – | podnožje za ESP32-S3-Zero |
-| JST SH 4-pin pokončni (BM04B-SRSS-TB) | 2 | na zalogi | Qwiic I2C: J7 (Pico) in J9 (ESP32), SMD, kabel od zgoraj |
+| Ženska letvica 1×9, 2,54 mm (ZL262-9SG) | 2 | 680 kos, 0,10 € (po 10) | podnožje za ESP32-S3-Zero |
+| JST SH 4-pin pokončni (BM04B-SRSS-TB) | 2 | 3274 kos, 0,39 € | Qwiic I2C: J7 (Pico) in J9 (ESP32), SMD, kabel od zgoraj |
 | Pasivni deli 0805, 2× 2512, elektroliti | – | – | glej BOM v KiCad |
 
 C9, C10, C17, C18, C25 morajo biti **C0G/NP0**. 2512: R11 (3R3), R16 (0R47), R23 (1R).
+
+### Konektorji in kabli (zaloga TME 21. 10. 2026, cene brez DDV)
+| Konektor | Na kablu | Kos | TME | Opomba |
+|---|---|---|---|---|
+| J1 +5V / GND (WAGO 254) | gola žica 0,5–2,5 mm² (AWG 20–12) | 2 žili | – | npr. 0,75 mm² iz napajalnika, brez tulca |
+| J4, J5, J6, J8 (XH 2-pin) | **LCM-100-SYNC** (Mechatronix): 1 m, XHP-2 na obeh koncih, AWG 22 | 2 | 54 kos, 2,07 € | vsak kabel prereži na pol → 4 repki po 50 cm, brez krimpanja; AWG 22 je dovolj tudi za belo LED |
+| ↳ ali krimpaš sam | XHP-2 + SXH-001T-P0.6 (AWG 28–22) | 4 + 8 | 71104 kos, 0,06 € / 338626 kos, 0,03 € | |
+| J10 Nextion (XH 4-pin) | 2× XHP-4 + 8× SXH-001T-P0.6, 4 žile AWG 26–22, ožičeno **1:1** | 2 + 8 | 41822 kos, 0,05 € | ali originalni kabel Nextiona: konec za zaslon obdrži, drugega po potrebi zamenjaj z XHP-4; pred prvim vklopom preveri +5V/GND z multimetrom |
+| J9 (in rezervni J7) Qwiic (SH 4-pin) | gotov Qwiic / STEMMA QT kabel 50–200 mm | 1 (+1) | **TME jih nima** | naroči skupaj s senzorjem (Adafruit, SparkFun, Pimoroni …) |
+| ↳ ali krimpaš sam | SHR-04V-S-B + SSH-003T-P0.2H (AWG 32–28) | 1 + 4 | 18907 kos, 0,08 € / 117769 kos, 0,15 € (0,04 € od 10) | kontakti so drobni, krimpanje je zoprno |
+| Klešče (če krimpaš) | Engineer PA-09 (FUT.PA-09): AWG 32–20, pokrije XH in SH | 1 | 352 kos, 48,37 € | originalne JST klešče (WC-110 za XH) stanejo ~490 € |
+
+Brez krimpanja (2× LCM-100-SYNC + originalni kabel Nextiona + gotov Qwiic kabel) stane kabelski del pri TME ~4 €.
 
 ### Izven plošče
 - **Bela LED** 1–3 W na alu zvezdi + hladilnik (+ po želji leča za zbiranje svetlobe na BPW21).
 - **IR LED** 2× TSAL6100 (940 nm, ±10°) ali SFH 4550 (860 nm, zelo ozek snop ±3°).
 - **NTC 10k** (npr. NTCLE100E3103JB0) – pritrjen ob kaseto ADF.
-- **Senzor okolice**: Qwiic/STEMMA QT modul SHT45 ali TMP117 na J9 (ESP32) + Qwiic kabel.
-- **Zaslon**: Nextion NX4832K035 na J10 (kabel 4-pin XH ali originalni kabel z Dupont vtičnicami).
-- **Napajalnik 5 V / ≥ 2 A**, kabli z JST XH konektorji.
+- **Senzor okolice**: Qwiic/STEMMA QT modul SHT45 ali TMP117 na J9 (ESP32) + Qwiic kabel (glej zgoraj).
+- **Zaslon**: Nextion NX4832K035 na J10 (kabel glej zgoraj).
+- **Napajalnik 5 V / ≥ 2 A** z golima žicama v WAGO J1.
 - **Temna škatla / držalo**: bela LED + IR LED pred kaseto ADF, plošča z BPW21 takoj za njo,
   zaslonka pred BPW21, bela LED zasenčena od senzorjev ADF.
 - Priporočeno: osciloskop za prvi zagon (TP1, TP2, TP4, TP5 = GND).
