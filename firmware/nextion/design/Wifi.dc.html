@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>ADF tester – WiFi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 480px; height: 320px; overflow: hidden; background: #101418; font-family: 'Inter', sans-serif; color: #F0F4F8">
+<button type="button" aria-label="Nazaj" style="position: absolute; left: 8px; top: 4px; width: 56px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"></path></svg></button>
+<h1 style="position: absolute; left: 76px; top: 14px; width: 300px; height: 24px; margin: 0; font-size: 20px; line-height: 24px; font-weight: 600; color: #F0F4F8">WiFi</h1>
+<div style="position: absolute; left: 0px; top: 52px; width: 480px; height: 1px; background: #384450"></div>
+
+<div style="position: absolute; left: 8px; top: 58px; width: 216px; height: 204px; border-radius: 6px; background: #182028">
+<div style="position: absolute; left: 8px; top: 10px; width: 200px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">Domače omrežje</div>
+<div style="position: absolute; left: 8px; top: 60px; width: 200px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">Stanje</div>
+<div style="position: absolute; left: 8px; top: 110px; width: 200px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">Naslov</div>
+<div style="position: absolute; left: 8px; top: 160px; width: 200px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">Ime naprave</div>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 8px; top: 24px; width: 200px; height: 18px; font-size: 16px; line-height: 18px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">DomaceOmrezje</div>
+<div style="position: absolute; left: 8px; top: 74px; width: 200px; height: 18px; font-size: 16px; line-height: 18px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">povezano</div>
+<div style="position: absolute; left: 8px; top: 124px; width: 200px; height: 18px; font-size: 16px; line-height: 18px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">192.168.1.57</div>
+<div style="position: absolute; left: 8px; top: 174px; width: 200px; height: 18px; font-size: 16px; line-height: 18px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">adf-tester.local</div>
+</sc-if>
+</div>
+
+<div style="position: absolute; left: 232px; top: 58px; width: 116px; height: 116px; border-radius: 6px; background: #F0F4F8"></div>
+<div style="position: absolute; left: 356px; top: 58px; width: 116px; height: 116px; border-radius: 6px; background: #F0F4F8"></div>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 238px; top: 64px; width: 104px; height: 104px; box-sizing: border-box; border: 1px dashed #A0A8B0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; line-height: 14px; font-weight: 500; color: #101418">QR<br>WIFI:T:WPA;<br>S:ADF-Tester;<br>P:adf-tester;;</div>
+<div style="position: absolute; left: 362px; top: 64px; width: 104px; height: 104px; box-sizing: border-box; border: 1px dashed #A0A8B0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; line-height: 14px; font-weight: 500; color: #101418">QR<br>http://<br>192.168.1.57/</div>
+</sc-if>
+<div style="position: absolute; left: 232px; top: 180px; width: 116px; height: 28px; font-size: 12px; line-height: 14px; font-weight: 500; text-align: center; color: #A0A8B0">Poveži telefon<br>z ADF-Tester</div>
+<div style="position: absolute; left: 356px; top: 180px; width: 116px; height: 28px; font-size: 12px; line-height: 14px; font-weight: 500; text-align: center; color: #A0A8B0">Odpri spletni<br>vmesnik</div>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 232px; top: 216px; width: 240px; height: 46px; font-size: 12px; line-height: 15px; font-weight: 500; color: #A0A8B0; overflow: hidden">Telefon poveži z ADF-Tester (geslo adf-tester), nato odpri 192.168.4.1.</div>
+</sc-if>
+
+<div style="position: absolute; left: 8px; top: 270px; width: 464px; height: 44px; border-radius: 6px; background: #182028">
+<svg style="position: absolute; left: 10px; top: 12px" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#A0A8B0" d="M12,21L15.6,16.2C14.6,15.45 13.35,15 12,15C10.65,15 9.4,15.45 8.4,16.2L12,21M12,3C7.95,3 4.21,4.34 1.2,6.6L3,9C5.5,7.12 8.62,6 12,6C15.38,6 18.5,7.12 21,9L22.8,6.6C19.79,4.34 16.05,3 12,3M12,9C9.3,9 6.81,9.89 4.8,11.4L6.6,13.8C8.1,12.67 9.97,12 12,12C14.03,12 15.9,12.67 17.4,13.8L19.2,11.4C17.19,9.89 14.7,9 12,9Z"></path></svg>
+<div style="position: absolute; left: 38px; top: 5px; width: 330px; height: 18px; font-size: 15px; line-height: 18px; font-weight: 600; color: #F0F4F8">Dostopna točka ADF-Tester</div>
+<div style="position: absolute; left: 38px; top: 25px; width: 330px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0; white-space: nowrap">geslo adf-tester · deluje poleg domačega omrežja</div>
+</div>
+<button type="button" aria-label="Dostopna točka" aria-pressed="{{apPressed}}" style="position: absolute; left: 384px; top: 270px; width: 84px; height: 44px; margin: 0; padding: 0; border: 0; background: #182028">
+<span style="position: absolute; left: 18px; top: 9px; width: 48px; height: 26px; border-radius: 13px; background: {{trackBg}}"></span>
+<span style="position: absolute; left: {{knobLeft}}; top: 12px; width: 20px; height: 20px; border-radius: 10px; background: {{knobBg}}"></span>
+</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["preview","normal","pressed"],"default":"preview"},"$preview":{"width":480,"height":320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.variant ?? 'preview';
+    const pressed = v === 'pressed';
+    const ap = v !== 'normal';
+    return {
+      preview: v === 'preview',
+      btnBg: pressed ? '#404C58' : '#283038',
+      apPressed: ap ? 'true' : 'false',
+      trackBg: ap ? '#40C8F0' : '#384450',
+      knobBg: ap ? '#F0F4F8' : '#A0A8B0',
+      knobLeft: ap ? '43px' : '21px'
+    };
+  }
+}
+</script>
+</body>
+</html>

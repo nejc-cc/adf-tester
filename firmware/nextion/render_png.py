@@ -18,18 +18,27 @@ W, H = 480, 320
 
 # picture id -> (name, source, variant)
 PICTURES = [("main_0", "Main", "normal"), ("main_1", "Main", "pressed"),
-            ("settings_0", "Settings", "normal"), ("settings_1", "Settings", "pressed")]
+            ("settings_0", "Settings", "normal"), ("settings_1", "Settings", "pressed"),
+            ("numpad_0", "Numpad", "normal"), ("numpad_1", "Numpad", "pressed"),
+            ("wifi_0", "Wifi", "normal"), ("wifi_1", "Wifi", "pressed")]
 
 # component rectangles (x, y, w, h) from komponente.md
 BUTTONS = {
     "Main": [(340, 6, 132, 56), (340, 68, 68, 46), (416, 68, 56, 46)],
     "Settings": [(384, 176, 84, 44), (244, 270, 228, 44), (8, 270, 228, 44), (8, 4, 56, 44)],
+    "Numpad": [(x, y, 72, 70) for y in (8, 86, 164, 242) for x in (240, 320, 400)]
+              + [(8, 164, 216, 70), (8, 242, 216, 70)],
+    "Wifi": [(8, 4, 56, 44), (384, 270, 84, 44)],
 }
 FIELDS = {  # rectangles that must be one flat colour (the component's bco)
     "Main": [((8, 4, 320, 114), (16, 20, 24))],
     "Settings": [((148, 68, 76, 32), (32, 40, 48)), ((384, 68, 76, 32), (32, 40, 48)),
                  ((148, 126, 76, 32), (32, 40, 48)), ((384, 126, 76, 32), (32, 40, 48)),
-                 ((44, 228, 428, 36), (16, 20, 24))],
+                 ((42, 229, 400, 34), (24, 32, 40))],
+    "Numpad": [((8, 8, 216, 20), (16, 20, 24)), ((8, 30, 216, 14), (16, 20, 24)), ((16, 56, 200, 96), (32, 40, 48))],
+    "Wifi": [((16, y, 200, 18), (24, 32, 40)) for y in (82, 132, 182, 232)]
+            + [((232, 216, 240, 46), (16, 20, 24)),
+               ((238, 64, 104, 104), (240, 244, 248)), ((362, 64, 104, 104), (240, 244, 248))],
 }
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8">{head}
@@ -119,7 +128,8 @@ def main():
             pics[name] = render(exe, page_for(source, variant), os.path.join(IMG, name + ".png"), tmp)
             print("img/%s.png" % name)
     bad = 0
-    for source, (a, b) in (("Main", ("main_0", "main_1")), ("Settings", ("settings_0", "settings_1"))):
+    for source in ("Main", "Settings", "Numpad", "Wifi"):
+        a, b = source.lower() + "_0", source.lower() + "_1"
         diff = (pics[a] != pics[b]).any(axis=2)
         n = outside(diff, BUTTONS[source])
         print("%s vs %s: %d px differ outside the buttons" % (a, b, n))

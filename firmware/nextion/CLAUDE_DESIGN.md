@@ -12,10 +12,10 @@ Brief spodaj ostaja za nov design ali večje spremembe.
 
 | Kaj | Kdo naredi | Opomba |
 |---|---|---|
-| 4 slike ozadja, PNG 480 × 320, brez prosojnosti | Claude Design → PNG izrišem tu | `main_0`, `main_1`, `settings_0`, `settings_1` (ID slik 0–3) |
+| 8 slik ozadja, PNG 480 × 320, brez prosojnosti | Claude Design → `render_png.py` | `main`, `settings`, `numpad`, `wifi`, vsaka `_0` in `_1` (ID slik 0–7) |
 | Tabela komponent (x, y, w, h, pisava, barve) | Claude Design | iz nje vpisuješ atribute v Nextion Editorju |
 | Paleta (hex + RGB565 decimalno) | Claude Design | Nextion barve vpisuješ kot RGB565 število |
-| Pisave `.zi` (0 = 24 px, 1 = 16 px, 2 = 12 px) | ti, v Nextion Editorju (*Tools → Font Generator*) | iz pisave **Inter Medium**, kodiranje **utf-8**, z znaki `čšžČŠŽ µ ° ± × → Δ –` |
+| Pisave `.zi` (0 = 24 px, 1 = 16 px, 2 = 12 px, 3 = 40 px) | ti, v Nextion Editorju (*Tools → Font Generator*) | iz pisave **Inter Medium**, kodiranje **utf-8**, z znaki `čšžČŠŽ µ ° ± × → Δ –` |
 | Nextion Editor (Windows, brezplačen) | – | nov projekt za NX4832K035_011 (R ali C po tvojem modelu), *Horizontal* |
 | Prenos `.tft` | – | microSD kartica (najlažje) ali USB-TTL 5 V |
 
@@ -39,11 +39,11 @@ Inter je pod SIL OFL 1.1; v repozitorij priloži `OFL.txt`.
 3. PNG točno 480 × 320 brez alfa kanala naredi `render_png.py` (glej [`komponente.md`](komponente.md)) in jih shrani v
    `firmware/nextion/img/`. Preveri tudi, da sta `_0` in `_1` enaki povsod zunaj gumbov.
 4. V Nextion Editorju:
-   1. Uvozi slike v vrstnem redu `main_0`, `main_1`, `settings_0`, `settings_1` (ID 0–3).
-   2. Ustvari pisave in strani `main` (0) ter `settings` (1). Ozadje strani je `sta = image`, `pic` = 0 oz. 2.
+   1. Uvozi slike v vrstnem redu ID 0–7 (tabela v [`komponente.md`](komponente.md)).
+   2. Ustvari pisave in strani `main` (0), `settings` (1), `numpad` (2) in `wifi` (3). Ozadje strani je `sta = image`, `pic` po tabeli.
    3. Komponente dodajaj **v vrstnem redu ID-jev** (ID dobijo po vrstnem redu dodajanja). Koordinate in barve so v [`komponente.md`](komponente.md).
-   4. Gumbi: `sta = crop image`, `picc` = 0/2, `picc2` = 1/3, besedilo prazno. Preklopnik `cEts`: `picc0` = 2, `picc1` = 3.
-   5. Številkam (`nIr` …) nastavi `key` na vgrajeno numerično tipkovnico.
+   4. Gumbi: `sta = crop image`, `picc` = ozadje strani, `picc2` = pritisnjeno, besedilo prazno. Preklopniki: `picc0` / `picc1`.
+   5. Številkam (`nIr` …) prilepi skripto za tipkovnico in jim nastavi `vscope = global` (vse v `komponente.md`).
    6. Pri vseh gumbih vklopi *Send Component ID* ob *Touch Release*. V `Program.s` je `bauds=115200`.
    7. *Compile* in naloži `.tft`.
 5. `.HMI`, slike in pisave shrani v `firmware/nextion/`.

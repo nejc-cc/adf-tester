@@ -139,15 +139,35 @@ Območje grafa: x 0–479, y 120–319 (pusti prazno, ozadje črno).
 | `cEts` | Dual-state button | 5 | zamik prožilca |
 | `bSave` | Button | 6 | shrani in nazaj |
 | `bCal` | Button | 7 | kalibracija brez maske |
-| `tWifi` | Text | 8 | IP naslov ali ime dostopne točke |
+| `tWifi` | Text | 8 | vrstica WiFi (omrežje in IP); dotik odpre stran `wifi` |
 | `bBack` | Button | 9 | nazaj brez shranjevanja |
+
+Številke in `cEts`, `tWifi` imajo `vscope = global`, ker se stran ob vrnitvi s tipkovnice naloži znova.
+
+### Stran 2 `numpad`
+
+Numerična tipkovnica s skripto v Nextionu (`komponente.md`): dotik številke na `settings` jo odpre z imenom,
+območjem in trenutno vrednostjo, *Potrdi* omeji vrednost na območje in jo vpiše nazaj. ESP32 pri tem ne sodeluje.
+
+### Stran 3 `wifi`
+
+| Komponenta | Tip | ID | Pomen |
+|---|---|---|---|
+| `bBack` | Button | 1 | nazaj na `settings` (vrednosti ostanejo) |
+| `cAp` | Dual-state button | 2 | dostopna točka ADF-Tester poleg domačega omrežja |
+| `wSsid`, `wMode`, `wIp`, `wHost` | Text | 3–6 | domače omrežje, stanje, naslov, ime naprave |
+| `wHint` | Text | 7 | navodilo |
+| `qJoin` | QRcode | 8 | priklop telefona na dostopno točko |
+| `qWeb` | QRcode | 9 | naslov spletnega vmesnika |
+| `tJoinOff` | Text | 10 | namesto `qJoin`, ko je dostopna točka izklopljena |
 
 ### Pisave in komunikacija
 
-- **Pisava 0**: 24 px, za rezultat in številke. **Pisava 1**: 16 px, za besedila in oznake grafa. **Pisava 2**: 12 px, za temperaturo.
+- **Pisava 0**: 24 px, za rezultat in številke. **Pisava 1**: 16 px, za besedila in oznake grafa. **Pisava 2**: 12 px, za temperaturo in namige.
+  **Pisava 3**: 40 px, samo števke na tipkovnici.
   Vse iz pisave Inter Medium (SIL OFL 1.1; sistemske pisave so lastniške). Koordinate in barve: [`nextion/komponente.md`](nextion/komponente.md).
-- Obe pisavi ustvari v Font Creatorju s kodiranjem **utf-8**. ESP32 pošilja besedila v UTF-8.
-- Pisavi morata vsebovati še znake `čšžČŠŽ µ ° ± × → Δ –`.
+- Pisave 0–2 ustvari v Font Generatorju s kodiranjem **utf-8** (ESP32 pošilja besedila v UTF-8), pisavo 3 z ascii.
+- Pisave utf-8 morajo vsebovati še znake `čšžČŠŽ µ ° ± × → Δ – ·`.
 - Komunikacija: 115200 baud (`bauds=115200` v Program.s).
 - `Send Component ID` vklopi samo za *Touch Release*; ESP32 upošteva le spust.
 
@@ -156,7 +176,11 @@ Območje grafa: x 0–479, y 120–319 (pusti prazno, ozadje črno).
 - **`bMode`** zamenja način in ga nastavi tudi tipki START: tipka na ohišju sproži isti način kot gumb na zaslonu.
 - **`bSet`** odpre nastavitve. ESP32 izpolni številke iz trenutne konfiguracije Pica.
 - **`bSave`** prebere številke (`get nIr.val` …) in jih pošlje Picu.
-- **`tWifi`** pokaže naslov naprave ali ime in geslo rezervne dostopne točke (`ADF-Tester`, geslo `adf-tester`).
+- **`tWifi`** pokaže omrežje in naslov; dotik odpre stran `wifi`.
+- Stran **`wifi`** pokaže domače omrežje, stanje, naslov in QR za spletni vmesnik. S stikalom `cAp` vklopiš dostopno točko
+  `ADF-Tester` (geslo `adf-tester`) poleg domačega omrežja; takrat je prikazan še QR za priklop telefona.
+  Brez domačega omrežja ostane dostopna točka vedno vklopljena; izklop med rezervnim načinom ponovno poskusi domače omrežje.
+  Novo domače omrežje nastaviš v spletnem vmesniku.
 
 ## Spletni vmesnik
 

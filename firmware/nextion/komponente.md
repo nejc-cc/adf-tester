@@ -4,7 +4,7 @@ Vrednosti za atribute v Nextion Editorju. Izhajajo iz designa
 [ADF tester Nextion UI](https://claude.ai/artifact/3xEUoqQZKfhaFKCnuXnmA1).
 Koordinate so v pikslih, barve v RGB565 decimalno (paleta je na dnu).
 
-Slike v `img/` naredi `render_png.py` iz `design/Main.dc.html` in `design/Settings.dc.html` (kopiji s platna).
+Slike v `img/` naredi `render_png.py` iz `design/*.dc.html` (kopije s platna).
 Za zagon potrebuješ Edge ali Chrome in internet za pisavo Inter:
 
 ```
@@ -12,35 +12,41 @@ Za zagon potrebuješ Edge ali Chrome in internet za pisavo Inter:
 ```
 
 Skripta preveri, da se sliki `_0` in `_1` razlikujeta samo znotraj gumbov, da so polja za besedilo enobarvna
-in da je območje grafa črno. Če design na platnu spremeniš, najprej prepiši datoteki v `design/`.
+in da je območje grafa črno. Če design na platnu spremeniš, najprej prepiši datoteke v `design/`.
 
-## Slike
+## Strani in slike
 
-| ID | Datoteka | Vsebina |
-|---|---|---|
-| 0 | `img/main_0.png` | glavni zaslon, normalno |
-| 1 | `img/main_1.png` | glavni zaslon, gumbi pritisnjeni |
-| 2 | `img/settings_0.png` | nastavitve, normalno, ETS izklopljen |
-| 3 | `img/settings_1.png` | nastavitve, gumbi pritisnjeni, ETS vklopljen |
+Strani morajo biti v tem vrstnem redu, ker ESP32 uporablja njihove številke.
 
-Stran ima `sta = image` in `pic` = 0 (`main`) oziroma 2 (`settings`).
+| Stran | Ime | Ozadje (`pic`) | Pritisnjeno | Kaj |
+|---|---|---|---|---|
+| 0 | `main` | 0 `img/main_0.png` | 1 `img/main_1.png` | rezultati in graf |
+| 1 | `settings` | 2 `img/settings_0.png` | 3 `img/settings_1.png` | parametri meritve (ETS v `_1` vklopljen) |
+| 2 | `numpad` | 4 `img/numpad_0.png` | 5 `img/numpad_1.png` | numerična tipkovnica, deluje brez ESP32 |
+| 3 | `wifi` | 6 `img/wifi_0.png` | 7 `img/wifi_1.png` | stanje WiFi in QR kodi (dostopna točka v `_1` vklopljena) |
+
+Slike uvozi v vrstnem redu ID 0–7. Vsaka stran ima `sta = image` in `pic` iz tabele.
+Gumbi imajo `sta = crop image`, `picc` = ozadje strani, `picc2` = pritisnjeno, `txt` prazen.
+Preklopniki (dual-state) imajo `picc0` = ozadje, `picc1` = pritisnjeno.
 
 ## Pisave
 
-Ustvari jih v *Tools → Font Generator*: pisava **Inter Medium**, kodiranje **utf-8**, z znaki `čšžČŠŽ µ ° ± × → Δ –`.
+Ustvari jih v *Tools → Font Generator* iz pisave **Inter Medium**. Pisava mora biti nameščena v Windows.
 
-| ID | Višina | Uporaba |
-|---|---|---|
-| 0 | 24 px | glavni rezultat, številke v nastavitvah |
-| 1 | 16 px | besedila, oznake grafa (ESP32 z `xstr` uporablja pisavo 1) |
-| 2 | 12 px | temperatura |
+| ID | Višina | Kodiranje | Uporaba |
+|---|---|---|---|
+| 0 | 24 px | utf-8 | glavni rezultat, številke v nastavitvah |
+| 1 | 16 px | utf-8 | besedila, oznake grafa (ESP32 z `xstr` uporablja pisavo 1) |
+| 2 | 12 px | utf-8 | temperatura, namigi |
+| 3 | 40 px | ascii | številka na tipkovnici (samo števke) |
 
+Pisave utf-8 morajo vsebovati znake `čšžČŠŽ µ ° ± × → Δ – ·`.
 Višina pisave v Nextionu je višina celice. Črke so zato nekoliko manjše kot v predogledu, kjer je Inter v CSS px.
 
 ## Stran 0 `main`
 
 Besedila: `sta = solid color`, `bco` = barva ploskve, brez dotika.
-Gumbi: `sta = crop image`, `picc = 0`, `picc2 = 1`, `txt` prazen, *Send Component ID* ob *Touch Release*.
+Gumbi: *Send Component ID* ob *Touch Release*.
 
 | ID | Ime | Tip | x | y | w | h | Pisava | pco | bco | xcen | ycen |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -58,9 +64,10 @@ Graf riše ESP32 na območju x 0–479, y 120–319 (v slikah je črno).
 
 ## Stran 1 `settings`
 
-Številke: `sta = solid color`, `key` = vgrajena numerična tipkovnica.
-Gumbi: `sta = crop image`, `picc = 2`, `picc2 = 3`, `txt` prazen. Preklopnik `cEts`: `sta = crop image`, `picc0 = 2`, `picc1 = 3`.
-Pri gumbih in preklopniku vklopi *Send Component ID* ob *Touch Release*.
+**`nIr`, `nHz`, `nDuty`, `nReps`, `cEts` in `tWifi` imajo `vscope = global`.** Tipkovnica je svoja stran;
+ob vrnitvi se stran `settings` naloži znova in lokalne komponente bi izgubile vrednosti.
+*Send Component ID* ob *Touch Release* vklopi pri gumbih, `cEts` in `tWifi` (dotik vrstice odpre stran `wifi`).
+Številke imajo `key` prazen (vgrajene tipkovnice ne uporabljamo) in skripto spodaj.
 
 | ID | Ime | Tip | x | y | w | h | Pisava | pco | bco | xcen | ycen |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -71,10 +78,149 @@ Pri gumbih in preklopniku vklopi *Send Component ID* ob *Touch Release*.
 | 5 | `cEts` | Dual-state button | 384 | 176 | 84 | 44 | – | – | – | – | – |
 | 6 | `bSave` | Button | 244 | 270 | 228 | 44 | – | – | – | – | – |
 | 7 | `bCal` | Button | 8 | 270 | 228 | 44 | – | – | – | – | – |
-| 8 | `tWifi` | Text | 44 | 228 | 428 | 36 | 1 | 42326 | 4259 | 0 | 0 |
+| 8 | `tWifi` | Text | 42 | 229 | 400 | 34 | 1 | 63423 | 6405 | 0 | 1 |
 | 9 | `bBack` | Button | 8 | 4 | 56 | 44 | – | – | – | – | – |
 
-`tWifi` ima `isbr = 1` (prelom v dve vrstici).
+*Touch Release* številke `nIr` (druge enako, s svojimi vrednostmi iz tabele pod kodo):
+
+```
+numpad.kSrc.val=1
+numpad.kMin.val=0
+numpad.kMax.val=300
+numpad.kTitle.txt="Tok IR"
+numpad.kHint.txt="mA, 0–300"
+numpad.kShow.val=nIr.val
+numpad.kNew.val=1
+page numpad
+```
+
+| Številka | `kSrc` | `kMin` | `kMax` | `kTitle` | `kHint` |
+|---|---|---|---|---|---|
+| `nIr` | 1 | 0 | 300 | `Tok IR` | `mA, 0–300` |
+| `nHz` | 2 | 0 | 20000 | `Utripanje` | `Hz, 0 = trajno, do 20000` |
+| `nDuty` | 3 | 5 | 95 | `Vklop` | `% časa, 5–95` |
+| `nReps` | 4 | 1 | 16 | `Ponovitve` | `1–16` |
+
+## Stran 2 `numpad`
+
+Vnos poteka samo na zaslonu; vrednost gre v ESP32 šele ob *Shrani* na strani `settings`.
+`kTitle`, `kHint`, `kShow`, `kSrc`, `kMin`, `kMax` in `kNew` imajo `vscope = global` (stran `settings` jih nastavi pred preklopom).
+Nobena komponenta na tej strani ne pošilja ID-ja.
+
+| ID | Ime | Tip | x | y | w | h | Pisava | pco | bco | xcen | ycen |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | `kTitle` | Text | 8 | 8 | 216 | 20 | 1 | 63423 | 4259 | 0 | 1 |
+| 2 | `kHint` | Text | 8 | 30 | 216 | 14 | 2 | 42326 | 4259 | 0 | 1 |
+| 3 | `kShow` | Number | 16 | 56 | 200 | 96 | 3 | 63423 | 8518 | 2 | 1 |
+| 4 | `kSrc` | Variable | – | – | – | – | – | – | – | – | – |
+| 5 | `kMin` | Variable | – | – | – | – | – | – | – | – | – |
+| 6 | `kMax` | Variable | – | – | – | – | – | – | – | – | – |
+| 7 | `kNew` | Variable | – | – | – | – | – | – | – | – | – |
+| 8 | `kDig` | Variable | – | – | – | – | – | – | – | – | – |
+| 9 | `hAdd` | Hotspot | 479 | 319 | 1 | 1 | – | – | – | – | – |
+| 10–18 | `b1` … `b9` | Button | 240 / 320 / 400 | 8 / 86 / 164 | 72 | 70 | – | – | – | – | – |
+| 19 | `bClr` | Button | 240 | 242 | 72 | 70 | – | – | – | – | – |
+| 20 | `b0` | Button | 320 | 242 | 72 | 70 | – | – | – | – | – |
+| 21 | `bBks` | Button | 400 | 242 | 72 | 70 | – | – | – | – | – |
+| 22 | `bOk` | Button | 8 | 164 | 216 | 70 | – | – | – | – | – |
+| 23 | `bCancel` | Button | 8 | 242 | 216 | 70 | – | – | – | – | – |
+
+Tipke 1–9 so v vrsticah po tri: `b1 b2 b3` na y 8, `b4 b5 b6` na y 86, `b7 b8 b9` na y 164 (x 240, 320, 400).
+Vse tipke imajo `picc = 4`, `picc2 = 5`.
+
+*Touch Release* tipke `b1` (druge števke enako, s svojo števko):
+
+```
+kDig.val=1
+click hAdd,1
+```
+
+*Touch Press* vroče točke `hAdd` (prvi pritisk zamenja staro vrednost, največ pet števk):
+
+```
+if(kNew.val==1)
+{
+  kShow.val=0
+  kNew.val=0
+}
+if(kShow.val<10000)
+{
+  kShow.val=kShow.val*10+kDig.val
+}
+```
+
+`bClr`:
+
+```
+kShow.val=0
+kNew.val=0
+```
+
+`bBks`:
+
+```
+kShow.val=kShow.val/10
+kNew.val=0
+```
+
+`bOk` (omeji na dovoljeno območje in vpiše nazaj):
+
+```
+if(kShow.val<kMin.val)
+{
+  kShow.val=kMin.val
+}
+if(kShow.val>kMax.val)
+{
+  kShow.val=kMax.val
+}
+if(kSrc.val==1)
+{
+  settings.nIr.val=kShow.val
+}
+if(kSrc.val==2)
+{
+  settings.nHz.val=kShow.val
+}
+if(kSrc.val==3)
+{
+  settings.nDuty.val=kShow.val
+}
+if(kSrc.val==4)
+{
+  settings.nReps.val=kShow.val
+}
+page settings
+```
+
+`bCancel`:
+
+```
+page settings
+```
+
+## Stran 3 `wifi`
+
+Vsebino polni ESP32 (po imenih komponent), ko je stran odprta, in jo osveži ob vsaki spremembi stanja.
+*Send Component ID* ob *Touch Release* vklopi pri `bBack` in `cAp`; ESP32 ju prepozna po ID-ju 1 in 2.
+QR kodi imata `txt_maxl` vsaj 64 (serija K zmore do 192 znakov).
+
+| ID | Ime | Tip | x | y | w | h | Pisava | pco | bco | xcen | ycen |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | `bBack` | Button | 8 | 4 | 56 | 44 | – | – | – | – | – |
+| 2 | `cAp` | Dual-state button | 384 | 270 | 84 | 44 | – | – | – | – | – |
+| 3 | `wSsid` | Text | 16 | 82 | 200 | 18 | 1 | 63423 | 6405 | 0 | 1 |
+| 4 | `wMode` | Text | 16 | 132 | 200 | 18 | 1 | 63423 | 6405 | 0 | 1 |
+| 5 | `wIp` | Text | 16 | 182 | 200 | 18 | 1 | 63423 | 6405 | 0 | 1 |
+| 6 | `wHost` | Text | 16 | 232 | 200 | 18 | 1 | 63423 | 6405 | 0 | 1 |
+| 7 | `wHint` | Text | 232 | 216 | 240 | 46 | 2 | 42326 | 4259 | 0 | 0 |
+| 8 | `qJoin` | QRcode | 238 | 64 | 104 | 104 | – | 4259 | 63423 | – | – |
+| 9 | `qWeb` | QRcode | 362 | 64 | 104 | 104 | – | 4259 | 63423 | – | – |
+| 10 | `tJoinOff` | Text | 238 | 64 | 104 | 104 | 2 | 4259 | 63423 | 1 | 1 |
+
+`wHint` in `tJoinOff` imata `isbr = 1`. `tJoinOff.txt` = `Dostopna točka je izklopljena`; ESP32 ga pokaže namesto `qJoin`, ko je dostopna točka izklopljena.
+`qJoin` vsebuje `WIFI:T:WPA;S:ADF-Tester;P:adf-tester;;` (samo dostopna točka naprave, nikoli domače geslo),
+`qWeb` pa `http://<IP>/`.
 
 ## Paleta
 
@@ -90,7 +236,7 @@ Pri gumbih in preklopniku vklopi *Send Component ID* ob *Touch Release*.
 | Besedilo 2 | `#A0A8B0` | 42326 |
 | Poudarek (Meri, Shrani, način) | `#F8A800` | 64832 |
 | Poudarek pritisnjen | `#C08000` | 50176 |
-| Stanje, ETS vklop | `#40C8F0` | 18014 |
+| Stanje, vklopljen preklopnik | `#40C8F0` | 18014 |
 | Graf: ozadje | `#000000` | 0 |
 | Graf: mreža | `#212021` | 8452 |
 | Graf: oznake osi | `#848684` | 33840 |
@@ -100,4 +246,4 @@ Pri gumbih in preklopniku vklopi *Send Component ID* ob *Touch Release*.
 Barve vmesnika imajo R in B deljiva z 8 ter G deljiv s 4. Pretvorba v RGB565 je zato točna in se barva `bco` ujema s piksli slike.
 
 Ikone so iz Material Design Icons (Pictogrammers, Apache 2.0): play, swap-horizontal, cog, arrow-left, flash, sine-wave,
-percent, repeat, timer-outline, wifi, crosshairs-gps, content-save.
+percent, repeat, timer-outline, wifi, crosshairs-gps, content-save, chevron-right, check, close, backspace-outline.

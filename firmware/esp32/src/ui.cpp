@@ -138,6 +138,14 @@ void show_result(JsonDocument& r) {
   ntc_c = r["ntc_c"] | ntc_c;
 }
 
+// one line on the settings page; the details are on the WiFi page
+String wifi_line() {
+  if (net::is_ap()) return String("Dostopna točka ") + net::AP_SSID + " · " + net::ap_ip();
+  String s = net::sta_connected() ? net::home_ssid() + " · " + net::sta_ip() : "Povezujem: " + net::home_ssid();
+  if (net::ap_active()) s += " · + dostopna točka";
+  return s;
+}
+
 void fill_settings() {
   JsonDocument c;
   deserializeJson(c, pico.config_json());
@@ -146,10 +154,36 @@ void fill_settings() {
   nex.val("nDuty", c["mod_duty"] | 50);
   nex.val("nReps", c["reps"] | 1);
   nex.val("cEts", (c["ets"] | true) ? 1 : 0);
-  if (net::is_ap())
-    nex.text("tWifi", String("WiFi ") + net::AP_SSID + " (geslo " + net::AP_PASS + "), " + net::ip());
-  else
-    nex.text("tWifi", "WiFi " + net::ssid() + ", " + net::ip() + " (" + net::HOSTNAME + ".local)");
+  nex.text("tWifi", wifi_line());
+}
+
+// WiFi page (3): sends only when something changed, so the QR codes do not flicker
+String wifi_sig;
+
+void fill_wifi() {
+  const bool sta = net::sta_connected(), ap = net::ap_active();
+  const String home = net::home_ssid();
+  const String web_ip = sta ? net::sta_ip() : net::ap_ip();
+  const String sig = String(sta ? "s" : "-") + (ap ? "a" : "-") + (net::is_ap() ? "f" : "-") + home + "|" + web_ip;
+  if (sig == wifi_sig) return;
+  wifi_sig = sig;
+  nex.text("wSsid", home.isEmpty() ? String("ni nastavljeno") : home);
+  nex.text("wMode", sta ? "povezano" : home.isEmpty() ? "–" : net::is_ap() ? "ni povezave" : "povezujem ...");
+  nex.text("wIp", web_ip);
+  nex.text("wHost", String(net::HOSTNAME) + ".local");
+  nex.text("qWeb", "http://" + web_ip + "/");
+  nex.val("cAp", ap ? 1 : 0);
+  if (ap) {
+    nex.text("qJoin", String("WIFI:T:WPA;S:") + net::AP_SSID + ";P:" + net::AP_PASS + ";;");
+    nex.cmd("vis qJoin,1");
+    nex.cmd("vis tJoinOff,0");
+    nex.text("wHint", String("Telefon poveži z ") + net::AP_SSID + " (geslo " + net::AP_PASS + "), nato odpri " +
+                          net::ap_ip() + ".");
+  } else {
+    nex.cmd("vis qJoin,0");
+    nex.cmd("vis tJoinOff,1");
+    nex.text("wHint", "Novo domače omrežje nastaviš v spletnem vmesniku; do njega prideš tudi prek dostopne točke.");
+  }
 }
 
 // read the five numbers one after another, then send them to the Pico
@@ -205,9 +239,22 @@ void on_touch(uint8_t page, uint8_t id) {
       show_mode();
       status("Kalibracija: odstrani masko ...");
       send_cmd("calibrate");
+    } else if (id == 8) {  // tWifi row
+      nex.page(3);
+      wifi_sig = "";
+      fill_wifi();
     } else if (id == 9) {
       nex.page(0);
       show_mode();
+    }
+  } else if (page == 3) {
+    if (id == 1) {  // back: the numbers on settings are global, only the WiFi line changes
+      nex.page(1);
+      nex.text("tWifi", wifi_line());
+    } else if (id == 2) {  // cAp
+      net::set_ap(!net::ap_active());
+      wifi_sig = "";
+      fill_wifi();
     }
   }
 }
@@ -221,6 +268,11 @@ void begin() {
 
 void loop() {
   nex.loop();
+  static uint32_t next_wifi = 0;
+  if (nex.current_page() == 3 && (int32_t)(millis() - next_wifi) >= 0) {
+    next_wifi = millis() + 1000;
+    fill_wifi();
+  }
   if ((int32_t)(millis() - next_temp) >= 0 && nex.current_page() == 0) {
     next_temp = millis() + 3000;
     String s = "Kaseta " + fmt(ntc_c, 1, " °C");

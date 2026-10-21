@@ -6,9 +6,10 @@
 
 namespace net {
 namespace {
-bool ap_mode = false;
+bool ap_mode = false;    // fallback: home network did not connect
+bool ap_forced = false;  // switched on from the display, runs next to the home network
 uint32_t sta_started = 0;
-String sta_ssid;
+String sta_ssid, sta_pass;
 
 void start_ap() {
   WiFi.disconnect(true);
@@ -24,7 +25,7 @@ void begin() {
   Preferences p;
   p.begin("wifi", true);
   sta_ssid = p.getString("ssid", "");
-  const String pass = p.getString("pass", "");
+  sta_pass = p.getString("pass", "");
   p.end();
   WiFi.setHostname(HOSTNAME);
   if (sta_ssid.isEmpty()) {
@@ -32,7 +33,7 @@ void begin() {
     return;
   }
   WiFi.mode(WIFI_STA);
-  WiFi.begin(sta_ssid.c_str(), pass.c_str());
+  WiFi.begin(sta_ssid.c_str(), sta_pass.c_str());
   sta_started = millis();
 }
 
@@ -56,6 +57,38 @@ bool is_ap() { return ap_mode; }
 String ip() { return ap_mode ? WiFi.softAPIP().toString() : WiFi.localIP().toString(); }
 
 String ssid() { return ap_mode ? String(AP_SSID) : sta_ssid; }
+
+String home_ssid() { return sta_ssid; }
+
+bool sta_connected() { return !ap_mode && WiFi.status() == WL_CONNECTED; }
+
+bool ap_active() { return ap_mode || ap_forced; }
+
+String sta_ip() { return WiFi.localIP().toString(); }
+
+String ap_ip() { return WiFi.softAPIP().toString(); }
+
+void set_ap(bool on) {
+  if (on) {
+    if (ap_active()) return;
+    ap_forced = true;
+    WiFi.mode(WIFI_AP_STA);  // keeps the home connection
+    WiFi.softAP(AP_SSID, AP_PASS);
+    return;
+  }
+  if (sta_ssid.isEmpty()) return;  // the access point is the only way in
+  if (ap_mode) {                   // fallback: try the home network again (back to AP after 15 s)
+    ap_mode = false;
+    WiFi.softAPdisconnect(true);
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(sta_ssid.c_str(), sta_pass.c_str());
+    sta_started = millis();
+    return;
+  }
+  ap_forced = false;
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+}
 
 void save(const String& s, const String& pass) {
   Preferences p;
