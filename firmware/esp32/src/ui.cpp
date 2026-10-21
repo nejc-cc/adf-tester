@@ -17,8 +17,8 @@ bool had_error = false;
 uint32_t next_temp = 0;
 float ntc_c = NAN;
 
-// graph area (main page): x 0..479, y 120..319
-constexpr int GX0 = 44, GX1 = 474, GY0 = 126, GY1 = 296;
+// graph area (main page): x 0..479, y 120..319; the axis name ("DIN"/"OD") sits at y 122, above the top grid label
+constexpr int GX0 = 44, GX1 = 474, GY0 = 146, GY1 = 296;
 
 String fmt(float v, int dec, const char* unit = "") {
   if (!isfinite(v)) return "–";

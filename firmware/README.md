@@ -144,7 +144,8 @@ Območje grafa: x 0–479, y 120–319 (pusti prazno, ozadje črno).
 
 ### Pisave in komunikacija
 
-- **Pisava 0**: 24 px, za besedila. **Pisava 1**: 16 px, za oznake grafa. Obe iz pisave Inter (SIL OFL 1.1; sistemske pisave so lastniške).
+- **Pisava 0**: 24 px, za rezultat in številke. **Pisava 1**: 16 px, za besedila in oznake grafa. **Pisava 2**: 12 px, za temperaturo.
+  Vse iz pisave Inter Medium (SIL OFL 1.1; sistemske pisave so lastniške). Koordinate in barve: [`nextion/komponente.md`](nextion/komponente.md).
 - Obe pisavi ustvari v Font Creatorju s kodiranjem **utf-8**. ESP32 pošilja besedila v UTF-8.
 - Pisavi morata vsebovati še znake `čšžČŠŽ µ ° ± × → Δ –`.
 - Komunikacija: 115200 baud (`bauds=115200` v Program.s).
