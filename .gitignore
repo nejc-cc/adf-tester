@@ -22,3 +22,6 @@ fab/gerber/
 
 # ESP32: generated from data/www by embed_www.py
 firmware/esp32/src/www_files.h
+
+# STEP export for the enclosure (contains vendor models that must not be redistributed)
+hardware/*.step

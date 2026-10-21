@@ -6210,13 +6210,13 @@
 		(embedded_fonts no)
 		(model "${KICAD10_3DMODEL_DIR}/Package_TO_SOT_THT.3dshapes/TO-5-2_Window.step"
 			(offset
-				(xyz 5.08 -0 0)
+				(xyz 5.08 -3.5 5.5)
 			)
 			(scale
 				(xyz 1 1 1)
 			)
 			(rotate
-				(xyz 0 0 180)
+				(xyz -90 0 180)
 			)
 		)
 	)
