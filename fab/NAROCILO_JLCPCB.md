@@ -9,7 +9,7 @@ Vse v tej mapi naredi `make_fab.py` (**KiCad mora biti zaprt**). Zaženi ga s Ki
 Skripta najprej požene DRC s preverjanjem sheme in se ustavi, če najde napako ali opozorilo.
 Po vsaki spremembi plošče jo zaženi znova, da gerberji ne zaostajajo za ploščo.
 
-Stanje ob izvozu (21. 10. 2026): DRC 0 napak, 0 opozoril, 0 nepovezanih, shema se ujema.
+Stanje ob izvozu (21. 10. 2026, rev v1.0 z napisom „ADF tester“ na plošči): DRC 0 napak, 0 opozoril, 0 nepovezanih, shema se ujema.
 
 | Datoteka | Vsebina |
 |---|---|

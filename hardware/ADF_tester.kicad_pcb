@@ -7,6 +7,12 @@
 		(legacy_teardrops no)
 	)
 	(paper "A4")
+	(title_block
+		(title "ADF tester")
+		(date "2026-10-21")
+		(rev "v1.0")
+		(company "NejcTech")
+	)
 	(layers
 		(0 "F.Cu" signal)
 		(4 "In1.Cu" power)
@@ -18932,7 +18938,7 @@
 		(descr "Resistor SMD 0805 (2012 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "resistor")
 		(property "Reference" "R18"
-			(at 0.623808 -1.57018 90)
+			(at 0.4045 1.651 90)
 			(layer "F.SilkS")
 			(uuid "4cfd45cc-d69d-479d-9dd7-997a4c6ee2f1")
 			(effects
@@ -19406,7 +19412,7 @@
 		(descr "CP, Radial series, Radial, pin pitch=5.00mm, diameter=10mm, height=16mm, Electrolytic Capacitor")
 		(tags "CP Radial series Radial pin pitch 5.00mm diameter 10mm height 16mm Electrolytic Capacitor")
 		(property "Reference" "C1"
-			(at 2.5 5.879819 0)
+			(at 2.396354 -6.32 0)
 			(layer "F.SilkS")
 			(uuid "00bb1f42-f63c-4d5c-a937-422579799c9d")
 			(effects
@@ -27633,6 +27639,19 @@
 		)
 		(layer "Edge.Cuts")
 		(uuid "e4e1896f-bb3b-405c-bcd2-16b24bd7a251")
+	)
+	(gr_text "ADF tester\n${REVISION}\n${ISSUE_DATE}\n©nejc.cc 2026"
+		(at 220.472 135.128 0)
+		(layer "F.SilkS")
+		(uuid "d05dfc3e-f9de-41f4-a851-7adae26f88aa")
+		(effects
+			(font
+				(size 1.5 1.5)
+				(thickness 0.3)
+				(bold yes)
+			)
+			(justify left bottom)
+		)
 	)
 	(segment
 		(start 168.6383 131.55)
