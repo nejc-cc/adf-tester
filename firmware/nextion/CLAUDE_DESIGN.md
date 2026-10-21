@@ -36,8 +36,8 @@ Inter je pod SIL OFL 1.1; v repozitorij priloži `OFL.txt`.
 1. Na claude.ai odpri Claude Design in prilepi **brief** spodaj (vse med črtama).
 2. Ko ti je oblikovanje všeč: *Export → Handoff to Claude Code* v ta projekt (ali *Standalone HTML* /
    `.zip` v `firmware/nextion/design/`). Claude Design PNG izvoza nima.
-3. V Claude Code iz HTML izrišem PNG točno 480 × 320, brez alfa kanala, in jih shranim v
-   `firmware/nextion/img/`. Preverim še, da sta `_0` in `_1` enaki povsod zunaj gumbov.
+3. PNG točno 480 × 320 brez alfa kanala naredi `render_png.py` (glej [`komponente.md`](komponente.md)) in jih shrani v
+   `firmware/nextion/img/`. Preveri tudi, da sta `_0` in `_1` enaki povsod zunaj gumbov.
 4. V Nextion Editorju:
    1. Uvozi slike v vrstnem redu `main_0`, `main_1`, `settings_0`, `settings_1` (ID 0–3).
    2. Ustvari pisave in strani `main` (0) ter `settings` (1). Ozadje strani je `sta = image`, `pic` = 0 oz. 2.

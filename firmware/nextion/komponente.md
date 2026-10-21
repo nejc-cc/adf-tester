@@ -4,6 +4,16 @@ Vrednosti za atribute v Nextion Editorju. Izhajajo iz designa
 [ADF tester Nextion UI](https://claude.ai/artifact/3xEUoqQZKfhaFKCnuXnmA1).
 Koordinate so v pikslih, barve v RGB565 decimalno (paleta je na dnu).
 
+Slike v `img/` naredi `render_png.py` iz `design/Main.dc.html` in `design/Settings.dc.html` (kopiji s platna).
+Za zagon potrebuješ Edge ali Chrome in internet za pisavo Inter:
+
+```
+"C:\Program Files\KiCad\10.0\bin\python.exe" firmware\nextion\render_png.py
+```
+
+Skripta preveri, da se sliki `_0` in `_1` razlikujeta samo znotraj gumbov, da so polja za besedilo enobarvna
+in da je območje grafa črno. Če design na platnu spremeniš, najprej prepiši datoteki v `design/`.
+
 ## Slike
 
 | ID | Datoteka | Vsebina |

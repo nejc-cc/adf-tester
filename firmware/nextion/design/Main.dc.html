@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>ADF tester – glavni zaslon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 480px; height: 320px; overflow: hidden; background: #101418; font-family: 'Inter', sans-serif; color: #F0F4F8">
+<div style="position: absolute; left: 0px; top: 119px; width: 480px; height: 1px; background: #384450"></div>
+<div style="position: absolute; left: 0px; top: 120px; width: 480px; height: 200px; background: #000000"></div>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 8px; top: 4px; width: 320px; height: 18px; font-size: 16px; line-height: 18px; font-weight: 500; color: #F8A800; white-space: pre; overflow: hidden">Zatemnitev</div>
+<div style="position: absolute; left: 8px; top: 22px; width: 320px; height: 28px; font-size: 24px; line-height: 28px; font-weight: 500; color: #F0F4F8; white-space: pre; overflow: hidden">t_s 2,3 ± 0,1 µs</div>
+<div style="position: absolute; left: 8px; top: 50px; width: 320px; height: 18px; font-size: 16px; line-height: 18px; font-weight: 500; color: #F0F4F8; white-space: pre; overflow: hidden">3× temno 45,6 ± 1,2 µs</div>
+<div style="position: absolute; left: 8px; top: 68px; width: 320px; height: 18px; font-size: 16px; line-height: 18px; font-weight: 500; color: #F0F4F8; white-space: pre; overflow: hidden">DIN 3,0 → 11,2</div>
+<div style="position: absolute; left: 8px; top: 86px; width: 320px; height: 18px; font-size: 16px; line-height: 18px; font-weight: 500; color: #40C8F0; white-space: pre; overflow: hidden">Pripravljen</div>
+<div style="position: absolute; left: 8px; top: 104px; width: 320px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0; white-space: pre; overflow: hidden">Kaseta 23,4 °C  okolica 22,1 °C 45 %</div>
+<svg style="position: absolute; left: 0px; top: 120px" width="480" height="200" viewBox="0 0 480 200" role="img" aria-label="Primer grafa zatemnitve: DIN od 3,0 do 11,2 v okoli 60 µs">
+<g stroke="#212021" stroke-width="1" shape-rendering="crispEdges">
+<line x1="44" y1="169.5" x2="474" y2="169.5"></line>
+<line x1="44" y1="133.5" x2="474" y2="133.5"></line>
+<line x1="44" y1="97.5" x2="474" y2="97.5"></line>
+<line x1="44" y1="62.5" x2="474" y2="62.5"></line>
+<line x1="44" y1="26.5" x2="474" y2="26.5"></line>
+<line x1="44.5" y1="26" x2="44.5" y2="176"></line>
+<line x1="152.5" y1="26" x2="152.5" y2="176"></line>
+<line x1="259.5" y1="26" x2="259.5" y2="176"></line>
+<line x1="367.5" y1="26" x2="367.5" y2="176"></line>
+<line x1="474.5" y1="26" x2="474.5" y2="176"></line>
+</g>
+<g stroke="#00FFFF" stroke-width="1" shape-rendering="crispEdges">
+<line x1="83.5" y1="26" x2="83.5" y2="176"></line>
+<line x1="213.5" y1="26" x2="213.5" y2="176"></line>
+</g>
+<polyline fill="none" stroke="#FFFF00" stroke-width="1" points="44,169 83,169 89,168 97,156 112,133 126,112 140,96 169,74 213,60 255,51 312,46 397,44 474,43"></polyline>
+<g fill="#848684" font-family="Inter, sans-serif" font-size="16" font-weight="500" dominant-baseline="central">
+<text x="40" y="169" text-anchor="end">3,0</text>
+<text x="40" y="133" text-anchor="end">5,3</text>
+<text x="40" y="97" text-anchor="end">7,7</text>
+<text x="40" y="62" text-anchor="end">10,0</text>
+<text x="40" y="26" text-anchor="end">12,3</text>
+<text x="0" y="10">DIN</text>
+<text x="44" y="188" text-anchor="middle">-14 µs</text>
+<text x="152" y="188" text-anchor="middle">24 µs</text>
+<text x="259" y="188" text-anchor="middle">62 µs</text>
+<text x="367" y="188" text-anchor="middle">99 µs</text>
+<text x="440" y="188" text-anchor="middle">137 µs</text>
+</g>
+</svg>
+</sc-if>
+<button type="button" style="position: absolute; left: 340px; top: 6px; width: 132px; height: 56px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{measureBg}}; color: #101418; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: 'Inter', sans-serif; font-size: 20px; line-height: 24px; font-weight: 700"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8,5.14V19.14L19,12.14L8,5.14Z"></path></svg>Meri</button>
+<button type="button" style="position: absolute; left: 340px; top: 68px; width: 68px; height: 46px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: 'Inter', sans-serif; font-size: 12px; line-height: 14px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21,9L17,5V8H10V10H17V13M7,11L3,15L7,19V16H14V14H7V11Z"></path></svg>Način</button>
+<button type="button" aria-label="Nastavitve" style="position: absolute; left: 416px; top: 68px; width: 56px; height: 46px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"></path></svg></button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["preview","normal","pressed"],"default":"preview"},"$preview":{"width":480,"height":320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.variant ?? 'preview';
+    const pressed = v === 'pressed';
+    return {
+      preview: v === 'preview',
+      measureBg: pressed ? '#C08000' : '#F8A800',
+      btnBg: pressed ? '#404C58' : '#283038'
+    };
+  }
+}
+</script>
+</body>
+</html>
