@@ -108,6 +108,7 @@ zato toleranca uporov ne vpliva na rezultat.
 ## Nextion (NX4832K035, 480 × 320)
 
 Hibrid: strani in gumbe narišeš v Nextion Editorju po tem opisu, graf riše ESP32 z ukazi `fill`, `line` in `xstr`.
+Grafika (ozadja, tabela komponent, paleta), brief za Claude Design in postopek v Editorju: [`nextion/CLAUDE_DESIGN.md`](nextion/CLAUDE_DESIGN.md).
 Pri vseh gumbih vklopi **Send Component ID** ob dogodku *Touch Release*. ESP32 komponente prepozna po
 številki strani in ID-ju, zato naj bodo ID-ji točno takšni.
 
@@ -143,7 +144,7 @@ Območje grafa: x 0–479, y 120–319 (pusti prazno, ozadje črno).
 
 ### Pisave in komunikacija
 
-- **Pisava 0**: 24 px, za besedila. **Pisava 1**: 16 px, za oznake grafa.
+- **Pisava 0**: 24 px, za besedila. **Pisava 1**: 16 px, za oznake grafa. Obe iz pisave Inter (SIL OFL 1.1; sistemske pisave so lastniške).
 - Obe pisavi ustvari v Font Creatorju s kodiranjem **utf-8**. ESP32 pošilja besedila v UTF-8.
 - Pisavi morata vsebovati še znake `čšžČŠŽ µ ° ± × → Δ –`.
 - Komunikacija: 115200 baud (`bauds=115200` v Program.s).
