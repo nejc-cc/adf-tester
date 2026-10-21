@@ -2,6 +2,7 @@
 // Protocol: JSON lines on Serial1 (ESP32, 921600) and USB (terminal). See firmware/README.md.
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <Updater.h>
 #include "capture.h"
 #include "hw.h"
 #include "measure.h"
@@ -102,8 +103,71 @@ void run_action(BtnAction a) {
   ready(true);
 }
 
+// --- firmware update from the ESP32 -------------------------------------------------------------
+// fw_begin {size} -> fw_data {off, d: base64} in order -> fw_end {md5}; every step answers {"ev":"fw","off":n}.
+// Updater writes firmware.bin to LittleFS; after the MD5 check the OTA bootloader installs it on restart.
+uint32_t fw_size = 0, fw_off = 0;
+
+int b64_val(char c) {
+  if (c >= 'A' && c <= 'Z') return c - 'A';
+  if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+  if (c >= '0' && c <= '9') return c - '0' + 52;
+  if (c == '+') return 62;
+  if (c == '/') return 63;
+  return -1;
+}
+
+size_t b64_decode(const char* in, uint8_t* out, size_t cap) {
+  size_t n = 0;
+  uint32_t acc = 0;
+  int bits = 0;
+  for (; *in && *in != '='; in++) {
+    const int v = b64_val(*in);
+    if (v < 0) continue;
+    acc = (acc << 6) | (uint32_t)v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      if (n < cap) out[n++] = (uint8_t)(acc >> bits);
+    }
+  }
+  return n;
+}
+
+void fw_answer(const char* error = nullptr) {
+  out::begin("fw");
+  if (error) out::str("error", error);
+  out::num("off", (int32_t)fw_off);
+  out::end();
+}
+
+void fw_command(const char* cmd, JsonDocument& d) {
+  if (!strcmp(cmd, "fw_begin")) {
+    fw_size = d["size"] | 0;
+    fw_off = 0;
+    if (!Update.begin(fw_size)) return fw_answer("begin");
+    fw_answer();
+  } else if (!strcmp(cmd, "fw_data")) {
+    if ((uint32_t)(d["off"] | 0) != fw_off) return fw_answer();  // out of step: tell where we are
+    uint8_t buf[512];
+    const size_t n = b64_decode(d["d"] | "", buf, sizeof buf);
+    if (Update.write(buf, n) != n) return fw_answer("write");
+    fw_off += n;
+    fw_answer();
+  } else if (!strcmp(cmd, "fw_end")) {
+    Update.setMD5(d["md5"] | "");
+    if (fw_off != fw_size || !Update.end()) return fw_answer("md5");
+    out::begin("fw");
+    out::boolean("done", true);
+    out::end();
+    delay(100);
+    rp2040.reboot();
+  }
+}
+
 void handle(JsonDocument& d) {
   const char* cmd = d["cmd"] | "";
+  if (!strncmp(cmd, "fw_", 3)) return fw_command(cmd, d);
   if (!strcmp(cmd, "ping")) {
     out::begin("pong");
     out::str("fw", FW_VERSION);

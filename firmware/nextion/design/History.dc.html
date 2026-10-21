@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>ADF tester – zadnje meritve</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 480px; height: 320px; overflow: hidden; background: #101418; font-family: 'Inter', sans-serif; color: #F0F4F8">
+<button type="button" aria-label="Nazaj" style="position: absolute; left: 8px; top: 4px; width: 56px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"></path></svg></button>
+<h1 style="position: absolute; left: 76px; top: 14px; width: 300px; height: 24px; margin: 0; font-size: 20px; line-height: 24px; font-weight: 600; color: #F0F4F8">Zadnje meritve</h1>
+<div style="position: absolute; left: 0px; top: 52px; width: 480px; height: 1px; background: #384450"></div>
+<div style="position: absolute; left: 8px; top: 58px; width: 464px; height: 48px; border-radius: 6px; background: #182028">
+<svg style="position: absolute; left: 436px; top: 14px" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#A0A8B0" d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"></path></svg>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 8px; top: 6px; width: 420px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0; white-space: nowrap; overflow: hidden">21. 10. 18:42 · Zatemnitev</div>
+<div style="position: absolute; left: 8px; top: 22px; width: 420px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">t_s 2,3 ± 0,1 µs · DIN 3,0 → 11,2</div>
+</sc-if>
+</div>
+<div style="position: absolute; left: 8px; top: 110px; width: 464px; height: 48px; border-radius: 6px; background: #182028">
+<svg style="position: absolute; left: 436px; top: 14px" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#A0A8B0" d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"></path></svg>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 8px; top: 6px; width: 420px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0; white-space: nowrap; overflow: hidden">21. 10. 18:37 · Zatemnitev</div>
+<div style="position: absolute; left: 8px; top: 22px; width: 420px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">t_s 2,6 µs · DIN 3,0 → 11,1</div>
+</sc-if>
+</div>
+<div style="position: absolute; left: 8px; top: 162px; width: 464px; height: 48px; border-radius: 6px; background: #182028">
+<svg style="position: absolute; left: 436px; top: 14px" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#A0A8B0" d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"></path></svg>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 8px; top: 6px; width: 420px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0; white-space: nowrap; overflow: hidden">21. 10. 18:30 · Odpiranje</div>
+<div style="position: absolute; left: 8px; top: 22px; width: 420px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">50 % po 312,4 ms · 90 % po 420,0 ms</div>
+</sc-if>
+</div>
+<div style="position: absolute; left: 8px; top: 214px; width: 464px; height: 48px; border-radius: 6px; background: #182028">
+<svg style="position: absolute; left: 436px; top: 14px" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#A0A8B0" d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"></path></svg>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 8px; top: 6px; width: 420px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0; white-space: nowrap; overflow: hidden">21. 10. 18:21 · Prag občutljivosti</div>
+<div style="position: absolute; left: 8px; top: 22px; width: 420px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">Prag 85,0 mA</div>
+</sc-if>
+</div>
+<div style="position: absolute; left: 8px; top: 266px; width: 464px; height: 48px; border-radius: 6px; background: #182028">
+<svg style="position: absolute; left: 436px; top: 14px" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#A0A8B0" d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"></path></svg>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 8px; top: 6px; width: 420px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0; white-space: nowrap; overflow: hidden">20. 10. 16:05 · Zatemnitev</div>
+<div style="position: absolute; left: 8px; top: 22px; width: 420px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">t_s 3,1 µs · ΔDIN 8,2</div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["preview","normal","pressed"],"default":"preview"},"$preview":{"width":480,"height":320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.variant ?? 'preview';
+    return {
+      preview: v === 'preview',
+      btnBg: v === 'pressed' ? '#404C58' : '#283038'
+    };
+  }
+}
+</script>
+</body>
+</html>

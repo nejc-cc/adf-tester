@@ -571,6 +571,73 @@ $('#wifisave').addEventListener('click', async () => {
 
 $('#picoreset').addEventListener('click', () => fetch('/api/pico_reset', { method: 'POST' }));
 
+// ---------------------------------------------------------------- updates over WiFi (ESP32, Pico, Nextion)
+let upWait = null;  // resolves with the next nex_up event
+function fwState(text, frac) {
+  $('#fwstate').textContent = text;
+  $('#fwprog').hidden = frac === undefined;
+  if (frac !== undefined) $('#fwprog').value = frac;
+}
+function postFile(url, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', url);
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => (x.status < 300 ? resolve(x.responseText) : reject(new Error(x.responseText || String(x.status))));
+    x.onerror = () => reject(new Error('povezava prekinjena'));
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    x.send(fd);
+  });
+}
+function nextUp(ms = 15000) {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => { upWait = null; resolve({ error: 'ni odziva' }); }, ms);
+    upWait = (ev) => { clearTimeout(t); resolve(ev); };
+  });
+}
+async function updateEsp() {
+  const f = $('#fw_esp').files[0];
+  if (!f) return fwState('Izberi firmware.bin za ESP32.');
+  try {
+    await postFile('/api/ota/esp', f, (p) => fwState('Nalagam firmware ESP32 …', p));
+    fwState('Naloženo. ESP32 se ponovno zažene, stran se poveže sama.');
+  } catch (e) { fwState('Napaka: ' + e.message); }
+}
+async function updatePico() {
+  const f = $('#fw_pico').files[0];
+  if (!f) return fwState('Izberi firmware za Pico.');
+  try {
+    await postFile('/api/ota/pico', f, (p) => fwState('Pošiljam na ESP32 …', 0.2 * p));
+    fwState('Prenašam na Pico …', 0.2);  // continues with pico_up events
+  } catch (e) { fwState('Napaka: ' + e.message); }
+}
+async function updateNextion() {
+  const f = $('#fw_nex').files[0];
+  if (!f) return fwState('Izberi .tft za zaslon.');
+  fwState('Pripravljam zaslon …', 0);
+  let ev = nextUp();
+  const r = await fetch('/api/nex/begin', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ size: f.size, baud: Number($('#nexbaud').value) }) });
+  if (!r.ok) { upWait = null; return fwState('Napaka: ' + (await r.text())); }
+  ev = await ev;
+  let sent = 0;
+  while (!ev.error && !ev.done) {
+    const off = ev.next, end = Math.min(off + 4096, f.size);
+    const buf = await f.slice(off, end).arrayBuffer();
+    const wait = nextUp();
+    await fetch('/api/nex/chunk?off=' + off, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: buf });
+    sent += end - off;
+    ev = await wait;
+    if (!ev.error) fwState(`Zaslon: ${Math.round((ev.next / f.size) * 100)} %, poslano ${Math.round(sent / 1024)} KB`, ev.next / f.size);
+  }
+  fwState(ev.error ? 'Napaka: ' + ev.error
+    : `Zaslon posodobljen: poslano ${Math.round(sent / 1024)} od ${Math.round(f.size / 1024)} KB, ostalo je že imel.`);
+}
+$('#fw_esp_go').addEventListener('click', updateEsp);
+$('#fw_pico_go').addEventListener('click', updatePico);
+$('#fw_nex_go').addEventListener('click', updateNextion);
+
 // ---------------------------------------------------------------- commands, status, websocket
 async function sendCmd(cmd) {
   const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd }) });
@@ -649,6 +716,12 @@ function onEvent(ev) {
         (fin(ev.t_l) ? `, prepustnost ${fmt(ev.t_l * 100, 1, ' %')}` : '');
       break;
     case 'calibrated': $('#lightnote').textContent = `Kalibrirano: brez maske ${fmt(ev.iopen_na / 1000, 2, ' µA')}.`; break;
+    case 'nex_up': if (upWait) { const w = upWait; upWait = null; w(ev); } break;
+    case 'pico_up':
+      if (ev.error) fwState('Napaka: ' + ev.error);
+      else if (ev.done) fwState(`Pico posodobljen${ev.fw ? ' na ' + ev.fw : ''}.`);
+      else fwState(`Prenašam na Pico … ${Math.round((ev.off / ev.size) * 100)} %`, 0.2 + (0.8 * ev.off) / ev.size);
+      break;
     default: break;
   }
 }

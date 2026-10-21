@@ -18,6 +18,8 @@ class Nextion {
   uint8_t current_page() const { return page_; }
   void get_val(const char* obj, ValFn cb);  // "get obj.val", answer arrives later
   bool alive() const { return alive_; }
+  void pause(bool p) { paused_ = p; }  // a .tft upload owns the UART: no commands, no reading
+  void reinit();                       // after the display restarted (new .tft)
 
  private:
   TouchFn touch_;
@@ -27,6 +29,7 @@ class Nextion {
   int ff_ = 0;
   uint8_t page_ = 0;
   bool alive_ = false;
+  bool paused_ = false;
   void frame();
 };
 

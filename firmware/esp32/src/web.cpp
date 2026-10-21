@@ -7,8 +7,10 @@
 #include <sys/time.h>
 #include "ambient.h"
 #include "net.h"
+#include "ota.h"
 #include "pico_link.h"
 #include "store.h"
+#include "www_files.h"
 
 namespace web {
 namespace {
@@ -120,8 +122,19 @@ void begin() {
     r->send(202, "application/json", "{}");
   });
 
+  ota::routes(server);
   server.serveStatic("/m/", LittleFS, "/m/").setCacheControl("no-cache");
-  server.serveStatic("/", LittleFS, "/www/").setDefaultFile("index.html").setCacheControl("max-age=300");
+  // web UI from the firmware (embed_www.py), gzipped
+  for (const WwwFile& f : WWW_FILES) {
+    auto send = [&f](AsyncWebServerRequest* r) {
+      AsyncWebServerResponse* res = r->beginResponse(200, f.type, f.data, f.len);
+      res->addHeader("Content-Encoding", "gzip");
+      res->addHeader("Cache-Control", "no-cache");
+      r->send(res);
+    };
+    server.on(f.path, HTTP_GET, send);
+    if (!strcmp(f.path, "/index.html")) server.on("/", HTTP_GET, send);
+  }
   server.onNotFound([](AsyncWebServerRequest* r) { r->send(404, "text/plain", "Ni najdeno"); });
   server.begin();
 }

@@ -29,7 +29,8 @@ Ukaze za Pico pošiljaš v USB terminalu (115200), npr. `pio device monitor -d f
 - `{"cmd":"raw","from":0,"n":600}` izpiše surove kode ADC prvih 1,2 ms (sode = SIG_LO, lihe = SIG_HI) za pregled.
 
 ## 6. ESP32 in Nextion
-- Naloži ESP32: `pio run -d firmware/esp32 -t upload` in `-t uploadfs` (spletne datoteke).
+- Naloži ESP32 prek USB: `pio run -d firmware/esp32 -t upload` (spletni vmesnik je vgrajen v firmware).
+  Pozneje gredo posodobitve ESP32, Pica in zaslona prek spletnega vmesnika (Nastavitve → Posodobitve).
 - Brez shranjenega WiFi omrežja odpre točko `ADF-Tester` (geslo `adf-tester`), stran je na `http://192.168.4.1`.
 - Na zavihku **Nastavitve** vpiši domače omrežje. Po ponovnem zagonu je stran na `http://adf-tester.local`.
 - Nextion: najprej v Editorju naredi strani po `firmware/README.md`, naloži `.tft` prek kartice SD, nato priklopi J10.

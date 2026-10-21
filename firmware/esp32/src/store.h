@@ -24,6 +24,8 @@ class Store {
   uint32_t next_id() const { return next_id_; }
   String index_json();
   bool remove(uint32_t id);
+  void add_curve(JsonVariantConst ev);               // points of one "curve" event into `curve`
+  bool load(uint32_t id, JsonDocument& result);      // stored measurement back into `curve`, its result line
 
   // last measurement kept in RAM for the Nextion graph
   std::vector<CurvePoint> curve;

@@ -102,6 +102,21 @@
         <p class="note" id="devnote"></p>
         <div class="row"><button id="picoreset" type="button" class="ghost">Ponovno zaženi Pico</button></div>
       </fieldset>
+      <fieldset>
+        <legend>Posodobitve</legend>
+        <p class="note">Datoteke iz PlatformIO: <code>firmware/esp32/.pio/build/esp32s3zero/firmware.bin</code>,
+          <code>firmware/pico/.pio/build/pico/firmware.bin</code> (lahko tudi stisnjena v .gz) in .tft iz Nextion Editorja.
+          Zaslon prejme samo bloke, ki se razlikujejo od naloženih.</p>
+        <label>ESP32 (firmware.bin)<input type="file" id="fw_esp" accept=".bin"></label>
+        <div class="row"><button id="fw_esp_go" type="button">Posodobi ESP32</button></div>
+        <label>Pico (firmware.bin ali .gz)<input type="file" id="fw_pico" accept=".bin,.gz"></label>
+        <div class="row"><button id="fw_pico_go" type="button">Posodobi Pico</button></div>
+        <label>Zaslon Nextion (.tft)<input type="file" id="fw_nex" accept=".tft"></label>
+        <label>Hitrost prenosa<select id="nexbaud"><option value="921600">921600 baud (hitro)</option><option value="115200">115200 baud (počasi, zanesljivo)</option></select></label>
+        <div class="row"><button id="fw_nex_go" type="button">Posodobi zaslon</button></div>
+        <progress id="fwprog" max="1" value="0" hidden></progress>
+        <p class="note" id="fwstate" role="status"></p>
+      </fieldset>
     </div>
   </section>
 </main>

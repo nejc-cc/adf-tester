@@ -5,6 +5,7 @@
 #include <LittleFS.h>
 #include "ambient.h"
 #include "net.h"
+#include "ota.h"
 #include "pico_link.h"
 #include "pins.h"
 #include "store.h"
@@ -42,6 +43,7 @@ String meta_json(const char* type) {
 }
 
 void on_pico_event(const char* line, JsonDocument& ev) {
+  if (ota::on_pico_event(ev)) return;  // Pico firmware transfer, not for the UI
   const char* e = ev["ev"] | "";
   if (!strcmp(e, "busy")) {
     const char* what = ev["what"] | "darken";
@@ -50,11 +52,7 @@ void on_pico_event(const char* line, JsonDocument& ev) {
     led(0, 0, 40);
   } else if (!strcmp(e, "curve")) {
     store.append(line);
-    JsonArrayConst t = ev["t"], r = ev["r"];
-    const char* c = ev["c"] | "";
-    const size_t n = min(t.size(), r.size());
-    for (size_t i = 0; i < n && store.curve.size() < 20000; i++)
-      store.curve.push_back({t[i].as<int32_t>(), r[i].as<int32_t>(), c[i] ? c[i] : 'L'});
+    store.add_curve(ev);
   } else if (!strcmp(e, "result")) {
     store.append(line);
     last_result.set(ev);
@@ -94,6 +92,7 @@ void loop() {
   ambient.loop();
   net::loop();
   web::loop();
+  ota::loop();
   // ask the Pico for its status (cassette temperature) while idle
   if ((int32_t)(millis() - next_status) >= 0) {
     next_status = millis() + 10000;

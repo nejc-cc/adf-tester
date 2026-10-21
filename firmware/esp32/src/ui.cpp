@@ -1,5 +1,7 @@
 #include "ui.h"
+#include <Preferences.h>
 #include <memory>
+#include <time.h>
 #include "ambient.h"
 #include "net.h"
 #include "nextion.h"
@@ -12,10 +14,22 @@ enum Mode : uint8_t { DARKEN, OPEN, THRESH };
 const char* const MODE_NAME[] = {"Zatemnitev", "Odpiranje", "Prag občutljivosti"};
 const char* const MODE_CMD[] = {"darken", "open", "threshold"};
 
+// pages and pictures as in firmware/nextion/komponente.md
+enum Page : uint8_t { P_MAIN = 0, P_SETTINGS = 1, P_NUMPAD = 2, P_WIFI = 3, P_HISTORY = 4 };
+enum Pic : uint8_t { IC_WIFI = 10, IC_AP, IC_WIFIOFF, IC_PICO, IC_PICOOFF, IC_OK, IC_FAIL };
+constexpr int HISTORY_ROWS = 5;
+
 Mode mode = DARKEN;
 bool had_error = false;
 uint32_t next_temp = 0;
 float ntc_c = NAN;
+JsonDocument last;                  // result on the main page: the latest one or one picked from the history
+bool have_last = false;
+bool full_view = false;             // graph: the transition, or the whole capture (touch on the graph)
+uint32_t limit_us = 0;              // t_s limit for the verdict, 0 = no verdict
+String idle_text = "Pripravljen";   // tStat while nothing runs (holds the verdict of the shown result)
+int icon_wifi = -1, icon_pico = -1; // pictures the main page shows now
+uint32_t hist_ids[HISTORY_ROWS] = {};
 
 // graph area (main page): x 0..479, y 120..319; the axis name ("DIN"/"OD") sits at y 122, above the top grid label
 constexpr int GX0 = 44, GX1 = 474, GY0 = 146, GY1 = 296;
@@ -34,7 +48,9 @@ String fmt_pm(JsonVariantConst arr, int dec, const char* unit) {  // [mean, std,
   return fmt(m, dec, unit);
 }
 
-void status(const String& s) { nex.text("tStat", s); }
+void status(const String& s) {
+  if (nex.current_page() == P_MAIN) nex.text("tStat", s);
+}
 void show_mode() { nex.text("tMode", MODE_NAME[mode]); }
 
 void send_cmd(const char* c) { pico.send((String("{\"cmd\":\"") + c + "\"}").c_str()); }
@@ -77,6 +93,7 @@ void draw_graph(float t_min, float t_max, float din_l, const float* marks, int n
     xstr(constrain(x - 40, 0, 400), GY1 + 4, 80, lab, nexcol::GRAY, 1);
   }
   xstr(0, 122, 60, isfinite(din_l) ? "DIN" : "OD", nexcol::GRAY, 0);
+  xstr(GX1 - 120, 122, 120, full_view ? "cel zajem" : "prehod", nexcol::GRAY, 2);
   for (int i = 0; i < n_marks; i++) {
     if (!isfinite(marks[i]) || marks[i] < t_min || marks[i] > t_max) continue;
     const int x = X(marks[i]);
@@ -108,6 +125,57 @@ void draw_graph(float t_min, float t_max, float din_l, const float* marks, int n
   }
 }
 
+// whole time span of the stored curve
+bool curve_span(float& t0, float& t1) {
+  t0 = INFINITY;
+  t1 = -INFINITY;
+  for (const auto& p : store.curve) {
+    t0 = fminf(t0, p.t10 * 0.1f);
+    t1 = fmaxf(t1, p.t10 * 0.1f);
+  }
+  return t1 > t0;
+}
+
+void draw_result_graph(JsonDocument& r) {
+  const char* type = r["type"] | "";
+  float t0, t1;
+  if (!strcmp(type, "darken")) {
+    const float t3 = r["stats"]["t3x"][0] | NAN;
+    const float marks[] = {0.0f, t3};
+    if (full_view && curve_span(t0, t1)) {
+      draw_graph(t0, t1, r["din_l"] | NAN, marks, 2, t1 - t0 > 5000.0f);
+    } else {
+      const float t_max = isfinite(t3) ? fmaxf(60.0f, 3.0f * t3) : 3000.0f;
+      draw_graph(-0.1f * t_max, t_max, r["din_l"] | NAN, marks, 2, false);
+    }
+  } else if (!strcmp(type, "open")) {
+    const float t90 = r["t_open90"] | NAN;
+    const float marks[] = {0.0f, r["t_open50"] | NAN, t90};
+    if (!full_view && isfinite(t90) && t90 > 0) {
+      const float t_max = 1.5f * t90;
+      draw_graph(-0.1f * t_max, t_max, NAN, marks, 3, t_max > 5000.0f);
+    } else if (curve_span(t0, t1)) {
+      draw_graph(fmaxf(t0, -100000.0f), t1, NAN, marks, 3, true);
+    }
+  } else {
+    clear_graph();
+  }
+}
+
+// green / red mark next to t_s when a limit is set; the explanation goes to tStat
+void show_verdict(JsonDocument& r) {
+  const float ts = r["stats"]["ts"][0] | NAN;
+  if (strcmp(r["type"] | "", "darken") || !limit_us || !isfinite(ts)) {
+    nex.cmd("vis pVerdict,0");
+    idle_text = "Pripravljen";
+    return;
+  }
+  const bool ok = ts <= (float)limit_us;
+  nex.cmd("pVerdict.pic=" + String(ok ? IC_OK : IC_FAIL));
+  nex.cmd("vis pVerdict,1");
+  idle_text = String(ok ? "Ustreza: t_s ≤ " : "Ne ustreza: t_s > ") + String(limit_us) + " µs";
+}
+
 void show_result(JsonDocument& r) {
   const char* type = r["type"] | "";
   if (!strcmp(type, "darken")) {
@@ -117,25 +185,40 @@ void show_result(JsonDocument& r) {
     const float din_l = r["din_l"] | NAN, din_d = r["din_d"] | NAN;
     if (isfinite(din_l)) nex.text("tDin", "DIN " + fmt(din_l, 1) + " → " + fmt(din_d, 1));
     else nex.text("tDin", "ΔDIN " + fmt(7.0f / 3.0f * (float)(st["d_od"][0] | NAN), 1) + " (brez kalibracije)");
-    const float t3 = st["t3x"][0] | NAN;
-    float t_max = isfinite(t3) ? fmaxf(60.0f, 3.0f * t3) : 3000.0f;
-    const float marks[] = {0.0f, t3};
-    draw_graph(-0.1f * t_max, t_max, din_l, marks, 2, false);
   } else if (!strcmp(type, "open")) {
     nex.text("tTs", "50 % po " + fmt((float)(r["t_open50"] | NAN) / 1000.0f, 1, " ms"));
     nex.text("t3x", "90 % po " + fmt((float)(r["t_open90"] | NAN) / 1000.0f, 1, " ms"));
     nex.text("tDin", "začetek " + fmt((float)(r["t_open_start"] | NAN) / 1000.0f, 1, " ms"));
-    float t_end = 0;
-    for (const auto& p : store.curve) t_end = fmaxf(t_end, p.t10 * 0.1f);
-    const float marks[] = {0.0f, r["t_open50"] | NAN, r["t_open90"] | NAN};
-    draw_graph(-100000.0f, t_end, NAN, marks, 3, true);
   } else if (!strcmp(type, "threshold")) {
     nex.text("tTs", "Prag " + fmt(r["thr_ma"] | NAN, 1, " mA"));
     nex.text("t3x", String((const char*)(r["note"] | "")));
     nex.text("tDin", "utripanje " + String((int)(r["mod_hz"] | 0)) + " Hz");
-    clear_graph();
   }
+  show_verdict(r);
+  draw_result_graph(r);
   ntc_c = r["ntc_c"] | ntc_c;
+}
+
+// status pictures on the main page; sent only when they change
+void update_icons() {
+  if (nex.current_page() != P_MAIN) return;
+  const int w = net::ap_active() ? IC_AP : net::sta_connected() ? IC_WIFI : IC_WIFIOFF;
+  const uint32_t rx = pico.last_rx_ms();
+  const int p = (rx && millis() - rx < 25000) ? IC_PICO : IC_PICOOFF;  // the Pico answers "status" every 10 s
+  if (w != icon_wifi) nex.cmd("pWifi.pic=" + String(icon_wifi = w));
+  if (p != icon_pico) nex.cmd("pPico.pic=" + String(icon_pico = p));
+}
+
+// (re)open the main page: the display resets it on every page change
+void show_main() {
+  nex.page(P_MAIN);
+  icon_wifi = icon_pico = -1;
+  show_mode();
+  if (have_last) show_result(last);
+  else nex.cmd("vis pVerdict,0");
+  status(pico.busy() ? String("Merim ...") : idle_text);
+  update_icons();
+  next_temp = 0;
 }
 
 // one line on the settings page; the details are on the WiFi page
@@ -154,6 +237,7 @@ void fill_settings() {
   nex.val("nDuty", c["mod_duty"] | 50);
   nex.val("nReps", c["reps"] | 1);
   nex.val("cEts", (c["ets"] | true) ? 1 : 0);
+  nex.val("nLim", (int32_t)limit_us);
   nex.text("tWifi", wifi_line());
 }
 
@@ -186,14 +270,80 @@ void fill_wifi() {
   }
 }
 
-// read the five numbers one after another, then send them to the Pico
+// --- history page (4): the last measurements from store's index -------------------------------------------
+String when(uint32_t t, uint32_t id) {
+  if (t < 1700000000u) return "meritev " + String(id);  // clock was not set
+  const time_t tt = t;
+  struct tm tmv;
+  localtime_r(&tt, &tmv);
+  char b[24];
+  snprintf(b, sizeof b, "%d. %d. %02d:%02d", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_hour, tmv.tm_min);
+  return b;
+}
+
+const char* mode_name(const char* type) {
+  for (int i = 0; i < 3; i++)
+    if (!strcmp(type, MODE_CMD[i])) return MODE_NAME[i];
+  return type;
+}
+
+String summary(JsonObjectConst e) {
+  const char* type = e["type"] | "";
+  if (!strcmp(type, "darken")) {
+    String s = "t_s " + fmt(e["ts"] | NAN, 1, " µs");
+    const float din_l = e["din_l"] | NAN;
+    if (isfinite(din_l)) s += " · DIN " + fmt(din_l, 1) + " → " + fmt(e["din_d"] | NAN, 1);
+    else s += " · ΔDIN " + fmt(7.0f / 3.0f * (float)(e["d_od"] | NAN), 1);
+    return s;
+  }
+  if (!strcmp(type, "open"))
+    return "50 % po " + fmt((float)(e["t_open50"] | NAN) / 1000.0f, 1, " ms") + " · 90 % po " +
+           fmt((float)(e["t_open90"] | NAN) / 1000.0f, 1, " ms");
+  if (!strcmp(type, "threshold")) return "Prag " + fmt(e["thr_ma"] | NAN, 1, " mA");
+  return "brez rezultata";
+}
+
+void fill_history() {
+  JsonDocument idx;
+  deserializeJson(idx, store.index_json());
+  JsonArrayConst a = idx.as<JsonArrayConst>();
+  for (int i = 0; i < HISTORY_ROWS; i++) {
+    const int k = (int)a.size() - 1 - i;  // newest first
+    const String na = "hA" + String(i), nb = "hB" + String(i);
+    if (k < 0) {
+      hist_ids[i] = 0;
+      nex.text(na.c_str(), "");
+      nex.text(nb.c_str(), i == 0 ? "Ni shranjenih meritev" : "");
+      continue;
+    }
+    JsonObjectConst e = a[k];
+    hist_ids[i] = e["id"] | 0;
+    nex.text(na.c_str(), when(e["time"] | 0, hist_ids[i]) + " · " + mode_name(e["type"] | ""));
+    nex.text(nb.c_str(), summary(e));
+  }
+}
+
+void open_history(int row) {
+  if (row < 0 || row >= HISTORY_ROWS || !hist_ids[row]) return;
+  JsonDocument r;
+  if (!store.load(hist_ids[row], r)) return;
+  last.set(r);
+  have_last = true;
+  full_view = false;
+  show_main();
+  if (idle_text == "Pripravljen") status("Shranjena meritev " + String(hist_ids[row]));
+}
+
+// read the numbers one after another, then send them to the Pico; the t_s limit stays here
 void save_settings() {
-  struct Vals { int32_t ir = 150, hz = 1000, duty = 50, reps = 1, ets = 1; };
+  struct Vals { int32_t ir = 150, hz = 1000, duty = 50, reps = 1, ets = 1, lim = 0; };
   auto v = std::make_shared<Vals>();
+  v->lim = limit_us;
   nex.get_val("nIr", [v](bool ok, int32_t x) { if (ok) v->ir = x; });
   nex.get_val("nHz", [v](bool ok, int32_t x) { if (ok) v->hz = x; });
   nex.get_val("nDuty", [v](bool ok, int32_t x) { if (ok) v->duty = x; });
   nex.get_val("nReps", [v](bool ok, int32_t x) { if (ok) v->reps = x; });
+  nex.get_val("nLim", [v](bool ok, int32_t x) { if (ok) v->lim = x; });
   nex.get_val("cEts", [v](bool ok, int32_t x) {
     if (ok) v->ets = x;
     JsonDocument d;
@@ -206,8 +356,12 @@ void save_settings() {
     String s;
     serializeJson(d, s);
     pico.send(s.c_str());
-    nex.page(0);
-    show_mode();
+    limit_us = (uint32_t)constrain(v->lim, 0, 99999);
+    Preferences p;
+    p.begin("ui", false);
+    p.putUInt("lim", limit_us);
+    p.end();
+    show_main();
     status("Nastavitve shranjene");
   });
 }
@@ -222,45 +376,58 @@ void start_measure() {
 }
 
 void on_touch(uint8_t page, uint8_t id) {
-  if (page == 0) {
+  if (page == P_MAIN) {
     if (id == 6) start_measure();
     else if (id == 7) {
       mode = (Mode)((mode + 1) % 3);
       show_mode();
       pico.send((String("{\"cmd\":\"config\",\"btn\":\"") + MODE_CMD[mode] + "\"}").c_str());
     } else if (id == 8) {
-      nex.page(1);
+      nex.page(P_SETTINGS);
       fill_settings();
+    } else if (id == 10) {
+      nex.page(P_HISTORY);
+      fill_history();
+    } else if (id == 14 && have_last) {  // touch on the graph
+      full_view = !full_view;
+      draw_result_graph(last);
     }
-  } else if (page == 1) {
+  } else if (page == P_SETTINGS) {
     if (id == 6) save_settings();
     else if (id == 7) {
-      nex.page(0);
-      show_mode();
+      show_main();
       status("Kalibracija: odstrani masko ...");
       send_cmd("calibrate");
     } else if (id == 8) {  // tWifi row
-      nex.page(3);
+      nex.page(P_WIFI);
       wifi_sig = "";
       fill_wifi();
     } else if (id == 9) {
-      nex.page(0);
-      show_mode();
+      show_main();
     }
-  } else if (page == 3) {
+  } else if (page == P_WIFI) {
     if (id == 1) {  // back: the numbers on settings are global, only the WiFi line changes
-      nex.page(1);
+      nex.page(P_SETTINGS);
       nex.text("tWifi", wifi_line());
     } else if (id == 2) {  // cAp
       net::set_ap(!net::ap_active());
       wifi_sig = "";
       fill_wifi();
     }
+  } else if (page == P_HISTORY) {
+    if (id == 1) show_main();
+    else if (id >= 2 && id < 2 + 2 * HISTORY_ROWS) open_history((id - 2) / 2);  // hA_i = 2 + 2i, hB_i = 3 + 2i
   }
 }
 }  // namespace
 
 void begin() {
+  setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);  // history times; NTP sets the same zone
+  tzset();
+  Preferences p;
+  p.begin("ui", true);
+  limit_us = p.getUInt("lim", 0);
+  p.end();
   nex.begin(on_touch);
   show_mode();
   status("Zagon ...");
@@ -268,12 +435,13 @@ void begin() {
 
 void loop() {
   nex.loop();
-  static uint32_t next_wifi = 0;
-  if (nex.current_page() == 3 && (int32_t)(millis() - next_wifi) >= 0) {
-    next_wifi = millis() + 1000;
-    fill_wifi();
+  static uint32_t next_second = 0;
+  if ((int32_t)(millis() - next_second) >= 0) {
+    next_second = millis() + 1000;
+    if (nex.current_page() == P_WIFI) fill_wifi();
+    update_icons();
   }
-  if ((int32_t)(millis() - next_temp) >= 0 && nex.current_page() == 0) {
+  if ((int32_t)(millis() - next_temp) >= 0 && nex.current_page() == P_MAIN) {
     next_temp = millis() + 3000;
     String s = "Kaseta " + fmt(ntc_c, 1, " °C");
     if (isfinite(ambient.celsius())) s += "  okolica " + fmt(ambient.celsius(), 1, " °C");
@@ -285,7 +453,7 @@ void loop() {
 void on_pico_event(JsonDocument& ev) {
   const char* e = ev["ev"] | "";
   if (!strcmp(e, "hello") || !strcmp(e, "pong")) {
-    if (!had_error) status("Pripravljen");
+    if (!had_error) status(idle_text);
   } else if (!strcmp(e, "busy")) {
     status("Merim ...");
   } else if (!strcmp(e, "progress")) {
@@ -293,7 +461,10 @@ void on_pico_event(JsonDocument& ev) {
   } else if (!strcmp(e, "step")) {
     status("Prag: " + fmt(ev["ma"] | NAN, 1, " mA") + ((ev["dark"] | false) ? " zatemni" : " ne zatemni"));
   } else if (!strcmp(e, "result")) {
-    if (nex.current_page() == 0) show_result(ev);
+    last.set(ev);
+    have_last = true;
+    full_view = false;
+    if (nex.current_page() == P_MAIN) show_result(last);
   } else if (!strcmp(e, "error")) {
     had_error = true;
     status(String((const char*)(ev["msg"] | "Napaka")));
@@ -305,9 +476,14 @@ void on_pico_event(JsonDocument& ev) {
   } else if (!strcmp(e, "status")) {
     ntc_c = ev["ntc_c"] | NAN;
   } else if (!strcmp(e, "done")) {
-    if (!had_error) status("Pripravljen");
+    if (!had_error) status(idle_text);
   }
 }
 
 void on_saved(uint32_t id) { (void)id; }
+
+void refresh() {
+  nex.reinit();
+  show_main();
+}
 }  // namespace ui

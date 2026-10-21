@@ -109,6 +109,36 @@ bool Store::remove(uint32_t id) {
   return LittleFS.remove(path_of(id));
 }
 
+void Store::add_curve(JsonVariantConst ev) {
+  JsonArrayConst t = ev["t"], r = ev["r"];
+  const char* c = ev["c"] | "";
+  const size_t n = min(t.size(), r.size());
+  for (size_t i = 0; i < n && curve.size() < 20000; i++)
+    curve.push_back({t[i].as<int32_t>(), r[i].as<int32_t>(), c[i] ? c[i] : 'L'});
+}
+
+bool Store::load(uint32_t id, JsonDocument& result) {
+  File f = LittleFS.open(path_of(id), "r");
+  if (!f) return false;
+  curve.clear();
+  bool got = false;
+  JsonDocument d;
+  while (f.available()) {
+    const String line = f.readStringUntil('\n');
+    if (deserializeJson(d, line)) continue;
+    const char* ev = d["ev"] | "";
+    if (!strcmp(ev, "curve")) {
+      add_curve(d);
+    } else if (!strcmp(ev, "result")) {
+      result.set(d);
+      got = true;
+    } else if (!strcmp(ev, "meta")) {
+      last_type = (const char*)(d["type"] | "");
+    }
+  }
+  return got;
+}
+
 // Delete the oldest measurements until there is room for a new one.
 void Store::prune() {
   std::lock_guard<std::mutex> l(mtx_);

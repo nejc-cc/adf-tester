@@ -12,7 +12,17 @@ void Nextion::begin(TouchFn fn) {
   page(0);
 }
 
+void Nextion::reinit() {
+  len_ = 0;
+  ff_ = 0;
+  pending_.clear();
+  cmd("");
+  cmd("bkcmd=0");
+  cmd("sendme");
+}
+
 void Nextion::cmd(const String& c) {
+  if (paused_) return;
   Serial2.print(c);
   Serial2.write(0xFF);
   Serial2.write(0xFF);
@@ -42,6 +52,7 @@ void Nextion::get_val(const char* obj, ValFn cb) {
 }
 
 void Nextion::loop() {
+  if (paused_) return;
   while (Serial2.available()) {
     const uint8_t b = Serial2.read();
     if (len_ < sizeof buf_) buf_[len_++] = b;

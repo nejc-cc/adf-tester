@@ -12,7 +12,7 @@ Brief spodaj ostaja za nov design ali večje spremembe.
 
 | Kaj | Kdo naredi | Opomba |
 |---|---|---|
-| 8 slik ozadja, PNG 480 × 320, brez prosojnosti | Claude Design → `render_png.py` | `main`, `settings`, `numpad`, `wifi`, vsaka `_0` in `_1` (ID slik 0–7) |
+| 10 slik ozadja (480 × 320) in 7 ikon, PNG brez prosojnosti | Claude Design → `render_png.py` | `main`, `settings`, `numpad`, `wifi`, `history`, vsaka `_0` in `_1`, ter ikone stanja (ID slik 0–16) |
 | Tabela komponent (x, y, w, h, pisava, barve) | Claude Design | iz nje vpisuješ atribute v Nextion Editorju |
 | Paleta (hex + RGB565 decimalno) | Claude Design | Nextion barve vpisuješ kot RGB565 število |
 | Pisave `.zi` (0 = 24 px, 1 = 16 px, 2 = 12 px, 3 = 40 px) | ti, v Nextion Editorju (*Tools → Font Generator*) | iz pisave **Inter Medium**, kodiranje **utf-8**, z znaki `čšžČŠŽ µ ° ± × → Δ –` |
@@ -39,8 +39,8 @@ Inter je pod SIL OFL 1.1; v repozitorij priloži `OFL.txt`.
 3. PNG točno 480 × 320 brez alfa kanala naredi `render_png.py` (glej [`komponente.md`](komponente.md)) in jih shrani v
    `firmware/nextion/img/`. Preveri tudi, da sta `_0` in `_1` enaki povsod zunaj gumbov.
 4. V Nextion Editorju:
-   1. Uvozi slike v vrstnem redu ID 0–7 (tabela v [`komponente.md`](komponente.md)).
-   2. Ustvari pisave in strani `main` (0), `settings` (1), `numpad` (2) in `wifi` (3). Ozadje strani je `sta = image`, `pic` po tabeli.
+   1. Uvozi slike v vrstnem redu ID 0–16 (tabela v [`komponente.md`](komponente.md)).
+   2. Ustvari pisave in strani `main` (0), `settings` (1), `numpad` (2), `wifi` (3) in `history` (4). Ozadje strani je `sta = image`, `pic` po tabeli.
    3. Komponente dodajaj **v vrstnem redu ID-jev** (ID dobijo po vrstnem redu dodajanja). Koordinate in barve so v [`komponente.md`](komponente.md).
    4. Gumbi: `sta = crop image`, `picc` = ozadje strani, `picc2` = pritisnjeno, besedilo prazno. Preklopniki: `picc0` / `picc1`.
    5. Številkam (`nIr` …) prilepi skripto za tipkovnico in jim nastavi `vscope = global` (vse v `komponente.md`).

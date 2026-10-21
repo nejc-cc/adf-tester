@@ -12,8 +12,10 @@ ESP32 nikoli ne čaka na posamezne vzorce.
 
 ## Prevajanje in nalaganje
 
-- **Pico**: `pio run -d firmware/pico`, nalaganje prek USB (BOOTSEL ali ukaz `{"cmd":"bootsel"}`): `pio run -d firmware/pico -t upload`.
-- **ESP32**: `pio run -d firmware/esp32`, nalaganje prek USB-C modula. Spletne datoteke: `pio run -d firmware/esp32 -t uploadfs`.
+- **Pico**: `pio run -d firmware/pico`. Prvič prek USB (BOOTSEL ali ukaz `{"cmd":"bootsel"}`): `pio run -d firmware/pico -t upload`.
+- **ESP32**: `pio run -d firmware/esp32`. Prvič prek USB-C modula: `pio run -d firmware/esp32 -t upload`.
+  Spletni vmesnik (`esp32/data/www`) se ob prevajanju vgradi v firmware (`embed_www.py`), zato `uploadfs` ni več potreben.
+- Pozneje vse trojno (ESP32, Pico, zaslon) posodobiš prek WiFi: razdelek [Posodobitve prek WiFi](#posodobitve-prek-wifi).
 
 ## Povezave (iz sheme)
 
@@ -125,6 +127,10 @@ Pri vseh gumbih vklopi **Send Component ID** ob dogodku *Touch Release*. ESP32 k
 | `bMode` | Button | 7 | preklopi način: Zatemnitev / Odpiranje / Prag |
 | `bSet` | Button | 8 | na stran `settings` |
 | `tMode` | Text | 9 | ime izbranega načina |
+| `bHist` | Button | 10 | na stran `history` |
+| `pWifi`, `pPico` | Picture | 11, 12 | stanje WiFi in Pica (ESP32 menja sliko) |
+| `pVerdict` | Picture | 13 | ocena t_s glede na mejo (skrita, ko ocene ni) |
+| `hGraph` | Hotspot | 14 | dotik grafa: prehod / cel zajem |
 
 Območje grafa: x 0–479, y 120–319 (pusti prazno, ozadje črno).
 
@@ -141,6 +147,7 @@ Območje grafa: x 0–479, y 120–319 (pusti prazno, ozadje črno).
 | `bCal` | Button | 7 | kalibracija brez maske |
 | `tWifi` | Text | 8 | vrstica WiFi (omrežje in IP); dotik odpre stran `wifi` |
 | `bBack` | Button | 9 | nazaj brez shranjevanja |
+| `nLim` | Number | 10 | meja t_s v µs za oceno, 0 = brez ocene |
 
 Številke in `cEts`, `tWifi` imajo `vscope = global`, ker se stran ob vrnitvi s tipkovnice naloži znova.
 
@@ -161,6 +168,14 @@ območjem in trenutno vrednostjo, *Potrdi* omeji vrednost na območje in jo vpi�
 | `qWeb` | QRcode | 9 | naslov spletnega vmesnika |
 | `tJoinOff` | Text | 10 | namesto `qJoin`, ko je dostopna točka izklopljena |
 
+### Stran 4 `history`
+
+| Komponenta | Tip | ID | Pomen |
+|---|---|---|---|
+| `bBack` | Button | 1 | nazaj na `main` |
+| `hA0` … `hA4` | Text | 2, 4, 6, 8, 10 | čas in način meritve |
+| `hB0` … `hB4` | Text | 3, 5, 7, 9, 11 | glavni rezultat; dotik vrstice jo pokaže na `main` |
+
 ### Pisave in komunikacija
 
 - **Pisava 0**: 24 px, za rezultat in številke. **Pisava 1**: 16 px, za besedila in oznake grafa. **Pisava 2**: 12 px, za temperaturo in namige.
@@ -175,12 +190,34 @@ območjem in trenutno vrednostjo, *Potrdi* omeji vrednost na območje in jo vpi�
 
 - **`bMode`** zamenja način in ga nastavi tudi tipki START: tipka na ohišju sproži isti način kot gumb na zaslonu.
 - **`bSet`** odpre nastavitve. ESP32 izpolni številke iz trenutne konfiguracije Pica.
-- **`bSave`** prebere številke (`get nIr.val` …) in jih pošlje Picu.
+- **`bSave`** prebere številke (`get nIr.val` …) in jih pošlje Picu; mejo t_s (`nLim`) shrani ESP32.
+- **Ocena**: pri zatemnitvi z mejo > 0 se ob t_s pokaže zelena ali rdeča oznaka, v `tStat` pa „Ustreza: t_s ≤ … µs“.
+- **Dotik grafa** zamenja pogled med prehodom in celim zajemom (oznaka zgoraj desno v grafu).
+- **`bHist`** pokaže zadnjih 5 meritev; dotik vrstice jo naloži z diska in pokaže z grafom.
+  ESP32 hrani vse meritve, dokler je prostor (ena meritev z eno ponovitvijo ~35 KB, z 16 ponovitvami do ~0,5 MB;
+  LittleFS ima ~1 MB), najstarejše se brišejo same. Celotna zgodovina je v spletnem vmesniku.
+- **Ikoni stanja**: WiFi (povezan / dostopna točka / brez) in Pico (odziva se / ne odziva se).
 - **`tWifi`** pokaže omrežje in naslov; dotik odpre stran `wifi`.
 - Stran **`wifi`** pokaže domače omrežje, stanje, naslov in QR za spletni vmesnik. S stikalom `cAp` vklopiš dostopno točko
   `ADF-Tester` (geslo `adf-tester`) poleg domačega omrežja; takrat je prikazan še QR za priklop telefona.
   Brez domačega omrežja ostane dostopna točka vedno vklopljena; izklop med rezervnim načinom ponovno poskusi domače omrežje.
   Novo domače omrežje nastaviš v spletnem vmesniku.
+
+## Posodobitve prek WiFi
+
+Zavihek **Nastavitve → Posodobitve** v spletnem vmesniku:
+
+- **ESP32**: `firmware/esp32/.pio/build/esp32s3zero/firmware.bin` gre neposredno v neaktivno particijo (dve po 1,44 MB,
+  `esp32/partitions.csv`), nato se ESP32 ponovno zažene. Spletni vmesnik je del tega firmwara.
+- **Pico**: `firmware/pico/.pio/build/pico/firmware.bin` (ali stisnjen z `gzip -9`) se shrani na ESP32 in prek UART
+  v blokih po 256 B (base64) prenese na Pico. Pico ga zapiše na svoj LittleFS (512 KB), preveri MD5 in se ponovno zažene;
+  zagonski nalagalnik jedra arduino-pico ga namesti. ESP32 Pico pred prenosom resetira.
+- **Zaslon**: `.tft` iz Nextion Editorja. Brskalnik ga pošilja v blokih po 4096 B, ESP32 jih posreduje zaslonu
+  (protokol v1.2, `whmi-wris`). Zaslon lahko odgovori z `0x08` in odmikom; takrat preskoči dele, ki jih že ima
+  (npr. nespremenjene slike in pisave), zato je posodobitev samo besedil hitra. Hitrost 921600 ali 115200 baud.
+  Med prenosom ESP32 zaslonu ne pošilja ničesar; po koncu se zaslon ponovno zažene in ESP32 odpre stran `main`.
+
+Prvo nalaganje po spremembi particij (`partitions.csv`) mora biti prek USB, ker se postavitev flasha prek WiFi ne da spremeniti.
 
 ## Spletni vmesnik
 
@@ -190,4 +227,4 @@ Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu
 - **Izvoz**: CSV (podpičje, decimalna vejica), XLSX (povzetek in krivulja) in PDF (A4 z grafom).
   Vse nastane v brskalniku, zato internet ni potreben.
 - **Zgodovina**: shranjene meritve (LittleFS, najstarejše se brišejo, ko zmanjka prostora).
-- **Nastavitve**: parametri Pica, meritev svetlobe, kalibracija brez maske, WiFi in ponovni zagon Pica.
+- **Nastavitve**: parametri Pica, meritev svetlobe, kalibracija brez maske, WiFi, ponovni zagon Pica in posodobitve.

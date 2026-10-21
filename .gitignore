@@ -19,3 +19,6 @@ desktop.ini
 
 # Fab: unpacked gerbers (the zip is committed)
 fab/gerber/
+
+# ESP32: generated from data/www by embed_www.py
+firmware/esp32/src/www_files.h
