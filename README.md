@@ -194,7 +194,7 @@ Brez krimpanja (2× LCM-100-SYNC + originalni kabel Nextiona + gotov Qwiic kabel
   so upognjene navzdol v blazinici.
 - STEP za ohišje (Fusion): `kicad-cli pcb export step --subst-models --user-origin 100x150mm -f -o hardware/ADF_tester.step hardware/ADF_tester.kicad_pcb`.
   Izhodišče je spodnji levi vogal plošče (X desno, Y gor, Z iz zgornje strani). Datoteka ni v gitu (model WAGO se ne sme deliti).
-  Brez modela sta F1 (PTC 1812, ~4,5 × 3,2 × 1,9 mm) in EP1 (končna ploščica WAGO 254-400).
+  Brez modela sta F1 (PTC 1812, 4,5 × 3,2 mm, nizek) in EP1 (končna ploščica WAGO 254-400).
   Vozlišče −IN je dolgo ~15 mm in nima guard ringa; za nA območje je to sprejemljivo, po želji ga v KiCadu skrajšaj.
 - ESP32-S3-Zero na sredini zgornjega roba: izrez 12 × 4,5 mm in območje brez bakra pod anteno; USB-C kaže proti sredini, pas pod njim je prost.
 - Raspberry Pi Pico (RP2040, brez antene): odtis `project_parts:RaspberryPi_Pico_THT_NoAntenna` brez območja za anteno Pica W.
