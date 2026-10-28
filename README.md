@@ -77,6 +77,8 @@ ERC: **0 napak, 0 opozoril.** Odtisi so iz standardne knjižnice KiCad, razen WA
 
 ## Kaj še potrebuješ (poleg Pica, ESP32 in BPW21)
 
+Celoten seznam za TME s simboli, zalogo in cenami (29. 10. 2026) ter seznam za košarico: [`fab/NAROCILO_TME.md`](fab/NAROCILO_TME.md).
+
 ### Na plošči (ključni deli, zaloga TME 19. 10. 2026)
 | Del | Kos | TME | Opomba |
 |---|---|---|---|
