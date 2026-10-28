@@ -4,7 +4,7 @@ Stolp s tiskanino pokonci (BPW21 na vrhu, okno gleda navzgor) na podstavku. Mask
 stolpa z EVA peno okoli senzorja. Belo in IR LED nosi ločen nosilec nad masko (še ni narisan).
 Zaslon Nextion je v svojem ohišju na kablu.
 
-Model je v Fusionu (dokument **ADF Tester v2**). Gradijo ga skripte v `fusion/` iz uporabniških parametrov
+Model je v Fusionu (dokument **ADF Tester**). Gradijo ga skripte v `fusion/` iz uporabniških parametrov
 (*Modify → Change Parameters*), zato mere spreminjaš tam.
 
 ## Deli
@@ -13,7 +13,7 @@ Model je v Fusionu (dokument **ADF Tester v2**). Gradijo ga skripte v `fusion/` 
 |---|---|---|
 | Sprednja lupina | na sprednji ploskvi, odprta stran gor | zgornja stena z odprtino za BPW21, sprednji distančniki z vložki, luknja za trimer RV1 |
 | Zadnja lupina | na zadnji ploskvi | zadnji distančniki, ugrezi za glave vijakov zadaj |
-| Podstavek | na glavo (zgornja plošča na mizi) | odprtina za kable, uvodnica zadaj, reže za senzor okolice desno |
+| Podstavek | na glavo (zgornja plošča na mizi) | odprtina za kable, dve uvodnici M20 × 1,5 zadaj, reže za senzor okolice desno |
 | Dno podstavka | ravno | žepi za kvadratne matice spodaj |
 
 Predlagan material: PETG. Debelina sten stolpa 2,4 mm (približno 6 obodov pri šobi 0,4 mm).
@@ -28,7 +28,8 @@ Predlagan material: PETG. Debelina sten stolpa 2,4 mm (približno 6 obodov pri �
 2. Tiskanino položi na zadnje distančnike. Pri H5 (ob sponki WAGO) jo privij z **M3 × 10** od spredaj.
 3. Nadeni sprednjo lupino; BPW21 gre skozi režo v zgornji steni. Od zadaj privij **4 × M3 × 12** (H1–H4)
    skozi zadnjo lupino in tiskanino v vložke sprednjih distančnikov.
-4. Kable speljaj skozi odprtino v podstavek in ven skozi uvodnico (luknja Ø20,5 za M20).
+4. Uvodnici **M20 × 1,5** vstavi v luknji Ø20,5 v zadnji steni podstavka, protimatici sta znotraj.
+   Kable speljaj skozi odprtino v podstavek in ven skozi uvodnici.
    Stolp privij na podstavek od znotraj s **4 × M3 × 10**.
 5. Dno: **4 × M3 × 35** od zgoraj skozi vogale podstavka in dno v **4 kvadratne matice** M3.
    Za privijačenje na železno ploščo uporabi iste luknje (brez matic).
@@ -45,8 +46,8 @@ Trimer RV1 nastaviš skozi luknjo Ø3,5 v sprednji lupini.
 | `bot_clear` | 15 mm | prostor pod tiskanino za žice |
 | `top_t` | 2,4 mm | zgornja stena; okno BPW21 je 1,3 mm pod njeno površino |
 | `bpw_d` | 10 mm | odprtina za BPW21 |
-| `base_w`, `base_d`, `base_h` | 120 × 100 × 35 mm | podstavek |
-| `gland_d` | 20,5 mm | uvodnica |
+| `base_w`, `base_d`, `base_h` | 120 × 100 × 40 mm | podstavek; višina 40 mm, da gre protimatica M20 (27,7 mm čez vogale) pod zgornjo ploščo |
+| `gland_d`, `gland_dx` | 20,5 / 50 mm | luknji za uvodnici in razmik med njima |
 | `ins_d`, `ins_l` | 4,0 / 6 mm | luknje za vložke |
 | `corner_screw` | 35 mm | dolžina vogalnih vijakov; ugrez se prilagodi sam |
 

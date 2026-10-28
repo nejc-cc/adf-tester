@@ -1,12 +1,13 @@
 """Base: box open at the bottom, centred under the tower. Top plate with the cable opening into the tower and
 four holes for M3 x 10 into the tower bosses (from inside). Corner columns with through holes for M3 x 35 from
-the top, through the bottom plate into square nuts (or into a steel plate). Cable gland in the rear wall, vent
+the top, through the bottom plate into square nuts (or into a steel plate). Two M20 x 1.5 cable glands in the rear wall, vent
 slots in the right wall for the ambient sensor."""
 
 EXTRA = [
     ('corner_screw', '35 mm', 'Podstavek: dolzina vogalnih vijakov M3 (od zgoraj do matice v dnu)'),
     ('nut_s', '5.8 mm', 'Dno: zep za kvadratno matico M3 (stranica)'),
     ('nut_h', '2.6 mm', 'Dno: zep za kvadratno matico M3 (globina)'),
+    ('gland_dx', '50 mm', 'Podstavek: razmik med uvodnicama'),
 ]
 
 
@@ -15,6 +16,7 @@ def params():
     for name, expr, comment in EXTRA:
         if not up.itemByName(name):
             up.add(name, VI(expr), 'mm', comment)
+    up.itemByName('gland_d').comment = 'Luknja za uvodnico M20 x 1,5 (2 kosa, matica znotraj)'
 
 
 YF = BASE_YC + ' - base_d/2'   # front outer face of the base (Y)
@@ -71,9 +73,10 @@ def build():
             s.circle({'x': sx + '(' + BOSS_X + ')', 'y': y}, 'm3_d')
     extrude(comp, s.profiles(), CUT, 'base_top + 1 mm', NEG, 'Vijaki stolpa', body)
 
-    s = Sketch(comp, yrear, 'Uvodnica', 'xz')
-    s.circle({'x': '0 mm', 'z': '-(bot_clear + base_h/2)'}, 'gland_d')
-    extrude(comp, s.profiles(), CUT, 'base_wall + 1 mm', NEG, 'Uvodnica', body)
+    s = Sketch(comp, yrear, 'Uvodnici', 'xz')
+    for sx in ('-', ''):
+        s.circle({'x': sx + 'gland_dx/2', 'z': '-(bot_clear + base_h/2)'}, 'gland_d')
+    extrude(comp, s.profiles(), CUT, 'base_wall + 1 mm', NEG, 'Uvodnici', body)
 
     s = Sketch(comp, xright, 'Reze za senzor okolice', 'yz')
     for k in range(5):
