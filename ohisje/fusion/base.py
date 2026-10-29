@@ -1,13 +1,19 @@
 """Base: box open at the bottom, centred under the tower. Top plate with the cable opening into the tower and
 four holes for M3 x 10 into the tower bosses (from inside). Corner columns with through holes for M3 x 35 from
-the top, through the bottom plate into square nuts (or into a steel plate). Two M20 x 1.5 cable glands in the rear wall, vent
-slots in the right wall for the ambient sensor."""
+the top, through the bottom plate into square nuts (or into a steel plate). Two M20 x 1.5 cable glands screw into
+modelled threads in the rear wall, lengthened by blocks inside that hang from the top plate (no overhang when the
+base is printed upside down). Vent slots in the right wall for the ambient sensor."""
+
+GLAND_THREAD = 'M20x1.5'
 
 EXTRA = [
     ('corner_screw', '35 mm', 'Podstavek: dolzina vogalnih vijakov M3 (od zgoraj do matice v dnu)'),
     ('nut_s', '5.8 mm', 'Dno: zep za kvadratno matico M3 (stranica)'),
     ('nut_h', '2.6 mm', 'Dno: zep za kvadratno matico M3 (globina)'),
     ('gland_dx', '50 mm', 'Podstavek: razmik med uvodnicama'),
+    ('gland_thread_l', '8 mm', 'Podstavek: dolzina navoja uvodnice (stena + blok znotraj)'),
+    ('gland_boss_w', '28 mm', 'Podstavek: sirina bloka z navojem uvodnice'),
+    ('gland_clear', '0.15 mm', 'Podstavek: radialna zracnost navoja uvodnice za tisk'),
 ]
 
 
@@ -16,7 +22,28 @@ def params():
     for name, expr, comment in EXTRA:
         if not up.itemByName(name):
             up.add(name, VI(expr), 'mm', comment)
-    up.itemByName('gland_d').comment = 'Luknja za uvodnico M20 x 1,5 (2 kosa, matica znotraj)'
+    up.itemByName('gland_d').comment = 'Luknja pod navoj uvodnice M20 x 1,5 (navoj jo preoblikuje)'
+
+
+def thread_glands(comp, body):
+    """Modelled internal thread in both gland holes, then the thread faces moved into the wall by gland_clear so the
+    printed thread is not too tight. Faces are looked up again after each thread, because the first one changes the
+    body."""
+    r = ev('gland_d') / 20.0  # cm
+    tf = comp.features.threadFeatures
+    for i in (1, 2):
+        faces = [f for f in body.faces if f.geometry.surfaceType == adsk.core.SurfaceTypes.CylinderSurfaceType
+                 and abs(f.geometry.radius - r) < 1e-4 and abs(abs(f.geometry.axis.y) - 1) < 1e-6]
+        if not faces:
+            raise RuntimeError('gland thread %d: hole face (r = %.2f mm) not found' % (i, r * 10))
+        ti = tf.createInput(faces[0], tf.createThreadInfo(True, 'ISO Metric profile', GLAND_THREAD, '6H'))
+        ti.isModeled = True
+        ti.isFullLength = True
+        th = tf.add(ti)
+        th.name = 'Navoj uvodnice %d' % i
+        ofs = comp.features.offsetFacesFeatures
+        of = ofs.add(ofs.createInput([f for f in th.faces], VI('-gland_clear')))
+        of.name = 'Zracnost navoja %d' % i
 
 
 YF = BASE_YC + ' - base_d/2'   # front outer face of the base (Y)
@@ -25,6 +52,7 @@ CX = 'base_w/2 - base_wall - so_d/2'                    # corner columns, |X|
 CYF = BASE_YC + ' - (base_d/2 - base_wall - so_d/2)'    # corner columns, Y front
 CYR = BASE_YC + ' + (base_d/2 - base_wall - so_d/2)'    # corner columns, Y rear
 Z_BASE_BOT = '-(bot_clear + base_h)'
+Z_GLAND = '-(bot_clear + base_h/2)'                     # gland axis
 
 
 def build():
@@ -33,6 +61,7 @@ def build():
     ztop = plane(comp, 'xy', Z_BOT, 'Vrh podstavka')
     zbot = plane(comp, 'xy', Z_BASE_BOT, 'Spodaj podstavka')
     yrear = plane(comp, 'xz', YR, 'Zadnja stena')
+    yrear_in = plane(comp, 'xz', YR + ' - base_wall', 'Zadnja stena znotraj')
     xright = plane(comp, 'yz', 'base_w/2', 'Desna stena')
 
     s = Sketch(comp, ztop, 'Obris', 'xy')
@@ -73,10 +102,17 @@ def build():
             s.circle({'x': sx + '(' + BOSS_X + ')', 'y': y}, 'm3_d')
     extrude(comp, s.profiles(), CUT, 'base_top + 1 mm', NEG, 'Vijaki stolpa', body)
 
+    s = Sketch(comp, yrear_in, 'Bloka za navoja', 'xz')
+    for sx in ('-', ''):
+        s.rect({'x': sx + 'gland_dx/2 - gland_boss_w/2', 'z': '-(bot_clear + base_top)'},
+               {'x': sx + 'gland_dx/2 + gland_boss_w/2', 'z': Z_GLAND + ' - gland_boss_w/2'})
+    extrude(comp, s.profiles(), JOIN, 'gland_thread_l - base_wall', NEG, 'Bloka za navoja', body)
+
     s = Sketch(comp, yrear, 'Uvodnici', 'xz')
     for sx in ('-', ''):
-        s.circle({'x': sx + 'gland_dx/2', 'z': '-(bot_clear + base_h/2)'}, 'gland_d')
-    extrude(comp, s.profiles(), CUT, 'base_wall + 1 mm', NEG, 'Uvodnici', body)
+        s.circle({'x': sx + 'gland_dx/2', 'z': Z_GLAND}, 'gland_d')
+    extrude(comp, s.profiles(), CUT, 'gland_thread_l + 1 mm', NEG, 'Uvodnici', body)
+    thread_glands(comp, body)
 
     s = Sketch(comp, xright, 'Reze za senzor okolice', 'yz')
     for k in range(5):
