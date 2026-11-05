@@ -9886,7 +9886,7 @@
 				)
 			)
 		)
-		(property "MPN" "2x WAGO 254-846 + 1x 254-400 (končna ploščica)"
+		(property "MPN" "2x WAGO 254-846 (+ 254-400 končna ploščica po želji)"
 			(at 30.48 35.56 0)
 			(hide yes)
 			(effects
@@ -10277,7 +10277,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "470u 10V"
+		(property "Value" "470u 25V"
 			(at 78.74 40.64 0)
 			(effects
 				(font
@@ -22281,7 +22281,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "100k"
+		(property "Value" "4.7k"
 			(at 30.48 226.06 0)
 			(effects
 				(font
@@ -22408,7 +22408,7 @@
 		)
 		(uuid "d8f26b15-cf4c-4679-8412-d3b647cdcbb2")
 	)
-	(text "OPOMBE\n1. D3 (BPW21) je na tej plošči - plošča se montira neposredno za kaseto ADF,\n   pred diodo ozka zaslonka. Bela LED (J6) in IR LED (J5) sta na kablih.\n2. TIA: SIG_LO = VBIAS + I*Rf,  SIG_HI = VBIAS + 101*I*Rf   (VBIAS ~ 97 mV).\n   GAIN_LO = 0: Rf = 27k (šibka svetloba);  GAIN_LO = 1 (U9 sklenjen): Rf = 27k || 3k = 2,7k.\n3. Bela LED: I = Vset / 0,47 R, nastavljivo z RV1 (~175 ... 940 mA). Q3 greje do ~1,2 W.\n   WLED_OFF = 1 -> LED ugasnjena (privzeto ob zagonu, R19 pull-up).\n4. IR: tok = V(IR_LEVEL po RC) / 1 R = 0 ... 300 mA (PWM ~100 kHz na GP13). TP4: 1 V/A.\n   IR_TRIG sklene Q5; C12 + R10 omejita impulz na ~20 ms, tudi če FW obvisi.\n5. ADC_VREF = 3,0 V (LM4040, napaja ga Picov notranji upor iz 3V3).\n   FW: GPIO23 = 1 (PWM način Picovega regulatorja, manj šuma).\n6. Pico: GP0 TX, GP1 RX, GP2 READY, GP3 START (SW1 ali ESP32), GP4 IR_TRIG, GP5 WLED_OFF,\n   GP8/GP9 I2C0 (Qwiic J7, rezerva), GP12 GAIN_LO, GP13 IR_LEVEL (PWM),\n   GP26 NTC (kaseta ADF), GP27 SIG_LO, GP28 SIG_HI.\n7. J1: 2x WAGO 254-846 + končna ploščica 254-400 na strani pina 1 (odtis project_parts).\n8. U10 ESP32-S3-Zero na ženskih letvicah (snemljiv za USB). Pod anteno izrez v plošči, brez bakra.\n   SW1 (SMD) in J8 (tipka na ohišju) sta vzporedno; ESP32 lahko sproži meritev prek GP10.\n9. J9 Qwiic na ESP32 (GP4 SDA, GP5 SCL, pull-up R30/R31 na 3V3 modula): senzor okolice.\n   J10 Nextion (UART2: GP7 RX, GP8 TX), napajanje +5V plošče; Nextion RX je 5 V toleranten."
+	(text "OPOMBE\n1. D3 (BPW21) je na tej plošči - plošča se montira neposredno za kaseto ADF,\n   pred diodo ozka zaslonka. Bela LED (J6) in IR LED (J5) sta na kablih.\n2. TIA: SIG_LO = VBIAS + I*Rf,  SIG_HI = VBIAS + 101*I*Rf   (VBIAS ~ 97 mV).\n   GAIN_LO = 0: Rf = 27k (šibka svetloba);  GAIN_LO = 1 (U9 sklenjen): Rf = 27k || 3k = 2,7k.\n3. Bela LED: I = Vset / 0,47 R, nastavljivo z RV1 (~175 ... 940 mA). Q3 greje do ~1,2 W.\n   WLED_OFF = 1 -> LED ugasnjena; R19 4,7k premaga pull-down RP2040 med resetom, zagonom in BOOTSEL.\n   Ostanek toka pri WLED_OFF = 1 (offset U5, do ~13 mA) prevzame 100 R vzporedno z LED\n   (na LED ploščici, do takrat čez J6).\n4. IR: tok = V(IR_LEVEL po RC) / 1 R = 0 ... 300 mA (PWM ~100 kHz na GP13). TP4: 1 V/A.\n   IR_TRIG sklene Q5; C12 + R10 omejita impulz na ~20 ms, tudi če FW obvisi.\n5. ADC_VREF = 3,0 V (LM4040, napaja ga Picov notranji upor iz 3V3).\n   FW: GPIO23 = 1 (PWM način Picovega regulatorja, manj šuma).\n6. Pico: GP0 TX, GP1 RX, GP2 READY, GP3 START (SW1 ali ESP32), GP4 IR_TRIG, GP5 WLED_OFF,\n   GP8/GP9 I2C0 (Qwiic J7, rezerva), GP12 GAIN_LO, GP13 IR_LEVEL (PWM),\n   GP26 NTC (kaseta ADF), GP27 SIG_LO, GP28 SIG_HI.\n7. J1: 2x WAGO 254-846; končna ploščica 254-400 po želji, na strani pina 1 (prostor in odtis EP1 sta na plošči).\n8. U10 ESP32-S3-Zero na ženskih letvicah (snemljiv za USB). Pod anteno izrez v plošči, brez bakra.\n   SW1 (SMD) in J8 (tipka na ohišju) sta vzporedno; ESP32 lahko sproži meritev prek GP10.\n9. J9 Qwiic na ESP32 (GP4 SDA, GP5 SCL, pull-up R30/R31 na 3V3 modula): senzor okolice.\n   J10 Nextion (UART2: GP7 RX, GP8 TX), napajanje +5V plošče; Nextion RX je 5 V toleranten."
 		(exclude_from_sim no)
 		(at 142.24 220.98 0)
 		(effects

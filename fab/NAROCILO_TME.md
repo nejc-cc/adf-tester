@@ -12,7 +12,9 @@ V njem ni končne ploščice 254-400, ker je TME nima na zalogi, in ni delov za 
 
 - **Raspberry Pi Pico (A1) in ESP32-S3-Zero (U10)**: že ju imaš. ESP32-S3-Zero pri TME ni na voljo.
 - **Testne točke TP1–TP5**: zanke iz žice Ø0,8–1 mm (npr. odrezane nožice uporov), luknje so Ø1,5 mm.
-- **Qwiic kabel in senzor okolice** (SHT45 ali TMP117): TME jih nima, naroči ju skupaj pri Adafruit, SparkFun ali Pimoroni.
+- **Qwiic kabel (≥ 200 mm) in senzor okolice** (SHT45 ali TMP117): TME jih nima, naroči ju skupaj pri Adafruit, SparkFun ali Pimoroni.
+  Do rež v podnožju ohišja je ~165 mm, zato kabel 50–150 mm ne zadošča.
+- **Moške letvice 2,54 mm**: 2× 1×20 za Pico (razen Pico H) in 2× 1×9 za ESP32-S3-Zero (razen različica -M). Preveri, kaj imaš.
 - **Zaslon Nextion NX4832K035** in **napajalnik 5 V / ≥ 2 A**.
 - **Aluminijasta zvezda za belo LED** (ohišje 3535), če izbereš spodnjo LED: AliExpress ali drug vir.
 
@@ -21,8 +23,11 @@ V njem ni končne ploščice 254-400, ker je TME nima na zalogi, in ni delov za 
 - **WAGO 254-400** (končna ploščica za J1): pri TME je **ni na zalogi** (0 kos, prodaja po 10).
   Sponka deluje tudi brez nje, le stranica zadnjega modula ostane odprta. Za 5 V to ni nevarno. Naroči jo, ko bo spet na zalogi, ali drugje.
 - **Ženska letvica 1×9** (ZL262-9SG) ni na zalogi. Namesto nje je **ZL262-10SG** (1×10): z ostrim nožem ali žagico jo prereži skozi deseti kontakt.
+  Pri spajkanju obrni odrezani konec proti USB-C koncu modula (pin 1); na drugem koncu je rob plošče.
   Okroglih (turned) letvic 1×9 ne priporočam, ker so kvadratni pini modula ESP32 zanje predebeli.
 - **Majhna zaloga, naroči kmalu:** LM4040D30IDBZR (20 kos), MF-MSMF200-2 (9 kos), LCM-100-SYNC (50 kos), MCP6001T (152 kos), TMUX1101 (162 kos).
+- **R19 je 4,7k** (prej 100k): vzame rezervni kos 4,7k, 100k ima zdaj 6 rezervnih. Tretji kos 100 Ω gre vzporedno z belo LED
+  (na LED ploščici ali čez J6), da je LED pri WLED_OFF = 1 res temna. Količine za naročilo se zato niso spremenile.
 - **C0G/NP0** morajo biti C9, C10, C17, C18 in C25 (glej README). Vsi izbrani 15 pF, 47 pF, 220 pF in 1 nF so C0G. C20 je enak kot C17/C18 (1 nF C0G), da je ena vrstica manj.
 - **C1** (470 µF 25 V) je Ø10 × 16 mm. Pred ploščo je 24 mm prostora (najvišja je WAGO s 16,4 mm), zato gre.
   Elektroliti so na 25 V (namesto 10–16 V), ker so taki na zalogi v pravem premeru in rastru.
@@ -62,12 +67,12 @@ Skupaj: 25,71 €
 | `RC0805FR-071K` | RC0805FR-071KL | 1k 1 % | R2, R6, R7, R8, R15, R18, R20, R24, R27 | 9 | 10 | 365758 | 0,18 |
 | `RC0805FR-0727K` | RC0805FR-0727KL | 27k 1 % | R3 | 1 | 2 | 31526 | 0,15 |
 | `RC0805FR-073K` | RC0805FR-073KL | 3k 1 % | R4 | 1 | 2 | 22675 | 0,08 |
-| `RC0805FR-07100K` | RC0805FR-07100KL | 100k 1 % | R5, R12, R19, R28, R29 | 5 | 10 | 167445 | 0,15 |
+| `RC0805FR-07100K` | RC0805FR-07100KL | 100k 1 % | R5, R12, R28, R29 | 4 | 10 | 167445 | 0,15 |
 | `RC0805FR-07220R` | RC0805FR-07220RL | 220 Ω 1 % | R9 | 1 | 2 | 25548 | 0,08 |
 | `RC0805FR-0710K` | RC0805FR-0710KL | 10k 1 % | R10, R13 | 2 | 3 | 460676 | 0,23 |
-| `RC0805FR-07100R` | RC0805FR-07100RL | 100 Ω 1 % | R14, R26 | 2 | 3 | 141358 | 0,16 |
+| `RC0805FR-07100R` | RC0805FR-07100RL | 100 Ω 1 % | R14, R26 + vzporedno z belo LED (izven plošče) | 3 | 3 | 141358 | 0,16 |
 | `RC0805FR-0739K` | RC0805FR-0739KL | 39k 1 % | R17 | 1 | 2 | 2063 | 0,18 |
-| `RC0805FR-074K7` | RC0805FR-074K7L | 4,7k 1 % | R21, R22, R30, R31 | 4 | 5 | 202623 | 0,14 |
+| `RC0805FR-074K7` | RC0805FR-074K7L | 4,7k 1 % | R19, R21, R22, R30, R31 | 5 | 5 | 202623 | 0,14 |
 | `RC0805FR-0747R` | RC0805FR-0747RL | 47 Ω 1 % | R25 | 1 | 2 | 90580 | 0,16 |
 | `PWR2512-3R3-1%` | PWR12FTFA3R30 (Viking) | 3,3 Ω 1 %, 2512, 1,5 W | R11 | 1 | 10 | 1260 | 2,01 |
 | `ERJ1TRQFR47U` | ERJ-1TRQFR47U | 0,47 Ω 1 %, 2512, 1 W | R16 | 1 | 1 | 2424 | 0,98 |

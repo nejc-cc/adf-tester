@@ -53,7 +53,7 @@ Notranja vogala bosta zaobljena (rezkar Ø ~1 mm); to ni težava. Opomba v naro�
 
 Preverjeno ob izvozu: plošča je 170,0 × 50,0 mm z zaobljenimi vogali R2. Najožja steza je 0,25 mm, najmanjši razmik 0,15 mm.
 Najmanjša via je 0,6/0,3 mm, najmanjša komponentna luknja 0,8 mm (obroček ≥ 0,30 mm). Ovalnih lukenj ni,
-5 NPTH lukenj je Ø3,2 mm. Vse vrtine so znotraj obrisa in imajo bakren obroček. Baker ne sega čez rob.
+5 NPTH lukenj je Ø3,2 mm (M3, brez bakra). Vse vrtine so znotraj obrisa, vse PTH imajo bakren obroček. Baker ne sega čez rob.
 
 ## 2. Šablona (Stencil)
 
@@ -75,6 +75,7 @@ THT deli nimajo paste: Pico, letvici ESP32, WAGO, XH konektorji, BPW21, elektrol
 
 - Ploščo pritrdi na mizo med dva ali tri rezervne PCB-je enake debeline. Šablono poravnaj in jo na eni strani prilepi z lepilnim trakom kot tečaj.
 - Nanesi pasto, postavi SMD dele po `ADF_tester_sestava_zgoraj.pdf` in naredi reflow (vroč zrak ali grelna plošča).
+  Vrednosti so v `ADF_tester_BOM.csv`. **R19 je 4,7k** (ne 100k, kot je bil v prvi različici), da bela LED ob zagonu ne zasveti.
 - Preglej mostičke na J7 in J9 (JST SH 1,0 mm) ter na SOT-23-5 (U1–U5, U8, U9).
 - Polarnost preveri pri:
   - D1, D2, D4, D5: katoda je označena na sitotisku;
@@ -86,8 +87,22 @@ THT deli nimajo paste: Pico, letvici ESP32, WAGO, XH konektorji, BPW21, elektrol
   1. testne točke in RV1;
   2. XH konektorji J4, J5, J6, J8 in J10;
   3. elektroliti;
-  4. J1 (WAGO 254-846 ×2) s **končno ploščico 254-400 na strani pina 1**;
-  5. letvici za ESP32 (ZL262-9SG);
-  6. Pico.
-- D3 (BPW21) postavi na višino, ki jo zahteva ohišje.
+  4. J1 (WAGO 254-846 ×2); končna ploščica 254-400 na strani pina 1 je po želji (trenutno ni na zalogi), dodaš jo lahko kasneje;
+  5. letvici za ESP32: ZL262-10SG, prerezani na 1×9, **odrezani konec proti USB-C koncu modula** (pin 1), ker je na drugem koncu
+     rob plošče in izrez za anteno;
+  6. Pico: potrebuje moške letvice 2× 1×20 (razen Pico H). Tudi ESP32-S3-Zero potrebuje moški letvici 1×9, razen različica -M.
+- D3 (BPW21): nožici upogni za 90° **4,7–5,1 mm od prirobnice**, da je os 5,5 mm nad ploščo in čelo okna 1,5 mm čez levi rob.
+  Pred spajkanjem preveri lego s sprednjo školjko ohišja.
 - Po spajkanju z IPA očisti flux okoli TIA (U2, R3/C9, R4/C10, U9, D3), ker ostanki puščajo pri nA tokovih.
+
+## 4. Prvi vklop
+
+- Pred priklopom preveri polariteto na J1. Zaščita pred obrnjeno polariteto (D1 + F1) je šibka:
+  napajalnik z 2–3 A PTC ne sproži, D1 pa se pregreje.
+- Prvi vklop naredi z laboratorijskim napajalnikom 5 V, omejenim na ~0,5 A, brez Nextiona in brez LED.
+- Z multimetrom preveri: +5V, +3.3VA, 3V3 Pica, ADC_VREF ~3,0 V in povezavo Picovega pina AGND (33) z GND.
+- Pred priklopom Nextiona izmeri +5V in GND na J10.
+- Med delom s Picom prek USB naj bo plošča napajana na J1 ali ESP32 snet, sicer ga Pico napaja prek GP0/GP2.
+- Bela LED: pri WLED_OFF = 1 mora biti temna. Brez 100 Ω vzporedno z LED (glej README) lahko rahlo sveti, ker ponor pusti do ~13 mA.
+- IR: pri nastavitvi 300 mA izmeri TP4 (1 V/A) z resničnima LED. Če ne doseže ~0,3 V, ponor nima dovolj napetosti
+  (R11 3R3 + 2× TSAL6100); takrat omeji tok v FW na ~250 mA ali zamenjaj R11 z 2R2 (isti odtis 2512).
