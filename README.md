@@ -50,6 +50,16 @@ ERC: **0 napak, 0 opozoril.** Odtisi so iz standardne knjižnice KiCad, razen WA
   (brez diode) – brez D5 bi USB-C med programiranjem napajal celo ploščo oz. bi se napajalnik in USB „tepla“.
   Na pinu 5V je zato ~4,45–4,7 V; 3,3 V naredi LDO na modulu (ME6217C33, 800 mA, padec ≤ ~0,3 V pri 250 mA), kar je dovolj.
   Dodatni regulator (LD29150) ni potreben.
+  **Predelava modula:** na CHIP_PU (EN) ima modul le R2 10 kΩ na 3V3 in tipko RST, kondenzatorja ni. Pri počasnem
+  dvigu napajanja (npr. vklop laboratorijskega napajalnika) se ESP32 zato obesi (RGB LED ostane temna), pri hitrem se
+  zažene (preverjeno 19. 11. 2026). Popravek: 10 µF (rezervni CL21A106 0805) med RESET in GND; τ = 10 kΩ · 10 µF
+  ≈ 100 ms pokrije dvig do nekaj 100 ms. EN je dostopen le na tipki **RESET** (ob USB-C, na strani pinov TX/RX/13/12)
+  in R2; spodnji pini modula so GPIO (GP45 je zagonski pin, nanj nič). Kondenzator: en konec na ohišje USB-C (po shemi
+  modula GND – prej preveri 0 Ω do pina GND), drugi s kratko izolirano žico na priključek tipke RESET na strani EN
+  (brez napajanja ~10 kΩ do pina 3V3, ne 0 Ω do GND). Tako ostane modul snemljiv. Druga možnost je GND konec **C27** na
+  plošči (ob pinih 5V/GND, konec proti GND pinu modula; drugi konec C27 je 5 V), z ~2 cm žico čez modul. Ne na tipko
+  BOOT – ta bi ob vklopu držala IO0 nizko. Dodano in preverjeno 19. 11. 2026: tudi pri počasnem vklopu
+  laboratorijskega napajalnika se ESP32 vsakič zažene.
   Povezave: GP13 = RX1 ← Pico TX, GP12 = TX1 → Pico RX, GP11 = READY (vhod), GP10 = START (prek R20),
   GP6 = ESP_RUN (reset Pica prek Q1), GP4/GP5 = SDA/SCL (Qwiic J9), 3V3 modula → J9, GP7/GP8 = RX2/TX2 (Nextion J10).
   UART0 (GP43/44) je namenoma prost, ker ROM ob zagonu tja izpiše sporočila.
@@ -141,10 +151,12 @@ Brez krimpanja (2× LCM-100-SYNC + originalni kabel Nextiona + gotov Qwiic kabel
 ## Preverjeno po izkušnjah iz projekta ESP32 CAN
 - **Polarnost** (iz netliste, ne iz simbola): D1 K→+5V, D2 A→+5V / K→VSYS, D4 K→gate / A→GND,
   D3 (BPW21) A→GND / K→TIA, elektroliti + na +5V, SOT-23 FET 1=G 2=S 3=D, D-PAK 1=G 2=D 3=S. ✔
-  **BPW21: jeziček na ohišju = katoda** (ams-OSRAM datasheet, „Package marking: Cathode“).
-  KiCadov par simbol/odtis ima jeziček pri pinu 1 = anodi, kar je narobe. Zato sta v `TO-5-2_Window_LargePads` jeziček
-  (sitotisk, Fab, courtyard, 3D) in oznaka `K` pri padu 2 (K → TIA). Diodo vstavi z jezičkom ob oznaki `K`.
-  Pred spajkanjem jo preveri z multimetrom (dioda test, okence pokrito): ~0,5 V, ko je rdeča sonda na anodi. ✔
+  **BPW21-O: jeziček na ohišju = anoda.** Preverjeno 18. 11. 2026 na sestavljeni plošči: z jezičkom ob `K` je svetloba
+  bele LED potisnila izhod TIA na 0 V (fototok v napačno smer), multimeter pa prevaja, ko je + na nožici ob jezičku.
+  Prej smo iz ams-OSRAM „Package marking: Cathode“ sklepali obratno; KiCadov originalni odtis (jeziček pri pinu 1 = anodi) je bil pravilen.
+  V `TO-5-2_Window_LargePads` sta jeziček (sitotisk, Fab, courtyard, 3D) in oznaka `K` pri padu 2 (K → TIA), zato je
+  **jeziček na sitotisku na napačni strani** – v odtisu ga je treba premakniti k padu 1. Do takrat: katodo vstavi v pad `K`,
+  jeziček je nasproti oznake. Pred spajkanjem preveri z multimetrom (dioda test, okence pokrito): ~0,5 V, ko je rdeča sonda na anodi.
 - **Senzor BPW21 (ams-OSRAM, TME: BPW21-O)** – V(λ) filter je pravi za EN 379, ki DIN definira s svetlobno prepustnostjo.
   Hitrost 1,5 µs je dovolj, ker je ADC (2–4 µs) počasnejši in maske preklapljajo v 30–100 µs.
   Pri 850–1000 nm ima še ~10–14 % občutljivosti, vendar je nosilec zasnovan tako, da IR ne pride ne skozi kaseto ne okoli nje.
