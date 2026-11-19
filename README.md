@@ -144,8 +144,10 @@ Brez krimpanja (2× LCM-100-SYNC + originalni kabel Nextiona + gotov Qwiic kabel
 - **Senzor okolice**: Qwiic/STEMMA QT modul SHT45 ali TMP117 na J9 (ESP32) + Qwiic kabel (glej zgoraj).
 - **Zaslon**: Nextion NX4832K035 na J10 (kabel glej zgoraj).
 - **Napajalnik 5 V / ≥ 2 A** z golima žicama v WAGO J1.
-- **Temna škatla / držalo**: bela LED + IR LED pred kaseto ADF, plošča z BPW21 takoj za njo,
-  zaslonka pred BPW21, bela LED zasenčena od senzorjev ADF.
+- **Ohišje** ([`ohisje/README.md`](ohisje/README.md)): natisnjena glava, na katero natakneš masko.
+  - Tiskanina je v glavi na saneh, BPW21 v zatesnjenem nosu ob notranji leči.
+  - Bela LED v cevki (ne sveti na senzorje ADF) in IR LED sta na stojalu pred masko.
+  - Nextion je v svojem ohišju.
 - Priporočeno: osciloskop za prvi zagon (TP1, TP2, TP4, TP5 = GND).
 
 ## Preverjeno po izkušnjah iz projekta ESP32 CAN
