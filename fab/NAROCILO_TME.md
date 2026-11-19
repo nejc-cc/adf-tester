@@ -16,7 +16,8 @@ V njem ni končne ploščice 254-400, ker je TME nima na zalogi, in ni delov za 
   Do rež v podnožju ohišja je ~165 mm, zato kabel 50–150 mm ne zadošča.
 - **Moške letvice 2,54 mm**: 2× 1×20 za Pico (razen Pico H) in 2× 1×9 za ESP32-S3-Zero (razen različica -M). Preveri, kaj imaš.
 - **Zaslon Nextion NX4832K035** in **napajalnik 5 V / ≥ 2 A**.
-- **Aluminijasta zvezda za belo LED** (ohišje 3535), če izbereš spodnjo LED: AliExpress ali drug vir.
+- **Zvezda 20 mm za belo LED** (3535, razpored Cree XP-E/XP-G): TME je nima (OSMCPCB8060A/B sta za LED z nožicami).
+  Preverjena je bakrena DTP zvezda na AliExpressu, različica „20mm 3535 XPE 3V“ (oglas 32727123202).
 
 ## Opozorila
 
@@ -33,8 +34,11 @@ V njem ni končne ploščice 254-400, ker je TME nima na zalogi, in ni delov za 
   Elektroliti so na 25 V (namesto 10–16 V), ker so taki na zalogi v pravem premeru in rastru.
 - **R11** (3,3 Ω, 2512) TME prodaja najmanj po 10 kosov.
 - Pri malih uporih in kondenzatorjih 0805 je količina zaokrožena navzgor, kjer je to ceneje ali skoraj enako (TME ima cenovne razrede). Tako imaš vsaj en rezervni kos.
-- **Bela LED** PB2H-5MVE-HWFCR9A je SMD 3535 brez zvezde: spajkaj jo na aluminijasto zvezdo 20 mm za 3535 z grelno ploščo.
-  Pred nakupom zvezde primerjaj razpored blazinic z datasheetom LED. Na plošči je ponor za belo LED nastavljiv na 175–940 mA; LED zdrži do 5 W.
+- **Bela LED** PB2H-5MVE-HWFCR9A je SMD 3535 brez zvezde. Spodaj ima tri blazinice: katodo, sredinsko termalno
+  (električno izolirano) in anodo, enako kot Cree XP-E/XP-G. Ustreza zvezda 20 mm „za XP-E/XPG/3535“, najbolje bakrena DTP.
+  Ne ustrezajo zvezde za LED z nožicami („1W 3W 5W“, okrogla sredina), za 3030, 5050/XM-L ali XHP.
+  Datasheet prepoveduje spajkanje s spajkalnikom: pasta na vse tri blazinice, zvezdo segrej od spodaj (grelna plošča ali vroč zrak).
+  Na plošči je ponor za belo LED nastavljiv na 175–940 mA (pri 940 mA ~2,8 W); LED zdrži do 1,5 A, a brez hladilnika največ 1 s.
 
 ### Polprevodniki in ostalo
 

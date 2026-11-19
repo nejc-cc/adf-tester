@@ -73,6 +73,9 @@ THT deli nimajo paste: Pico, letvici ESP32, WAGO, XH konektorji, BPW21, elektrol
 
 ## 3. Sestava
 
+Vrstni red po vrečkah za ročno spajkanje (brez šablone) je v [`SESTAVA.md`](SESTAVA.md). Mesta delov na plošči pokaže
+interaktivna karta [`SESTAVA_karta.html`](SESTAVA_karta.html). Spodnji povzetek velja za sestavo s šablono in reflowom.
+
 - Ploščo pritrdi na mizo med dva ali tri rezervne PCB-je enake debeline. Šablono poravnaj in jo na eni strani prilepi z lepilnim trakom kot tečaj.
 - Nanesi pasto, postavi SMD dele po `ADF_tester_sestava_zgoraj.pdf` in naredi reflow (vroč zrak ali grelna plošča).
   Vrednosti so v `ADF_tester_BOM.csv`. **R19 je 4,7k** (ne 100k, kot je bil v prvi različici), da bela LED ob zagonu ne zasveti.
@@ -80,7 +83,8 @@ THT deli nimajo paste: Pico, letvici ESP32, WAGO, XH konektorji, BPW21, elektrol
 - Polarnost preveri pri:
   - D1, D2, D4, D5: katoda je označena na sitotisku;
   - C1, C13, C21: elektroliti, `+` na sitotisku;
-  - D3 (BPW21): katoda K je pri jezičku;
+  - D3 (BPW21): jeziček na ohišju je **anoda**; katoda gre v pad z oznako `K`, jeziček je torej nasproti oznake
+    (sitotisk ga kaže na napačni strani, glej README);
   - IC-jih: pika označuje pin 1.
 - Spodaj ročno spajkaj R30 in R31.
 - THT dele spajkaj od nizkih proti visokim:
