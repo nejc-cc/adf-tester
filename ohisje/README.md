@@ -34,9 +34,9 @@ Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V sli
 | Kupola | `kupola.step` | rob na mizi, **brez podpor** (glej spodaj) | obroč v pasu traku, polno teme nad stropom pod 35°, izrez v obrazu za sani, luknji za vijaka na sencih |
 | Sani | `sani.step` | ravno | stranska robova dna kot lastovičji rep (1 mm navpično, nato 45°), sprednja vogala ob nosu odrezana (do leče seže samo nos), 5 distančnikov (H1–H5) z žepi za matice na spodnji strani, spodnja polovica nosu z utoroma za nožici in utoroma za matici s strani, reža s kanalom za glavo vijaka vozička |
 | Nos | `nos.step` | delilna ploskev na mizi | zgornja polovica komore za BPW21, 2 ugreza za vijake |
-| Vreteno | `vreteno.step` | pokonci, gumb na mizi, z robom (brim) | trapezni navoj TR16×4 **levi**, rukavec Ø10 spredaj, utor za zatič, narebren gumb Ø30 |
+| Vreteno | `vreteno.step` | pokonci, gumb na mizi, z robom (brim) | trapezni navoj TR16×4 **levi**, rukavec Ø10 spredaj, utor za zatič (sprednja stena pod 45°, da ni previsa), narebren gumb Ø30 |
 | Voziček | `vozicek.step` | sprednje čelo na mizi (navoj pokonci) | matica vretena, stolpič skozi polico z luknjo za vijak in utorom za matico s strani |
-| Zatič | `zatic.step` | ravno | ploščica 2 mm, drži vreteno v bloku |
+| Zatič | `zatic.step` | ravno | ploščica 2 mm z ravnimi kraki (vilice), drži vreteno v bloku |
 | Ploščica LED | `ploscica_led.step` | obrni (zadnja stran na mizo), **brez podpor** (glej spodaj) | žep za belo LED, cevka, luknji za IR LED, 2 vložka za pokrovček zadaj (po diagonali), jeziček z vodoravnim vložkom za steber |
 | Pokrovček LED | `pokrovcek_led.step` | ravno | 4 mm, nosi belo LED, 2 luknji po diagonali |
 | Stojalo LED | `stojalo_led.step` | pokonci, z robom (brim) | noga z rezama (±40 mm naprej-nazaj), steber z režo (±25 mm po višini) |
@@ -50,7 +50,8 @@ dobra izbira tudi za glavo.
 
 **Ploščica LED** se natisne brez podpor, če jo položiš z zadnjo stranjo na mizo (v Bambu Studiu *Lay on face* na
 ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
-- edini most je strop žepa za belo LED (13 mm) in dna lukenj za vložka (Ø4);
+- strop žepa za belo LED je 45° posnetje (2,5 mm) do odprtine cevke, mostova sta le še v vogalih žepa in na dnu
+  lukenj za vložka (Ø4);
 - kanal za kabel ima streho pod 45°, ugreza IR LED imata 45° stopnico, luknja za vložek v jezičku je kapljica
   (konica navzgor).
 
@@ -84,7 +85,9 @@ ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
 - **Hitrost:** en obrat premakne sani za 4 mm, ves hod (100 mm) je 25 obratov. Navoj je samozaporen, zato
   sani ostanejo, kjer jih pustiš.
 - **Smer:** navoj je levi, zato gredo sani naprej, ko gumb vrtiš v smeri urinega kazalca (gledano od zadaj).
-- **Zatič:** vreteno drži v obeh smereh.
+- **Zatič:** vreteno drži v obeh smereh. Sprednja stena utora je pod 45°, da se vreteno natisne brez previsa.
+  Zato ima zatič ravne krake (vilice): utor se jih dotakne samo ob straneh, v višini osi, in ga ne more
+  izriniti navzgor. Zračnost je 0,2 mm v vsako smer.
 - **Zračnost:** matica vozička ima v navoju zračnost 0,25 mm (`thread_cl`), zato ima vreteno ~0,7 mm
   mrtvega hoda (pri zamenjavi smeri ~60° gumba). Če se voziček po tisku vrti pretrdo, povečaj `thread_cl`
   na 0,3–0,35 mm in znova natisni samo voziček. Če ima preveč zračnosti, jo zmanjšaj.

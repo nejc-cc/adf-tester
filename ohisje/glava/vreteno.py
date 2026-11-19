@@ -4,13 +4,17 @@ Screw: TR16x4 left hand (clockwise seen from behind moves the sled forward, 4 mm
 turns), a 10 mm journal in the front bearing block of the lower head, a plain shaft in the back boss with a groove
 for the lock plate, and a knurled knob outside the back of the head. It goes in from behind through the back boss,
 through the carriage and into the front bearing. Printed upright, knob on the bed (~205 mm high, use a brim).
-Lock plate (Zatic): drops through the slot at the back of the shelf into the slot of the back boss, straddles the
-groove and holds the screw in both directions. Printed flat."""
+The front wall of the groove is a 45 deg cone (it faces down when the screw is printed knob down, a flat wall would
+be a 2 mm overhang ring).
+Lock plate (Zatic): drops through the slot at the back of the shelf into the slot of the back boss and holds the
+screw in both directions. It is a fork with straight legs: they touch the groove only at the sides (on the screw
+axis height), so the 45 deg wall pushes them sideways into the boss slot, never up out of it. Printed flat."""
 import math
 
 GROOVE_D = 12.0  # groove for the lock plate (diameter)
 PLATE_T = 2.0    # lock plate thickness
 KNOB_L = 14.0    # knob length
+R_SHAFT = 7.975  # plain shaft radius (15.95 mm)
 
 
 def build():
@@ -19,13 +23,16 @@ def build():
     yt = ev(Y_FB) - 4.5                          # tip, 0.5 mm short of the bottom of the bearing hole
     yj = ev(Y_FB) + 1.0                          # journal -> thread
     yth = ev(Y_LINK0) + ev(CAR_L) / 2 + 4.0      # end of the thread (carriage with the sled retracted + 4 mm)
-    yg0, yg1 = ev(Y_LOCK) - PLATE_T / 2 - 0.2, ev(Y_LOCK) + PLATE_T / 2 + 0.2
+    # groove: flat bottom from the front face of the plate to 0.2 mm behind it, front wall 45 deg (starts at the plate
+    # face, so the legs at radius GROOVE_D/2 + 0.2 keep 0.2 mm), back wall square
+    yg0, yg1 = ev(Y_LOCK) - PLATE_T / 2, ev(Y_LOCK) + PLATE_T / 2 + 0.2
+    ygc = yg0 - (R_SHAFT - GROOVE_D / 2)
     yk = ev(Y_KNOB)
     yk1 = yk + KNOB_L
     rk = ev('knob_d') / 2
     # half profile (y, radius); the plain shaft is 15.95 mm so the thread has a face of its own
-    prof = [(yt, 0.0), (yt, 4.5), (yt + 0.5, 5.0), (yj, 5.0), (yj, 8.0), (yth, 8.0), (yth, 7.975), (yg0, 7.975),
-            (yg0, GROOVE_D / 2), (yg1, GROOVE_D / 2), (yg1, 7.975), (yk, 7.975), (yk, rk), (yk1 - 1.0, rk),
+    prof = [(yt, 0.0), (yt, 4.5), (yt + 0.5, 5.0), (yj, 5.0), (yj, 8.0), (yth, 8.0), (yth, R_SHAFT), (ygc, R_SHAFT),
+            (yg0, GROOVE_D / 2), (yg1, GROOVE_D / 2), (yg1, R_SHAFT), (yk, R_SHAFT), (yk, rk), (yk1 - 1.0, rk),
             (yk1, rk - 1.0), (yk1, 0.0)]
     s = Sketch(comp, comp.yZConstructionPlane, 'Profil vretena')
     s.dims = False
@@ -73,8 +80,7 @@ def build():
     s = Sketch(comp, pl, 'Izrez za utor')
     s.dims = False
     rg = GROOVE_D / 2 + 0.2
-    s.circle({'x': 0.0, 'z': z0}, mm(2 * rg))
-    s.rect({'x': -rg, 'z': z0 - 11.0}, {'x': rg, 'z': z0})
+    s.rect({'x': -rg, 'z': z0 - 11.0}, {'x': rg, 'z': z0 + R_SHAFT + 0.4})
     extrude(comp, s.profiles(), CUT, mm(PLATE_T), POS, 'Izrez za utor', body)
     for sk in comp.sketches:
         sk.isLightBulbOn = False

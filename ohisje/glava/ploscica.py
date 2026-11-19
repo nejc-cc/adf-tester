@@ -4,8 +4,9 @@ viewing window, not the arc sensors. The two IR LEDs (5 mm, 32.5 mm apart) go in
 counterbore) and point straight at the cassette, past the tube. The white LED cover is held by 2 x M3 x 10 on a
 diagonal into heat-set inserts in the back of the plate. A tab on the left side takes the M3 x 20 through the slot
 of the stand post (height and tilt) into a horizontal insert.
-Printed with the back face on the bed and no supports: the only bridge is the ceiling of the LED pocket (13 mm);
-the cable channel has a 45 deg roof, the IR counterbores a 45 deg step and the tab insert hole is a teardrop."""
+Printed with the back face on the bed and no supports: the ceiling of the LED pocket is a 45 deg cone into the
+tube bore (only its corners are short bridges), the cable channel has a 45 deg roof, the IR counterbores a 45 deg
+step and the tab insert hole is a teardrop."""
 import math
 
 
@@ -83,6 +84,19 @@ def build():
     c = r / math.sqrt(2)
     s.poly([{'y': yp + c, 'z': z0 - c}, {'y': yp + r * math.sqrt(2), 'z': z0}, {'y': yp + c, 'z': z0 + c}])
     extrude(comp, s.profiles(), CUT, 'ins_l + 3 mm', POS, 'Vlozek za steber', body)
+
+    # 2.5 mm chamfer where the tube bore meets the ceiling of the LED pocket: the ceiling becomes a 45 deg cone up
+    # to the pocket walls, so the pocket needs no bridge (the user's change, 2026-11-19)
+    yc = ev(LED_Y) - ev('lp_t') + ev('wl_t') + 3.0
+    edges = [e for e in body.edges if e.geometry.curveType == adsk.core.Curve3DTypes.Circle3DCurveType
+             and abs(e.geometry.radius * 10 - ev('tube_id') / 2) < 1e-3 and abs(e.geometry.center.y * 10 - yc) < 1e-3]
+    if len(edges) != 1:
+        raise RuntimeError('pocket ceiling edge: found %d' % len(edges))
+    coll = adsk.core.ObjectCollection.create()
+    coll.add(edges[0])
+    ci = comp.features.chamferFeatures.createInput2()
+    ci.chamferEdgeSets.addEqualDistanceChamferEdgeSet(coll, VI('2.5 mm'), True)
+    comp.features.chamferFeatures.add(ci).name = 'Posnet strop zepa'
 
     for sk in comp.sketches:
         sk.isLightBulbOn = False
