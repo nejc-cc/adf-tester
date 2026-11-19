@@ -8,13 +8,16 @@ EXPORT = [
     ('Kupola', 'kupola'),
     ('Sani', 'sani'),
     ('Nos', 'nos'),
-    ('Gumb', 'gumb'),
+    ('Vreteno', 'vreteno'),
+    ('Zatic', 'zatic'),
+    ('Vozicek', 'vozicek'),
     ('Ploscica LED', 'ploscica_led'),
     ('Pokrovcek LED', 'pokrovcek_led'),
     ('Stojalo LED', 'stojalo_led'),
     ('Nextion spredaj', 'nextion_spredaj'),
     ('Nextion zadaj', 'nextion_zadaj'),
     ('Nextion nogica', 'nextion_nogica'),
+    ('Test vodil', 'test_vodila'),
 ]
 
 

@@ -59,11 +59,17 @@ PARAMS = [
     ('tray_t', '3 mm', 'Sani: debelina dna'),
     ('tray_m', '3 mm', 'Sani: rob ob tiskanini levo in desno'),
     ('shelf_t', '4 mm', 'Polica: debelina'),
+    ('dome_lip', '3 mm', 'Polica: visina robov, ki zataknejo kupolo'),
     ('rail_w', '5 mm', 'Polica: sirina vodil'),
     ('rail_h', '5 mm', 'Polica: visina vodil'),
+    ('rail_cl', '0.25 mm', 'Vodila: zracnost lastovicjega repa (pravokotno na ploskve; preizkusi s test_vodila)'),
+    ('rail_land', '1 mm', 'Vodila: navpicni del spodaj, nad njim 45 deg do vrha dna sani'),
     ('travel', '100 mm', 'Sani: hod naprej iz obraza'),
     ('sled_pos', '0 mm', 'Sani: prikazan polozaj (0 = nos poravnan z obrazom, do travel)'),
-    ('clamp_y', '72 mm', 'Polica: vijak za zaklep sani za osjo glave (spredaj)'),
+    ('clamp_y', '72 mm', 'Sani: zacetek kanala za vijak vozicka pred osjo glave'),
+    ('screw_dz', '16 mm', 'Vreteno: os pod spodnjo stranjo police'),
+    ('knob_d', '30 mm', 'Vreteno: premer gumba zadaj'),
+    ('thread_cl', '0.25 mm', 'Vreteno: zracnost navoja v matici vozicka (tisk)'),
     ('slide', '0.4 mm', 'Zracnost drsnih delov'),
     ('nose_w', '28 mm', 'Nos: sirina'),
     ('nose_up', '11 mm', 'Nos: visina pokrovcka nad osjo'),
@@ -466,6 +472,32 @@ def mm(v):
     return '%.3f mm' % v
 
 
+# Dovetail between the shelf rails and the sled floor. Cross-section in (u, z): u from the sled side edge into the
+# sled, z from the shelf top (= sled bottom). The sled edge is vertical for rail_land, then 45 deg inwards up to the
+# top of the floor (tray_t); the rail follows it at rail_cl normal to the faces, so the sled lifts at most
+# rail_cl * sqrt(2) and moves sideways rail_cl (on the vertical land). No knife edge on the sled, no acute corner
+# at the root of the rail (first layer, stringing).
+def dovetail_rail_uz(cl_mm=None, w_mm=None, h_mm=None):
+    """Rail cross-section (u, z), u < 0 is outside the sled."""
+    cl = ev('rail_cl') if cl_mm is None else cl_mm
+    w = ev('rail_w') if w_mm is None else w_mm
+    h = ev('rail_h') if h_mm is None else h_mm
+    land, t = ev('rail_land'), ev('tray_t')
+    k = cl * (math.sqrt(2) - 1)
+    return [(-cl - w, 0.0), (-cl, 0.0), (-cl, land + k), (t - land - k, t + cl), (t - land - k, h), (-cl - w, h)]
+
+
+def dovetail_sled_cut_uz():
+    """Material removed from a sled side edge (u, z): the 45 deg face from rail_land up, run 0.2 mm past the top."""
+    land, t = ev('rail_land'), ev('tray_t')
+    return [(0.0, land), (t - land + 0.2, t + 0.2), (-1.0, t + 0.2), (-1.0, land)]
+
+
+def dovetail_poly(s, uz, x_edge, inward, z0):
+    """Draw a (u, z) section on an XZ sketch: X = x_edge + inward * u, Z = z0 + z."""
+    s.poly([{'x': x_edge + inward * u, 'z': z0 + z} for u, z in uz])
+
+
 # Board and sled (world). The board front edge (BPW21 end) is at Y = Y_EDGE, which moves with sled_pos.
 Z_PCB_TOP = '(eye_z - bpw_z)'
 Z_PCB_BOT = '(eye_z - bpw_z - pcb_t)'
@@ -481,6 +513,18 @@ X_PCB_R = '(pcb_w/2 - bpw_off)'
 X_TRAY_L = '(-(pcb_w/2 + bpw_off + tray_m))'
 X_TRAY_R = '(pcb_w/2 - bpw_off + tray_m + 1.5 mm)'     # +1.5: WAGO J1 sticks out past the right edge
 TRAY_BACK = '(pcb_l + 2 mm)'                           # tray length behind the board edge
+
+# Sled drive: a printed lead screw (TR16x4, left hand: clockwise seen from behind moves the sled forward) on the head
+# axis under the shelf, knob outside the back of the head. The carriage on the screw reaches up through a slot in the
+# shelf and is screwed to the sled (M3 x 10 from the top, head in the sled's channel).
+Z_AX = '(%s - screw_dz)' % Z_SHELF_BOT                 # screw axis
+CAR_L = '18 mm'                                        # carriage length along the screw
+Y_LINK0 = '(travel - clamp_y - 2 mm)'                  # middle of the carriage (link screw), sled retracted
+Y_LINK = '(%s - sled_pos)' % Y_LINK0
+Y_LOCK = '(%s - 11 mm)' % Y_FACE                       # middle of the lock plate in the back boss
+Y_BOSS = '(%s - 8.7 mm)' % Y_LOCK                      # inner face of the back boss
+Y_FB = '(-%s + 12.5 mm)' % Y_FACE                      # face of the front bearing block
+Y_KNOB = Y_FACE                                        # inner face of the knob
 
 # Board mounting holes (KiCad H1..H5) relative to the board front edge: (X world, Y from edge)
 # X = y_kicad - 126.9 (BPW21 at y 126.9), Y = x_kicad - 100.

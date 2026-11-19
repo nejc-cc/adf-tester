@@ -9,9 +9,9 @@ na višini oči, pred masko pa stoji stojalo s ploščico LED. Prejšnja različ
   Masko natakneš z njenim naglavnim nosilcem, kot da bi jo nosil, zato paše katerakoli maska.
   Glava je iz treh kosov: spodnji del z vratom in nogo, polica na višini oči in kupola.
   Kupola ima v pasu traku obroč, teme pa je polno, zato zdrži zategnjen nosilec in se natisne brez podpor.
-- **Tiskanina** leži na **saneh** na polici. Skozi izrez v obrazu jo potisneš do **100 mm** naprej, da se
-  pena na **nosu** okoli BPW21 dotakne notranje leče ADF. Sani zakleneš z **gumbom** pod polico, do katerega
-  sežeš skozi usta.
+- **Tiskanina** leži na **saneh** na polici. Skozi izrez v obrazu jo z **vretenom** pod polico premakneš do
+  **100 mm** naprej, da se pena na **nosu** okoli BPW21 dotakne notranje leče ADF. Gumb vretena je zadaj
+  na glavi, zato ga dosežeš tudi z nataknjeno masko.
 - **Ploščica LED** stoji pred masko na **stojalu**:
   - bela LED sveti skozi cevko (Ø16 mm), ki se s peno dotakne zunanje leče, zato pride svetloba samo skozi
     vidno okno, ne na senzorje ADF;
@@ -29,18 +29,21 @@ Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V sli
 
 | Del | STEP | Tisk | Opomba |
 |---|---|---|---|
-| Glava spodaj | `glava_spodaj.step` | pokonci, noga na mizi, brez podpor | 4 stebrički pod robom z utori za matice (odprti proti sredini glave), usta za gumb, izhod kablov zadaj na vratu, noga s 4 luknjami |
-| Polica | `polica.step` | ravno | vodili za sani, luknja za vijak gumba, 2 luknji za kable, 2 bloka za kupolo z utoroma za matici od zgoraj |
+| Glava spodaj | `glava_spodaj.step` | pokonci, noga na mizi, brez podpor | 4 stebrički pod robom z utori za matice (odprti proti sredini glave), blok za vreteno zadaj z utorom za zatič, ležaj vretena v obrazu, izhod kablov zadaj na vratu, vrat zaobljen v nogo, noga s 4 luknjami |
+| Polica | `polica.step` | ravno | vodili za sani (lastovičji rep, 45° spodaj, brez podpor), dolga reža za voziček, reža za zatič zadaj, 2 luknji za kable, 2 bloka za kupolo z utoroma za matici od zgoraj, 4 robovi, ki zataknejo kupolo |
 | Kupola | `kupola.step` | rob na mizi, **brez podpor** (glej spodaj) | obroč v pasu traku, polno teme nad stropom pod 35°, izrez v obrazu za sani, luknji za vijaka na sencih |
-| Sani | `sani.step` | ravno | 5 distančnikov (H1–H5) z žepi za matice na spodnji strani, spodnja polovica nosu z utoroma za nožici in utoroma za matici s strani, reža z utorom za matico zaklepa |
+| Sani | `sani.step` | ravno | stranska robova dna kot lastovičji rep (1 mm navpično, nato 45°), sprednja vogala ob nosu odrezana (do leče seže samo nos), 5 distančnikov (H1–H5) z žepi za matice na spodnji strani, spodnja polovica nosu z utoroma za nožici in utoroma za matici s strani, reža s kanalom za glavo vijaka vozička |
 | Nos | `nos.step` | delilna ploskev na mizi | zgornja polovica komore za BPW21, 2 ugreza za vijake |
-| Gumb | `gumb.step` | obrni (ravno čelo na mizo) | žep za glavo vijaka M3 |
+| Vreteno | `vreteno.step` | pokonci, gumb na mizi, z robom (brim) | trapezni navoj TR16×4 **levi**, rukavec Ø10 spredaj, utor za zatič, narebren gumb Ø30 |
+| Voziček | `vozicek.step` | sprednje čelo na mizi (navoj pokonci) | matica vretena, stolpič skozi polico z luknjo za vijak in utorom za matico s strani |
+| Zatič | `zatic.step` | ravno | ploščica 2 mm, drži vreteno v bloku |
 | Ploščica LED | `ploscica_led.step` | obrni (zadnja stran na mizo) | žep za belo LED, cevka, luknji za IR LED, 2 utora za matici pokrovčka od zgornjega roba, jeziček z utorom za matico za steber |
 | Pokrovček LED | `pokrovcek_led.step` | ravno | nosi belo LED |
 | Stojalo LED | `stojalo_led.step` | pokonci, z robom (brim) | noga z rezama (±40 mm naprej-nazaj), steber z režo (±25 mm po višini) |
 | Nextion spredaj | `nextion_spredaj.step` | obrni (čelo na mizo) | okno nad aktivnim poljem, 4 stebrički do stranskih sten z utori za matice skozi steno |
 | Nextion zadaj | `nextion_zadaj.step` | dno na mizi | 4 ugrezi za vijake, izrez za kabel na strani konektorja |
 | Nextion nogica | `nextion_nogica.step` | na bok, **natisni 2×** | poševna reža za spodnji rob ohišja |
+| Test vodil | `test_vodila.step` | ravno, **natisni najprej** | 3 kratki kanali vodil (zračnost 0,20 / 0,25 / 0,30 mm, vtisnjena spredaj) in 30 mm kos sani |
 
 Material: PETG. **Nos, ploščico LED in pokrovček natisni v črni barvi**, da ne prepuščajo svetlobe. Črna je
 dobra izbira tudi za glavo.
@@ -58,14 +61,36 @@ dobra izbira tudi za glavo.
   Prag za podpore (*Threshold angle*) naj bo 30° (privzeto v Bambu Studiu). Če uporabljaš višjega, nastavi
   `crown_slope` na 40° in `crown_z0` na 10 mm. Streha bo strmejša, kupola pa nekaj težja.
 
+**Vodila** držijo sani kot lastovičji rep:
+- **Zakaj:** pri polnem hodu je ~100 mm sani zunaj obraza in le ~65 mm med vodili (vodili segata 82 mm pred os
+  glave). Vodili sani držita navzdol po vsej dolžini, zato se nos povesi za največ ~0,6 mm. Voziček sani samo
+  potiska.
+- **Oblika:** rob dna sani je spodaj 1 mm navpičen (`rail_land`), nato gre pod 45° navznoter do vrha dna.
+  Vodilo mu sledi z režo `rail_cl` pravokotno na ploskve. Sani se dvignejo za največ `rail_cl` × 1,41,
+  vstran se premaknejo za `rail_cl` na vsako stran.
+- **Testni kos:** preden tiskaš polico in sani, natisni `test_vodila.step` (~20 min, v istem materialu).
+  Kos sani potisni v vse tri kanale. Izberi najožjega, v katerem drsi brez zatikanja, in nastavi `rail_cl`
+  (privzeto 0,25 mm). Nato znova zgradi polico in sani.
+
+**Vreteno** premika sani od zadaj:
+- **Pogon:** vreteno teče pod polico po osi glave, v bloku zadaj in v ležaju v obrazu. Voziček na vretenu sega
+  s stolpičem skozi režo v polici in je privit na sani.
+- **Hitrost:** en obrat premakne sani za 4 mm, ves hod (100 mm) je 25 obratov. Navoj je samozaporen, zato
+  sani ostanejo, kjer jih pustiš.
+- **Smer:** navoj je levi, zato gredo sani naprej, ko gumb vrtiš v smeri urinega kazalca (gledano od zadaj).
+- **Zatič:** vreteno drži v obeh smereh.
+- **Zračnost:** matica vozička ima v navoju zračnost 0,25 mm (`thread_cl`), zato ima vreteno ~0,7 mm
+  mrtvega hoda (pri zamenjavi smeri ~60° gumba). Če se voziček po tisku vrti pretrdo, povečaj `thread_cl`
+  na 0,3–0,35 mm in znova natisni samo voziček. Če ima preveč zračnosti, jo zmanjšaj.
+- **Tisk vretena:** ~205 mm visoko, zato uporabi rob (brim) in 3–4 stene. Tako bo tudi navoj poln.
+
 ### Material za sestavo
 
-- **Matice M3**, 21 kosov: 4 glava spodaj, 2 polica, 5 + 2 + 1 sani, 2 + 1 ploščica LED, 4 Nextion spredaj.
+- **Matice M3**, 21 kosov: 4 glava spodaj, 2 polica, 5 + 2 sani, 1 voziček, 2 + 1 ploščica LED, 4 Nextion spredaj.
   - Vsi utori in žepi so široki 5,8 mm in debeli 2,6 mm (`nut_s`, `nut_h`).
   - Paše 6-kotna (ISO 4032: ključ 5,5 mm, debelina 2,4 mm) ali 4-kotna matica (DIN 562: 5,5 mm, 1,8 mm), lahko tudi mešano.
   - 6-kotno vstavi s ploskvijo ob dno utora. Nobena se v utoru ne more zavrteti.
-- **Vijaki M3 × 10**, 15 kosov: 4 polica, 2 kupola, 5 tiskanina, 2 nos, 2 pokrovček LED.
-- **M3 × 12**, 1 kos: gumb.
+- **Vijaki M3 × 10**, 16 kosov: 4 polica, 2 kupola, 5 tiskanina, 2 nos, 1 voziček, 2 pokrovček LED.
 - **M3 × 20**, 5 kosov: 1 ploščica na steber (s podložko), 4 Nextion.
 - Vijaki za ploščo: 4 za nogo glave in 2 s podložkama za stojalo. Dolžina je odvisna od plošče.
 - **EVA pena** 3–5 mm:
@@ -79,38 +104,49 @@ dobra izbira tudi za glavo.
    - 4 v utore stebričkov spodnjega dela, od znotraj glave (utor je odprt proti sredini);
    - 2 od zgoraj v utora blokov police;
    - 2 s strani v utora nosu sani;
+   - 1 s strani v utor stolpiča vozička (potisni do konca);
    - 2 od zgornjega roba v utora ploščice LED (potisni do konca) in 1 od zgoraj v utor jezička;
    - 4 v Nextion spredaj, od zunaj skozi utore v stranskih stenah.
    - Če matica pade iz utora, jo pritrdi s kapljico lepila ali koščkom traku.
-2. **Polica** na spodnji del: 4 × M3 × 10.
-3. **Tiskanina** na sani:
-   - 5 matic vstavi v žepe na spodnji strani sani in sani postavi na mizo, da ne padejo ven;
+2. **Polica, sani in voziček** (na mizi):
+   - polico postavi na dve škatlici, da bo voziček visel pod njo;
+   - 5 matic vstavi v žepe na spodnji strani sani. Sani potisni v vodili s sprednje strani police (od zgoraj ne
+     gredo, ker jih vodili držita) čisto nazaj. Matice v žepih ostanejo, ker jih od spodaj zapre polica;
+   - voziček od spodaj potisni s stolpičem v dolgo režo police;
+   - vijak M3 × 10 od zgoraj spusti v kanal na sredini sani, 2 mm pred zadnjim koncem kanala. Skozi polico ga
+     privij v matico stolpiča (voziček pri tem drži od spodaj).
+3. **Polica** na spodnji del: 4 × M3 × 10. Voziček zdaj visi v glavi.
+4. **Vreteno:**
+   - potisni ga od zadaj skozi blok v glavi do vozička;
+   - privij ga skozi voziček (~30 obratov), dokler rukavec ne zdrsne v ležaj v obrazu. Sani pri tem drži z roko;
+   - zatič spusti skozi režo zadaj v polici v blok, da objame utor vretena. Če ne zdrsne do konca, vreteno malo
+     premakni naprej-nazaj.
+5. **Tiskanina** na sani:
    - nožici BPW21 položi v utora na nosu sani, tiskanino privij s 5 × M3 × 10 (H1–H5);
    - privij **nos** (2 × M3 × 10) in s tem stisneš nožici;
    - utora za nožici od zadaj zatesni s črnim kitom ali trakom;
    - na čelo nosu prilepi obroček iz pene.
-4. **Zaklep:** matico vstavi v utor na sredini sani in sani položi med vodili.
-   Vijak M3 × 12 potisni v gumb (glavo prilepi). Skozi usta ga od spodaj privij skozi polico v matico.
-5. **Kabli:**
+6. **Kabli:**
    - napajanje in Nextion gredo skozi stranski luknji v polici, po vratu navzdol in ven zadaj;
    - kabla LED (J5, J6) in NTC (J4) gredo s sanmi naprej skozi obraz. Pusti dovolj kabla za 100 mm hoda.
-6. **Kupola:** posadi jo na polico in privij 2 × M3 × 10 na sencih.
-7. **Plošča:** vrtanje je v tabeli spodaj. Nogo glave privij s 4 vijaki, stojalo z 2 vijakoma in podložkama skozi reži.
-8. **Ploščica LED:**
+7. **Kupola:** posadi jo na polico čez 4 robove in privij 2 × M3 × 10 na sencih.
+8. **Plošča:** vrtanje je v tabeli spodaj. Nogo glave privij s 4 vijaki, stojalo z 2 vijakoma in podložkama skozi reži.
+9. **Ploščica LED:**
    - belo LED z obojestranskim trakom prilepi na pokrovček (zadnja stran LED na pokrovček, kabel navzdol);
    - pokrovček privij z 2 × M3 × 10, da LED sede v žep;
    - IR LED potisni od zadaj (prirobnica v ugrez);
    - jeziček privij na steber z M3 × 20 in podložko skozi režo.
-9. **Nextion:**
+10. **Nextion:**
    - tiskanino položi v sprednji del;
    - kabel položi v izrez;
    - zadnji del privij s 4 × M3 × 20.
 
 ### Uporaba
 
-1. Odvij gumb in sani potisni nazaj.
+1. Gumb zadaj vrti v nasprotni smeri urinega kazalca (gledano od zadaj), da umakneš sani nazaj.
 2. Masko z dvignjenim vizirjem natakni na glavo, nastavi trak in spusti vizir.
-3. Sani potisni naprej, da se pena nosu rahlo dotakne notranje leče, in privij gumb.
+3. Gumb vrti v smeri urinega kazalca, dokler se pena nosu rahlo ne dotakne notranje leče.
+   En obrat je 4 mm, sani ostanejo na mestu brez zaklepa.
 4. Stojalo pomakni proti maski, da se pena na cevki dotakne zunanje leče.
    Višino in nagib ploščice nastaviš z vijakom na stebru.
 5. Nastavitev sani in stojala velja za to masko. Pri drugi maski jo ponovi.
@@ -136,6 +172,8 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `eye_z` | 190 mm | višina oči (os BPW21) nad ploščo |
 | `band_dz`, `crown_h` | 35 / 85 mm | trak nad očmi, teme nad trakom |
 | `travel` | 100 mm | hod sani iz obraza |
+| `screw_dz`, `knob_d`, `thread_cl` | 16 / 30 / 0,25 mm | vreteno: os pod polico, premer gumba, zračnost navoja v vozičku |
+| `dome_lip` | 3 mm | višina robov na polici, ki zataknejo kupolo |
 | `sled_pos` | 0 mm | prikazan položaj sani (samo za ogled) |
 | `bpw_gap`, `bpw_len`, `bpw_z` | 5 / 3,7 / 0,25 mm | BPW21: od roba tiskanine do prirobnice, od zadnje strani prirobnice do čela okna, os nad tiskanino |
 | `nose_w`, `nose_ch`, `nose_ap` | 28 / 12 / 7 mm | širina nosu, komora za BPW21 in odprtina pred oknom |
@@ -147,7 +185,8 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `led_y`, `led_dz` | 235 / 0 mm | prikazan položaj ploščice LED pred osjo glave in nad očmi |
 | `post_adj`, `sfoot_slot` | 25 / 80 mm | nastavitev stojala po višini (±) in dolžina rež v nogi |
 | `nx_tilt` | 65° | nagib Nextiona na nogicah |
-| `slide` | 0,4 mm | zračnost drsnih delov (sani med vodili) |
+| `rail_cl`, `rail_land` | 0,25 / 1 mm | vodila: reža lastovičjega repa (pravokotno na ploskve) in navpični del spodaj |
+| `slide` | 0,4 mm | zračnost drsnih delov (voziček v reži, zatič) |
 | `nut_s`, `nut_h` | 5,8 / 2,6 mm | utori in žepi za matice M3: širina in debelina |
 
 **BPW21:** mere ohišja so iz datasheeta (`BPW_21_EN.pdf`, stran 8):
@@ -166,8 +205,9 @@ Mere Nextiona so iz `NX4832K035_dimension.pdf`:
 ### Skripte
 
 - `glava/lib.py` ima skupne funkcije, parametre, obliko glave (eliptični prerezi, loft) ter lego tiskanine in ploščice.
-- Vsak del ima svojo skripto (`glava_spodaj.py`, `polica.py`, `kupola.py`, `sani.py`, `nos.py`, `gumb.py`, `ploscica.py`,
-  `pokrovcek.py`, `stojalo.py`, `nextion_spredaj.py`, `nextion_zadaj.py`, `nextion_stojalo.py`).
+- Vsak del ima svojo skripto (`glava_spodaj.py`, `polica.py`, `kupola.py`, `sani.py`, `nos.py`, `vreteno.py` (vreteno in zatič),
+  `vozicek.py`, `ploscica.py`, `pokrovcek.py`, `stojalo.py`, `nextion_spredaj.py`, `nextion_zadaj.py`, `nextion_stojalo.py`,
+  `test_vodila.py`).
 - `run_part.py` zgradi del, ki ga nastaviš v `PART`; stari del se pri tem izbriše. Vrednosti `PART`:
   - `vse`: vsi deli;
   - `tiskanina`: model tiskanine za preverjanje trkov, potrebuje `hardware/ADF_tester.step`, ki ni v gitu;

@@ -1,7 +1,10 @@
-"""Shelf: a slice of the head between the lower head and the dome. Carries the sled between two rails, the clamp
-hole for the sled knob, two cable holes, and two blocks that hold the dome (one M3 x 10 at each temple through the
-dome into an M3 nut dropped into a slot from the top of the block). Screwed onto the four bosses of the lower head.
-Printed flat."""
+"""Shelf: a slice of the head between the lower head and the dome. Carries the sled between two dovetail rails (the
+45 deg undersides hold the sled floor down, so the sled stays level when it sticks out of the face), a long slot
+for the tower of the lead screw carriage, a slot at the back through which the lock plate of the lead screw drops
+into the back boss, two cable holes, and two blocks that hold the dome (one M3 x 10 at each temple through the dome
+into an M3 nut dropped into a slot from the top of the block) and four short lips on the diagonals that key the
+dome rim. Screwed onto the four bosses of the lower head. Printed flat."""
+import math
 
 
 def rails_y(x_abs):
@@ -17,6 +20,24 @@ def dome_block_x():
 
 
 CABLE_HOLES = [(-62.0, -50.0, 8.0, 38.0), (50.0, 62.0, 8.0, 38.0)]  # x0, x1, y0, y1
+LIP_T = (50.0, 60.0)  # ellipse angle of the dome lips (deg from the X axis): clear of the screw heads (40 deg) and of
+                      # the sled and rails (|x| < 37 mm)
+
+
+def dome_lips(comp, body, z_top):
+    """Four short lips (2 mm thick, dome_lip high) on the diagonals of the shelf, just inside the dome rim: the dome
+    sits over them and cannot shift or rock. The linear section interpolation of head_axes is ~0.5 mm inside the
+    lofted wall here, so 'wall - 0.1 mm' leaves ~0.35 mm at the rim (measured in Fusion)."""
+    a1, b1 = head_axes(Z_SHELF_TOP, ev('wall') - 0.1)
+    a2, b2 = a1 - 2.0, b1 - 2.0
+    ts = [math.radians(LIP_T[0] + (LIP_T[1] - LIP_T[0]) * i / 5.0) for i in range(6)]
+    s = Sketch(comp, z_top, 'Robovi za kupolo')
+    for qx in (1, -1):
+        for qy in (1, -1):
+            outer = [{'x': qx * b1 * math.cos(t), 'y': qy * a1 * math.sin(t)} for t in ts]
+            inner = [{'x': qx * b2 * math.cos(t), 'y': qy * a2 * math.sin(t)} for t in reversed(ts)]
+            s.poly(outer + inner)
+    extrude(comp, s.profiles(), JOIN, 'dome_lip', POS, 'Robovi za kupolo', body)
 
 
 def build():
@@ -31,8 +52,17 @@ def build():
     s = Sketch(comp, z_top, 'Luknje za vijake')
     for x, y in shelf_screws():
         s.circle({'x': mm(x), 'y': mm(y)}, 'm3_d')
-    s.circle({'x': '0 mm', 'y': '-clamp_y'}, 'm3_d')
     extrude(comp, s.profiles(), CUT, 'shelf_t + 1 mm', NEG, 'Luknje za vijake', body)
+
+    # slot for the carriage tower over the whole travel, slot for the lock plate behind the retracted sled
+    s = Sketch(comp, z_top, 'Reze za vreteno')
+    s.rect({'x': '-(5 mm + slide)', 'y': '%s - travel - %s/2 - 0.5 mm' % (Y_LINK0, CAR_L)},
+           {'x': '5 mm + slide', 'y': '%s + %s/2 + 0.5 mm' % (Y_LINK0, CAR_L)})
+    s.rect({'x': '-(10 mm + slide)', 'y': Y_LOCK + ' - (1 mm + slide)'},
+           {'x': '10 mm + slide', 'y': Y_LOCK + ' + (1 mm + slide)'})
+    extrude(comp, s.profiles(), CUT, 'shelf_t + 1 mm', NEG, 'Reze za vreteno', body)
+    if ev(Y_LOCK) - 1 - ev('slide') < ev(Y_EDGE0) + ev(TRAY_BACK) + 0.5:
+        print('  WARNING: the lock plate slot lies under the retracted sled')
 
     s = Sketch(comp, z_top, 'Luknje za kable')
     for x0, x1, y0, y1 in CABLE_HOLES:
@@ -42,15 +72,15 @@ def build():
         s.rect({'x': mm(x0), 'y': mm(y0)}, {'x': mm(x1), 'y': mm(y1)})
     extrude(comp, s.profiles(), CUT, 'shelf_t + 1 mm', NEG, 'Luknje za kable', body)
 
-    # rails
-    xl0 = ev(X_TRAY_L) - ev('slide') - ev('rail_w')
-    xr1 = ev(X_TRAY_R) + ev('slide') + ev('rail_w')
-    s = Sketch(comp, z_top, 'Vodila')
-    yf, yb = rails_y(abs(xl0))
-    s.rect({'x': '%s - slide - rail_w' % X_TRAY_L, 'y': mm(yf)}, {'x': '%s - slide' % X_TRAY_L, 'y': mm(yb)})
-    yf, yb = rails_y(abs(xr1))
-    s.rect({'x': '%s + slide' % X_TRAY_R, 'y': mm(yf)}, {'x': '%s + slide + rail_w' % X_TRAY_R, 'y': mm(yb)})
-    extrude(comp, s.profiles(), JOIN, 'rail_h', POS, 'Vodila', body)
+    # rails: dovetail over the sled floor edges (section in lib.dovetail_rail_uz), the whole cavity length; the sled
+    # is slid in from the front end
+    z0 = ev(Z_SHELF_TOP)
+    for x_edge, inward, tag in ((ev(X_TRAY_L), 1, 'levo'), (ev(X_TRAY_R), -1, 'desno')):
+        yf, yb = rails_y(abs(x_edge) + ev('rail_cl') + ev('rail_w'))
+        s = Sketch(comp, plane(comp, 'xz', mm(yf), 'Vodilo %s spredaj' % tag), 'Vodilo %s' % tag)
+        s.dims = False
+        dovetail_poly(s, dovetail_rail_uz(), x_edge, inward, z0)
+        extrude(comp, s.profiles(), JOIN, mm(yb - yf), POS, 'Vodilo %s' % tag, body)
 
     # dome screw blocks: horizontal hole (the dome is held by M3 x 10 through its wall) and a nut slot from the top,
     # 3 mm inside the outer face of the block
@@ -69,6 +99,7 @@ def build():
         xa, xc = sx * (xb - 3.0), sx * (xb - 3.0 - ev('nut_h'))
         s.rect({'x': mm(min(xa, xc)), 'y': '-nut_s/2'}, {'x': mm(max(xa, xc)), 'y': 'nut_s/2'})
     extrude(comp, s.profiles(), CUT, '6 mm + nut_s/2', POS, 'Utora za matici kupole', body, start='5 mm - nut_s/2')
+    dome_lips(comp, body, z_top)
 
     for sk in comp.sketches:
         sk.isLightBulbOn = False
