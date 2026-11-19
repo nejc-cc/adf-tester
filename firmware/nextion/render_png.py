@@ -21,7 +21,8 @@ PICTURES = [("main_0", "Main", "normal"), ("main_1", "Main", "pressed"),
             ("settings_0", "Settings", "normal"), ("settings_1", "Settings", "pressed"),
             ("numpad_0", "Numpad", "normal"), ("numpad_1", "Numpad", "pressed"),
             ("wifi_0", "Wifi", "normal"), ("wifi_1", "Wifi", "pressed"),
-            ("history_0", "History", "normal"), ("history_1", "History", "pressed")]
+            ("history_0", "History", "normal"), ("history_1", "History", "pressed"),
+            ("mask_0", "Mask", "normal"), ("mask_1", "Mask", "pressed")]  # picture ids 17, 18 (after the icons)
 
 # small pictures (id 10-16) cut out of design/Icons.dc.html: name -> (x, y, w, h)
 ICONS = [("ic_wifi", (8, 8, 20, 20)), ("ic_ap", (36, 8, 20, 20)), ("ic_wifioff", (64, 8, 20, 20)),
@@ -31,21 +32,25 @@ ICONS = [("ic_wifi", (8, 8, 20, 20)), ("ic_ap", (36, 8, 20, 20)), ("ic_wifioff",
 # component rectangles (x, y, w, h) from komponente.md
 BUTTONS = {
     "Main": [(312, 6, 160, 56), (312, 68, 48, 46), (368, 68, 48, 46), (424, 68, 48, 46)],
-    "Settings": [(148, 176, 84, 44), (244, 270, 228, 44), (8, 270, 228, 44), (8, 4, 56, 44)],
+    "Settings": [(148, 176, 84, 44), (244, 270, 228, 44), (8, 270, 228, 44), (8, 4, 56, 44), (344, 4, 128, 44)],
+    "Mask": [(8, 4, 56, 44), (8, 60, 56, 72), (416, 60, 56, 72), (296, 146, 48, 44), (420, 146, 48, 44),
+             (296, 204, 48, 44), (420, 204, 48, 44), (8, 270, 228, 44)],
     "History": [(8, 4, 56, 44)],
     "Numpad": [(x, y, 72, 70) for y in (8, 86, 164, 242) for x in (240, 320, 400)]
               + [(8, 164, 216, 70), (8, 242, 216, 70)],
     "Wifi": [(8, 4, 56, 44), (384, 270, 84, 44)],
 }
 FIELDS = {  # rectangles that must be one flat colour (the component's bco)
-    "Main": [((8, 4, 292, 114), (16, 20, 24))],
+    "Main": [((8, 4, 292, 115), (16, 20, 24))],
     "Settings": [((148, 68, 76, 32), (32, 40, 48)), ((384, 68, 76, 32), (32, 40, 48)),
                  ((148, 126, 76, 32), (32, 40, 48)), ((384, 126, 76, 32), (32, 40, 48)),
                  ((384, 182, 76, 32), (32, 40, 48)), ((42, 229, 400, 34), (24, 32, 40))],
-    "History": [((16, 58 + 52 * i + dy, 420, h), (24, 32, 40)) for i in range(5) for dy, h in ((6, 14), (22, 20))],
-    "Numpad": [((8, 8, 216, 20), (16, 20, 24)), ((8, 30, 216, 14), (16, 20, 24)), ((16, 56, 200, 96), (32, 40, 48))],
+    "History": [((16, 58 + 52 * i + dy, 420, h), (24, 32, 40)) for i in range(5) for dy, h in ((6, 16), (22, 20))],
+    "Numpad": [((8, 8, 216, 20), (16, 20, 24)), ((8, 30, 216, 16), (16, 20, 24)), ((16, 56, 200, 96), (32, 40, 48))],
+    "Mask": [((80, 78, 320, 20), (24, 32, 40)), ((80, 100, 320, 28), (24, 32, 40)),
+             ((354, 152, 60, 32), (32, 40, 48)), ((354, 210, 60, 32), (32, 40, 48))],
     "Wifi": [((16, y, 200, 18), (24, 32, 40)) for y in (82, 132, 182, 232)]
-            + [((232, 216, 240, 46), (16, 20, 24)),
+            + [((232, 216, 240, 50), (16, 20, 24)),
                ((238, 64, 104, 104), (240, 244, 248)), ((362, 64, 104, 104), (240, 244, 248))],
 }
 
@@ -140,7 +145,7 @@ def main():
             Image.fromarray(sheet[y:y + h, x:x + w].copy(), "RGB").save(os.path.join(IMG, name + ".png"), optimize=True)
             print("img/%s.png" % name)
     bad = 0
-    for source in ("Main", "Settings", "Numpad", "Wifi", "History"):
+    for source in ("Main", "Settings", "Numpad", "Wifi", "History", "Mask"):
         a, b = source.lower() + "_0", source.lower() + "_1"
         diff = (pics[a] != pics[b]).any(axis=2)
         n = outside(diff, BUTTONS[source])

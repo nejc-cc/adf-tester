@@ -1,0 +1,160 @@
+{
+  "base": "adf_tester.HMI",
+  "output": "adf_tester_gen.HMI",
+  "encoding": "utf-8",
+  "pictures": [
+    "img/main_0.png", "img/main_1.png", "img/settings_0.png", "img/settings_1.png", "img/numpad_0.png", "img/numpad_1.png",
+    "img/wifi_0.png", "img/wifi_1.png", "img/history_0.png", "img/history_1.png",
+    "img/ic_wifi.png", "img/ic_ap.png", "img/ic_wifioff.png", "img/ic_pico.png", "img/ic_picooff.png", "img/ic_ok.png", "img/ic_fail.png",
+    "img/mask_0.png", "img/mask_1.png"
+  ],
+  "fonts": ["inter_medium_24.zi", "inter_medium_16.zi", "inter_16.zi", "inter_40_stevilke.zi"],
+  "program_s": [
+    "//The following code is only run once when power on, and is generally used for global variable definition and power on initialization data",
+    "int sys0=0,sys1=0,sys2=0     //At present, the definition of global variable only supports 4-byte signed integer (int), and other types of global quantity declaration are not supported. If you want to use string type, you can use variable control in the page to implement",
+    "bauds=115200//Configure baudrate",
+    "dim=100//Configure backlight",
+    "recmod=0//Serial data parsing mode:0-Passive mode;1-Active mode",
+    "printh 00 00 00 ff ff ff 88 ff ff ff//Output power on information to serial port",
+    "page 0                       //Power on start page 0",
+    ""
+  ],
+  "defaults": {
+    "page":     {"sta": "image"},
+    "text":     {"sta": "solid", "vscope": "local", "font": 1, "bco": 4259, "pco": 63423, "xcen": "left", "ycen": "center", "isbr": false, "txt": ""},
+    "number":   {"sta": "solid", "vscope": "global", "font": 0, "bco": 8518, "pco": 63423, "xcen": "right", "ycen": "center", "val": 0},
+    "button":   {"sta": "crop", "vscope": "local", "txt": ""},
+    "dual":     {"sta": "crop", "txt": "", "val": 0},
+    "picture":  {"vscope": "local"},
+    "hotspot":  {"vscope": "local"},
+    "variable": {"sta": "number", "vscope": "global", "val": 0},
+    "qrcode":   {"vscope": "local", "bco": 63423, "pco": 4259, "txt": "", "txt_maxl": 64}
+  },
+  "pages": [
+    {
+      "name": "main", "atts": {"pic": 0},
+      "events": {"preinit": ["vis pVerdict,0"]},
+      "components": [
+        {"type": "text", "name": "tStat", "x": 8, "y": 86, "w": 292, "h": 17, "pco": 18014, "txt_maxl": 80},
+        {"type": "text", "name": "tTs", "x": 8, "y": 22, "w": 262, "h": 28, "font": 0, "txt_maxl": 32},
+        {"type": "text", "name": "t3x", "x": 8, "y": 50, "w": 292, "h": 18, "txt_maxl": 50},
+        {"type": "text", "name": "tDin", "x": 8, "y": 68, "w": 292, "h": 18, "txt_maxl": 40},
+        {"type": "text", "name": "tTemp", "x": 8, "y": 103, "w": 292, "h": 16, "font": 2, "pco": 42326, "txt_maxl": 50},
+        {"type": "button", "name": "bMeasure", "x": 312, "y": 6, "w": 160, "h": 56, "picc": 0, "picc2": 1, "send_id": "release"},
+        {"type": "button", "name": "bMode", "x": 312, "y": 68, "w": 48, "h": 46, "picc": 0, "picc2": 1, "send_id": "release"},
+        {"type": "button", "name": "bSet", "x": 424, "y": 68, "w": 48, "h": 46, "picc": 0, "picc2": 1, "send_id": "release"},
+        {"type": "text", "name": "tMode", "x": 8, "y": 4, "w": 240, "h": 18, "pco": 64832, "txt_maxl": 24},
+        {"type": "button", "name": "bHist", "x": 368, "y": 68, "w": 48, "h": 46, "picc": 0, "picc2": 1, "send_id": "release"},
+        {"type": "picture", "name": "pWifi", "x": 256, "y": 3, "w": 20, "h": 20, "pic": 12},
+        {"type": "picture", "name": "pPico", "x": 280, "y": 3, "w": 20, "h": 20, "pic": 14},
+        {"type": "picture", "name": "pVerdict", "x": 274, "y": 23, "w": 26, "h": 26, "pic": 15},
+        {"type": "hotspot", "name": "hGraph", "x": 0, "y": 120, "w": 480, "h": 200, "send_id": "release"}
+      ]
+    },
+    {
+      "name": "settings", "atts": {"pic": 2},
+      "components": [
+        {"type": "number", "name": "nIr", "x": 148, "y": 68, "w": 76, "h": 32,
+         "events": {"release": ["numpad.kSrc.val=1", "numpad.kMin.val=0", "numpad.kMax.val=300", "numpad.kTitle.txt=\"Tok IR\"", "numpad.kHint.txt=\"mA, 0–300\"", "numpad.kShow.val=nIr.val", "numpad.kNew.val=1", "page numpad"]}},
+        {"type": "number", "name": "nHz", "x": 384, "y": 68, "w": 76, "h": 32,
+         "events": {"release": ["numpad.kSrc.val=2", "numpad.kMin.val=0", "numpad.kMax.val=20000", "numpad.kTitle.txt=\"Utripanje\"", "numpad.kHint.txt=\"Hz, 0 = trajno, do 20000\"", "numpad.kShow.val=nHz.val", "numpad.kNew.val=1", "page numpad"]}},
+        {"type": "number", "name": "nDuty", "x": 148, "y": 126, "w": 76, "h": 32,
+         "events": {"release": ["numpad.kSrc.val=3", "numpad.kMin.val=5", "numpad.kMax.val=95", "numpad.kTitle.txt=\"Vklop\"", "numpad.kHint.txt=\"% časa, 5–95\"", "numpad.kShow.val=nDuty.val", "numpad.kNew.val=1", "page numpad"]}},
+        {"type": "number", "name": "nReps", "x": 384, "y": 126, "w": 76, "h": 32,
+         "events": {"release": ["numpad.kSrc.val=4", "numpad.kMin.val=1", "numpad.kMax.val=16", "numpad.kTitle.txt=\"Ponovitve\"", "numpad.kHint.txt=\"1–16\"", "numpad.kShow.val=nReps.val", "numpad.kNew.val=1", "page numpad"]}},
+        {"type": "dual", "name": "cEts", "vscope": "global", "x": 148, "y": 176, "w": 84, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"},
+        {"type": "button", "name": "bSave", "x": 244, "y": 270, "w": 228, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"},
+        {"type": "button", "name": "bCal", "x": 8, "y": 270, "w": 228, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"},
+        {"type": "text", "name": "tWifi", "vscope": "global", "x": 42, "y": 229, "w": 400, "h": 34, "bco": 6405, "txt_maxl": 80, "isbr": true, "send_id": "release"},
+        {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"},
+        {"type": "number", "name": "nLim", "x": 384, "y": 182, "w": 76, "h": 32,
+         "events": {"release": ["numpad.kSrc.val=5", "numpad.kMin.val=0", "numpad.kMax.val=99999", "numpad.kTitle.txt=\"Meja t_s\"", "numpad.kHint.txt=\"µs, 0 = brez ocene\"", "numpad.kShow.val=nLim.val", "numpad.kNew.val=1", "page numpad"]}},
+        {"type": "button", "name": "bMask", "x": 344, "y": 4, "w": 128, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"}
+      ]
+    },
+    {
+      "name": "numpad", "atts": {"pic": 4},
+      "components": [
+        {"type": "text", "name": "kTitle", "vscope": "global", "x": 8, "y": 8, "w": 216, "h": 20, "txt_maxl": 20},
+        {"type": "text", "name": "kHint", "vscope": "global", "x": 8, "y": 30, "w": 216, "h": 16, "font": 2, "pco": 42326, "txt_maxl": 32},
+        {"type": "number", "name": "kShow", "x": 16, "y": 56, "w": 200, "h": 96, "font": 3},
+        {"type": "variable", "name": "kSrc"},
+        {"type": "variable", "name": "kMin"},
+        {"type": "variable", "name": "kMax"},
+        {"type": "variable", "name": "kNew"},
+        {"type": "variable", "name": "kDig", "vscope": "local"},
+        {"type": "hotspot", "name": "hAdd", "x": 478, "y": 318, "w": 2, "h": 2,
+         "events": {"press": ["if(kNew.val==1)", "{", "  kShow.val=0", "  kNew.val=0", "}", "if(kShow.val<10000)", "{", "  kShow.val=kShow.val*10+kDig.val", "}"]}},
+        {"type": "button", "name": "b1", "x": 240, "y": 8, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=1", "click hAdd,1"]}},
+        {"type": "button", "name": "b2", "x": 320, "y": 8, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=2", "click hAdd,1"]}},
+        {"type": "button", "name": "b3", "x": 400, "y": 8, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=3", "click hAdd,1"]}},
+        {"type": "button", "name": "b4", "x": 240, "y": 86, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=4", "click hAdd,1"]}},
+        {"type": "button", "name": "b5", "x": 320, "y": 86, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=5", "click hAdd,1"]}},
+        {"type": "button", "name": "b6", "x": 400, "y": 86, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=6", "click hAdd,1"]}},
+        {"type": "button", "name": "b7", "x": 240, "y": 164, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=7", "click hAdd,1"]}},
+        {"type": "button", "name": "b8", "x": 320, "y": 164, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=8", "click hAdd,1"]}},
+        {"type": "button", "name": "b9", "x": 400, "y": 164, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=9", "click hAdd,1"]}},
+        {"type": "button", "name": "bClr", "x": 240, "y": 242, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kShow.val=0", "kNew.val=0"]}},
+        {"type": "button", "name": "b0", "x": 320, "y": 242, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kDig.val=0", "click hAdd,1"]}},
+        {"type": "button", "name": "bBks", "x": 400, "y": 242, "w": 72, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["kShow.val=kShow.val/10", "kNew.val=0"]}},
+        {"type": "button", "name": "bOk", "x": 8, "y": 164, "w": 216, "h": 70, "picc": 4, "picc2": 5,
+         "events": {"release": ["if(kShow.val<kMin.val)", "{", "  kShow.val=kMin.val", "}", "if(kShow.val>kMax.val)", "{", "  kShow.val=kMax.val", "}",
+                                "if(kSrc.val==1)", "{", "  settings.nIr.val=kShow.val", "}",
+                                "if(kSrc.val==2)", "{", "  settings.nHz.val=kShow.val", "}",
+                                "if(kSrc.val==3)", "{", "  settings.nDuty.val=kShow.val", "}",
+                                "if(kSrc.val==4)", "{", "  settings.nReps.val=kShow.val", "}",
+                                "if(kSrc.val==5)", "{", "  settings.nLim.val=kShow.val", "}",
+                                "page settings"]}},
+        {"type": "button", "name": "bCancel", "x": 8, "y": 242, "w": 216, "h": 70, "picc": 4, "picc2": 5, "events": {"release": ["page settings"]}}
+      ]
+    },
+    {
+      "name": "wifi", "atts": {"pic": 6},
+      "components": [
+        {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 6, "picc2": 7, "send_id": "release"},
+        {"type": "dual", "name": "cAp", "vscope": "local", "x": 384, "y": 270, "w": 84, "h": 44, "picc": 6, "picc2": 7, "send_id": "release"},
+        {"type": "text", "name": "wSsid", "x": 16, "y": 82, "w": 200, "h": 18, "bco": 6405, "txt_maxl": 40},
+        {"type": "text", "name": "wMode", "x": 16, "y": 132, "w": 200, "h": 18, "bco": 6405, "txt_maxl": 20},
+        {"type": "text", "name": "wIp", "x": 16, "y": 182, "w": 200, "h": 18, "bco": 6405, "txt_maxl": 20},
+        {"type": "text", "name": "wHost", "x": 16, "y": 232, "w": 200, "h": 18, "bco": 6405, "txt_maxl": 20},
+        {"type": "text", "name": "wHint", "x": 232, "y": 216, "w": 240, "h": 50, "font": 2, "pco": 42326, "ycen": "up", "txt_maxl": 100, "isbr": true},
+        {"type": "qrcode", "name": "qJoin", "x": 238, "y": 64, "w": 104, "h": 104},
+        {"type": "qrcode", "name": "qWeb", "x": 362, "y": 64, "w": 104, "h": 104},
+        {"type": "text", "name": "tJoinOff", "x": 238, "y": 64, "w": 104, "h": 104, "font": 2, "bco": 63423, "pco": 4259, "xcen": "center", "txt_maxl": 40, "isbr": true, "txt": "Dostopna točka je izklopljena"}
+      ]
+    },
+    {
+      "name": "history", "atts": {"pic": 8},
+      "components": [
+        {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 8, "picc2": 9, "send_id": "release"},
+        {"type": "text", "name": "hA0", "x": 16, "y": 64, "w": 420, "h": 16, "font": 2, "bco": 6405, "pco": 42326, "txt_maxl": 40, "send_id": "release"},
+        {"type": "text", "name": "hB0", "x": 16, "y": 80, "w": 420, "h": 20, "bco": 6405, "txt_maxl": 48, "send_id": "release"},
+        {"type": "text", "name": "hA1", "x": 16, "y": 116, "w": 420, "h": 16, "font": 2, "bco": 6405, "pco": 42326, "txt_maxl": 40, "send_id": "release"},
+        {"type": "text", "name": "hB1", "x": 16, "y": 132, "w": 420, "h": 20, "bco": 6405, "txt_maxl": 48, "send_id": "release"},
+        {"type": "text", "name": "hA2", "x": 16, "y": 168, "w": 420, "h": 16, "font": 2, "bco": 6405, "pco": 42326, "txt_maxl": 40, "send_id": "release"},
+        {"type": "text", "name": "hB2", "x": 16, "y": 184, "w": 420, "h": 20, "bco": 6405, "txt_maxl": 48, "send_id": "release"},
+        {"type": "text", "name": "hA3", "x": 16, "y": 220, "w": 420, "h": 16, "font": 2, "bco": 6405, "pco": 42326, "txt_maxl": 40, "send_id": "release"},
+        {"type": "text", "name": "hB3", "x": 16, "y": 236, "w": 420, "h": 20, "bco": 6405, "txt_maxl": 48, "send_id": "release"},
+        {"type": "text", "name": "hA4", "x": 16, "y": 272, "w": 420, "h": 16, "font": 2, "bco": 6405, "pco": 42326, "txt_maxl": 40, "send_id": "release"},
+        {"type": "text", "name": "hB4", "x": 16, "y": 288, "w": 420, "h": 20, "bco": 6405, "txt_maxl": 48, "send_id": "release"}
+      ]
+    },
+    {
+      "name": "mask", "atts": {"pic": 17},
+      "components": [
+        {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
+        {"type": "button", "name": "bPrev", "x": 8, "y": 60, "w": 56, "h": 72, "picc": 17, "picc2": 18, "send_id": "release"},
+        {"type": "button", "name": "bNext", "x": 416, "y": 60, "w": 56, "h": 72, "picc": 17, "picc2": 18, "send_id": "release"},
+        {"type": "text", "name": "tProf", "x": 80, "y": 78, "w": 320, "h": 20, "bco": 6405, "txt_maxl": 48},
+        {"type": "text", "name": "tInfo", "x": 80, "y": 100, "w": 320, "h": 28, "font": 2, "bco": 6405, "pco": 42326, "ycen": "up", "isbr": true, "txt_maxl": 80},
+        {"type": "button", "name": "bLightDn", "x": 296, "y": 146, "w": 48, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
+        {"type": "text", "name": "tLight", "x": 354, "y": 152, "w": 60, "h": 32, "font": 0, "bco": 8518, "xcen": "center", "txt_maxl": 8},
+        {"type": "button", "name": "bLightUp", "x": 420, "y": 146, "w": 48, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
+        {"type": "button", "name": "bShadeDn", "x": 296, "y": 204, "w": 48, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
+        {"type": "text", "name": "tShade", "x": 354, "y": 210, "w": 60, "h": 32, "font": 0, "bco": 8518, "xcen": "center", "txt_maxl": 8},
+        {"type": "button", "name": "bShadeUp", "x": 420, "y": 204, "w": 48, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
+        {"type": "button", "name": "bClear", "x": 8, "y": 270, "w": 228, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"}
+      ]
+    }
+  ]
+}

@@ -15,7 +15,7 @@ Brief spodaj ostaja za nov design ali večje spremembe.
 | 10 slik ozadja (480 × 320) in 7 ikon, PNG brez prosojnosti | Claude Design → `render_png.py` | `main`, `settings`, `numpad`, `wifi`, `history`, vsaka `_0` in `_1`, ter ikone stanja (ID slik 0–16) |
 | Tabela komponent (x, y, w, h, pisava, barve) | Claude Design | iz nje vpisuješ atribute v Nextion Editorju |
 | Paleta (hex + RGB565 decimalno) | Claude Design | Nextion barve vpisuješ kot RGB565 število |
-| Pisave `.zi` (0 = 24 px, 1 = 16 px, 2 = 12 px, 3 = 40 px) | ti, v Nextion Editorju (*Tools → Font Generator*) | iz pisave **Inter Medium**, kodiranje **utf-8**, z znaki `čšžČŠŽ µ ° ± × → Δ –` |
+| Pisave `.zi` (0 = 24 px, 1 = 16 px, 2 = 16 px Regular, 3 = 40 px) | ti, v Nextion Editorju (*Tools → Font Generator*, najmanj 16 px) | iz pisave **Inter Medium**, kodiranje **utf-8**, znaki v [`komponente.md`](komponente.md) |
 | Nextion Editor (Windows, brezplačen) | – | nov projekt za NX4832K035_011 (R ali C po tvojem modelu), *Horizontal* |
 | Prenos `.tft` | – | microSD kartica (najlažje) ali USB-TTL 5 V |
 
@@ -44,7 +44,7 @@ Inter je pod SIL OFL 1.1; v repozitorij priloži `OFL.txt`.
    3. Komponente dodajaj **v vrstnem redu ID-jev** (ID dobijo po vrstnem redu dodajanja). Koordinate in barve so v [`komponente.md`](komponente.md).
    4. Gumbi: `sta = crop image`, `picc` = ozadje strani, `picc2` = pritisnjeno, besedilo prazno. Preklopniki: `picc0` / `picc1`.
    5. Številkam (`nIr` …) prilepi skripto za tipkovnico in jim nastavi `vscope = global` (vse v `komponente.md`).
-   6. Pri vseh gumbih vklopi *Send Component ID* ob *Touch Release*. V `Program.s` je `bauds=115200`.
+   6. *Send Component ID* ob *Touch Release* vklopi, kjer je v tabeli (stolpec *Send ID*). V `Program.s` je `bauds=115200`.
    7. *Compile* in naloži `.tft`.
 5. `.HMI`, slike in pisave shrani v `firmware/nextion/`.
 

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>ADF tester – maska</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 480px; height: 320px; overflow: hidden; background: #101418; font-family: 'Inter', sans-serif; color: #F0F4F8">
+<button type="button" aria-label="Nazaj" style="position: absolute; left: 8px; top: 4px; width: 56px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"></path></svg></button>
+<h1 style="position: absolute; left: 76px; top: 14px; width: 300px; height: 24px; margin: 0; font-size: 20px; line-height: 24px; font-weight: 600; color: #F0F4F8">Maska</h1>
+<div style="position: absolute; left: 0px; top: 52px; width: 480px; height: 1px; background: #384450"></div>
+
+<!-- profile: previous / name + data / next -->
+<button type="button" aria-label="Prejšnji profil" style="position: absolute; left: 8px; top: 60px; width: 56px; height: 72px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"></path></svg></button>
+<div style="position: absolute; left: 72px; top: 58px; width: 336px; height: 76px; border-radius: 6px; background: #182028">
+<div style="position: absolute; left: 8px; top: 4px; width: 320px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">Profil</div>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; left: 8px; top: 20px; width: 320px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">optrel sphereX CLT</div>
+<div style="position: absolute; left: 8px; top: 42px; width: 320px; height: 28px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">ročno 4–12 · samodejno 5–12 · t_s ≤ 100 µs</div>
+</sc-if>
+</div>
+<button type="button" aria-label="Naslednji profil" style="position: absolute; left: 416px; top: 60px; width: 56px; height: 72px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"></path></svg></button>
+
+<!-- light state -->
+<div style="position: absolute; left: 8px; top: 142px; width: 464px; height: 52px; border-radius: 6px; background: #182028">
+<svg style="position: absolute; left: 10px; top: 16px" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#A0A8B0" d="M12,18V6A6,6 0 0,1 18,12A6,6 0 0,1 12,18M20,15.31L23.31,12L20,8.69V4H15.31L12,0.69L8.69,4H4V8.69L0.69,12L4,15.31V20H8.69L12,23.31L15.31,20H20V15.31Z"></path></svg>
+<div style="position: absolute; left: 38px; top: 8px; width: 240px; height: 18px; font-size: 15px; line-height: 18px; font-weight: 600; color: #F0F4F8">Svetlo stanje</div>
+<div style="position: absolute; left: 38px; top: 28px; width: 240px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0; white-space: nowrap">DIN v odprtem stanju, – = kalibracija</div>
+<div style="position: absolute; left: 344px; top: 8px; width: 64px; height: 36px; box-sizing: border-box; border: 1px solid #384450; border-radius: 4px; background: #202830"></div>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 346px; top: 10px; width: 60px; height: 32px; font-size: 24px; line-height: 32px; font-weight: 500; text-align: center; color: #F0F4F8">2,0</div></sc-if>
+</div>
+<button type="button" aria-label="Manj" style="position: absolute; left: 296px; top: 146px; width: 48px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19,13H5V11H19V13Z"></path></svg></button>
+<button type="button" aria-label="Več" style="position: absolute; left: 420px; top: 146px; width: 48px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"></path></svg></button>
+
+<!-- shade set on the filter -->
+<div style="position: absolute; left: 8px; top: 200px; width: 464px; height: 52px; border-radius: 6px; background: #182028">
+<svg style="position: absolute; left: 10px; top: 16px" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#A0A8B0" d="M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5Z"></path></svg>
+<div style="position: absolute; left: 38px; top: 8px; width: 240px; height: 18px; font-size: 15px; line-height: 18px; font-weight: 600; color: #F0F4F8">Nastavljena stopnja</div>
+<div style="position: absolute; left: 38px; top: 28px; width: 240px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0; white-space: nowrap">DIN na maski (ShadeTronic izklop.)</div>
+<div style="position: absolute; left: 344px; top: 8px; width: 64px; height: 36px; box-sizing: border-box; border: 1px solid #384450; border-radius: 4px; background: #202830"></div>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 346px; top: 10px; width: 60px; height: 32px; font-size: 24px; line-height: 32px; font-weight: 500; text-align: center; color: #F0F4F8">9</div></sc-if>
+</div>
+<button type="button" aria-label="Manj" style="position: absolute; left: 296px; top: 204px; width: 48px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19,13H5V11H19V13Z"></path></svg></button>
+<button type="button" aria-label="Več" style="position: absolute; left: 420px; top: 204px; width: 48px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z"></path></svg></button>
+
+<!-- bottom: clear, hint -->
+<button type="button" style="position: absolute; left: 8px; top: 270px; width: 228px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: 'Inter', sans-serif; font-size: 16px; line-height: 20px; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"></path></svg>Brez maske</button>
+<div style="position: absolute; left: 252px; top: 272px; width: 220px; height: 40px; font-size: 12px; line-height: 20px; font-weight: 500; color: #A0A8B0">Serijsko številko in opombo<br>vpišeš v spletnem vmesniku.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["preview","normal","pressed"],"default":"preview"},"$preview":{"width":480,"height":320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.variant ?? 'preview';
+    return {
+      preview: v === 'preview',
+      btnBg: v === 'pressed' ? '#404C58' : '#283038'
+    };
+  }
+}
+</script>
+</body>
+</html>

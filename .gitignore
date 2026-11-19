@@ -25,3 +25,6 @@ firmware/esp32/src/www_files.h
 
 # STEP export for the enclosure (contains vendor models that must not be redistributed)
 hardware/*.step
+
+# Nextion: downloaded font archives (the generated .zi fonts are committed)
+firmware/nextion/*.zip
