@@ -1,5 +1,5 @@
 """Nextion case, back: box with four bosses; 4 x M3 x 20 from the back (counterbored) through the bosses and the
-board into the inserts of the front. U-notch in the connector end wall for the cable (lay the cable in, then close
+board into the nuts in the front. U-notch in the connector end wall for the cable (lay the cable in, then close
 the case). Printed back face down."""
 
 
@@ -26,7 +26,7 @@ def build():
     s = Sketch(comp, comp.xYConstructionPlane, 'Ugrezi')
     for x, y in nx_holes():
         s.circle({'x': '%s + %s' % (NX_CX, x), 'y': y}, 'cb_d')
-    # M3 x 20: under the head 2 + nx_back + 1.6 - depth, 5 mm in the insert
+    # M3 x 20: under the head 2 + nx_back + 1.6 - depth, 5 mm into the front (through its nut)
     extrude(comp, s.profiles(), CUT, '2 mm + nx_back + 1.6 mm + 5 mm - 20 mm', POS, 'Ugrezi', body)
 
     pl = plane(comp, 'yz', CASE_X0, 'Konec s konektorjem')

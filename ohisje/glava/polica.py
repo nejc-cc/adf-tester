@@ -1,6 +1,7 @@
 """Shelf: a slice of the head between the lower head and the dome. Carries the sled between two rails, the clamp
-hole for the sled knob, two cable holes, and two blocks with horizontal inserts that hold the dome (one screw at
-each temple). Screwed onto the four bosses of the lower head. Printed flat."""
+hole for the sled knob, two cable holes, and two blocks that hold the dome (one M3 x 10 at each temple through the
+dome into an M3 nut dropped into a slot from the top of the block). Screwed onto the four bosses of the lower head.
+Printed flat."""
 
 
 def rails_y(x_abs):
@@ -51,7 +52,8 @@ def build():
     s.rect({'x': '%s + slide' % X_TRAY_R, 'y': mm(yf)}, {'x': '%s + slide + rail_w' % X_TRAY_R, 'y': mm(yb)})
     extrude(comp, s.profiles(), JOIN, 'rail_h', POS, 'Vodila', body)
 
-    # dome screw blocks with horizontal inserts
+    # dome screw blocks: horizontal hole (the dome is held by M3 x 10 through its wall) and a nut slot from the top,
+    # 3 mm inside the outer face of the block
     xb = dome_block_x()
     s = Sketch(comp, z_top, 'Bloka za kupolo')
     s.rect({'x': mm(-xb), 'y': '-5 mm'}, {'x': mm(-xb + 11), 'y': '5 mm'})
@@ -59,9 +61,14 @@ def build():
     extrude(comp, s.profiles(), JOIN, '10 mm', POS, 'Bloka za kupolo', body)
     for sx, d in ((1, NEG), (-1, POS)):
         pl = plane(comp, 'yz', mm(sx * xb), 'Blok %s' % ('desno' if sx > 0 else 'levo'))
-        s = Sketch(comp, pl, 'Vlozek kupole %s' % ('desno' if sx > 0 else 'levo'))
-        s.circle({'y': '0 mm', 'z': Z_SHELF_TOP + ' + 5 mm'}, 'ins_d')
-        extrude(comp, s.profiles(), CUT, 'ins_l + 1 mm', d, 'Vlozek kupole', body)
+        s = Sketch(comp, pl, 'Luknja kupole %s' % ('desno' if sx > 0 else 'levo'))
+        s.circle({'y': '0 mm', 'z': Z_SHELF_TOP + ' + 5 mm'}, 'm3_d')
+        extrude(comp, s.profiles(), CUT, '9 mm', d, 'Luknja kupole', body)
+    s = Sketch(comp, z_top, 'Utora za matici kupole')
+    for sx in (1, -1):
+        xa, xc = sx * (xb - 3.0), sx * (xb - 3.0 - ev('nut_h'))
+        s.rect({'x': mm(min(xa, xc)), 'y': '-nut_s/2'}, {'x': mm(max(xa, xc)), 'y': 'nut_s/2'})
+    extrude(comp, s.profiles(), CUT, '6 mm + nut_s/2', POS, 'Utora za matici kupole', body, start='5 mm - nut_s/2')
 
     for sk in comp.sketches:
         sk.isLightBulbOn = False

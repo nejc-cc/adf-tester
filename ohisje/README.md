@@ -29,16 +29,16 @@ Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V sli
 
 | Del | STEP | Tisk | Opomba |
 |---|---|---|---|
-| Glava spodaj | `glava_spodaj.step` | pokonci, noga na mizi, brez podpor | 4 stebrički z vložki pod robom, usta za gumb, izhod kablov zadaj na vratu, noga s 4 luknjami |
-| Polica | `polica.step` | ravno | vodili za sani, luknja za vijak gumba, 2 luknji za kable, 2 bloka z vodoravnima vložkoma za kupolo |
+| Glava spodaj | `glava_spodaj.step` | pokonci, noga na mizi, brez podpor | 4 stebrički pod robom z utori za matice (odprti proti sredini glave), usta za gumb, izhod kablov zadaj na vratu, noga s 4 luknjami |
+| Polica | `polica.step` | ravno | vodili za sani, luknja za vijak gumba, 2 luknji za kable, 2 bloka za kupolo z utoroma za matici od zgoraj |
 | Kupola | `kupola.step` | rob na mizi, **brez podpor** (glej spodaj) | obroč v pasu traku, polno teme nad stropom pod 35°, izrez v obrazu za sani, luknji za vijaka na sencih |
-| Sani | `sani.step` | ravno | 5 distančnikov z vložki (H1–H5), spodnja polovica nosu z utoroma za nožici, reža z utorom za kvadratno matico |
+| Sani | `sani.step` | ravno | 5 distančnikov (H1–H5) z žepi za matice na spodnji strani, spodnja polovica nosu z utoroma za nožici in utoroma za matici s strani, reža z utorom za matico zaklepa |
 | Nos | `nos.step` | delilna ploskev na mizi | zgornja polovica komore za BPW21, 2 ugreza za vijake |
 | Gumb | `gumb.step` | obrni (ravno čelo na mizo) | žep za glavo vijaka M3 |
-| Ploščica LED | `ploscica_led.step` | obrni (zadnja stran na mizo) | žep za belo LED, cevka, luknji za IR LED, jeziček z vložkom za steber |
+| Ploščica LED | `ploscica_led.step` | obrni (zadnja stran na mizo) | žep za belo LED, cevka, luknji za IR LED, 2 utora za matici pokrovčka od zgornjega roba, jeziček z utorom za matico za steber |
 | Pokrovček LED | `pokrovcek_led.step` | ravno | nosi belo LED |
 | Stojalo LED | `stojalo_led.step` | pokonci, z robom (brim) | noga z rezama (±40 mm naprej-nazaj), steber z režo (±25 mm po višini) |
-| Nextion spredaj | `nextion_spredaj.step` | obrni (čelo na mizo) | okno nad aktivnim poljem, 4 stebrički z vložki |
+| Nextion spredaj | `nextion_spredaj.step` | obrni (čelo na mizo) | okno nad aktivnim poljem, 4 stebrički do stranskih sten z utori za matice skozi steno |
 | Nextion zadaj | `nextion_zadaj.step` | dno na mizi | 4 ugrezi za vijake, izrez za kabel na strani konektorja |
 | Nextion nogica | `nextion_nogica.step` | na bok, **natisni 2×** | poševna reža za spodnji rob ohišja |
 
@@ -60,11 +60,13 @@ dobra izbira tudi za glavo.
 
 ### Material za sestavo
 
-- **Vložki M3** (CNC Kitchen), 20 kosov: 4 glava spodaj, 2 polica, 5 + 2 sani, 3 ploščica LED, 4 Nextion spredaj.
+- **Matice M3**, 21 kosov: 4 glava spodaj, 2 polica, 5 + 2 + 1 sani, 2 + 1 ploščica LED, 4 Nextion spredaj.
+  - Vsi utori in žepi so široki 5,8 mm in debeli 2,6 mm (`nut_s`, `nut_h`).
+  - Paše 6-kotna (ISO 4032: ključ 5,5 mm, debelina 2,4 mm) ali 4-kotna matica (DIN 562: 5,5 mm, 1,8 mm), lahko tudi mešano.
+  - 6-kotno vstavi s ploskvijo ob dno utora. Nobena se v utoru ne more zavrteti.
 - **Vijaki M3 × 10**, 15 kosov: 4 polica, 2 kupola, 5 tiskanina, 2 nos, 2 pokrovček LED.
 - **M3 × 12**, 1 kos: gumb.
 - **M3 × 20**, 5 kosov: 1 ploščica na steber (s podložko), 4 Nextion.
-- **Kvadratna matica M3**, 1 kos: zaklep sani.
 - Vijaki za ploščo: 4 za nogo glave in 2 s podložkama za stojalo. Dolžina je odvisna od plošče.
 - **EVA pena** 3–5 mm:
   - obroček na nos: 28 × 22 mm, luknja Ø8;
@@ -73,19 +75,21 @@ dobra izbira tudi za glavo.
 
 ### Sestava
 
-1. **Vložki:**
-   - 4 v stebričke spodnjega dela;
-   - 2 vodoravno v bloka police;
-   - 5 v distančnike sani in 2 v nos sani (pred okencem);
-   - 2 na zadnjo stran ploščice LED in 1 v jeziček;
-   - 4 v Nextion spredaj.
+1. **Matice:**
+   - 4 v utore stebričkov spodnjega dela, od znotraj glave (utor je odprt proti sredini);
+   - 2 od zgoraj v utora blokov police;
+   - 2 s strani v utora nosu sani;
+   - 2 od zgornjega roba v utora ploščice LED (potisni do konca) in 1 od zgoraj v utor jezička;
+   - 4 v Nextion spredaj, od zunaj skozi utore v stranskih stenah.
+   - Če matica pade iz utora, jo pritrdi s kapljico lepila ali koščkom traku.
 2. **Polica** na spodnji del: 4 × M3 × 10.
 3. **Tiskanina** na sani:
+   - 5 matic vstavi v žepe na spodnji strani sani in sani postavi na mizo, da ne padejo ven;
    - nožici BPW21 položi v utora na nosu sani, tiskanino privij s 5 × M3 × 10 (H1–H5);
    - privij **nos** (2 × M3 × 10) in s tem stisneš nožici;
    - utora za nožici od zadaj zatesni s črnim kitom ali trakom;
    - na čelo nosu prilepi obroček iz pene.
-4. **Zaklep:** kvadratno matico vstavi v utor na sredini sani in sani položi med vodili.
+4. **Zaklep:** matico vstavi v utor na sredini sani in sani položi med vodili.
    Vijak M3 × 12 potisni v gumb (glavo prilepi). Skozi usta ga od spodaj privij skozi polico v matico.
 5. **Kabli:**
    - napajanje in Nextion gredo skozi stranski luknji v polici, po vratu navzdol in ven zadaj;
@@ -144,7 +148,7 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `post_adj`, `sfoot_slot` | 25 / 80 mm | nastavitev stojala po višini (±) in dolžina rež v nogi |
 | `nx_tilt` | 65° | nagib Nextiona na nogicah |
 | `slide` | 0,4 mm | zračnost drsnih delov (sani med vodili) |
-| `ins_d`, `ins_l` | 4,0 / 6 mm | luknje za vložke |
+| `nut_s`, `nut_h` | 5,8 / 2,6 mm | utori in žepi za matice M3: širina in debelina |
 
 **BPW21:** mere ohišja so iz datasheeta (`BPW_21_EN.pdf`, stran 8):
 - od zadnje strani prirobnice do čela pokrova 3,0–3,4 mm, steklo okna izstopa še do 0,3 mm, zato `bpw_len` = 3,7 mm;

@@ -76,11 +76,9 @@ PARAMS = [
     # fasteners
     ('m3_d', '3.4 mm', 'Luknja za vijak M3'),
     ('cb_d', '6.5 mm', 'Ugrez za glavo vijaka M3'),
-    ('ins_d', '4.0 mm', 'Luknja za vlozek M3 (CNC Kitchen)'),
-    ('ins_l', '6 mm', 'Globina luknje za vlozek'),
-    ('nut_s', '5.8 mm', 'Kvadratna matica M3: utor (sirina)'),
-    ('nut_h', '2.6 mm', 'Kvadratna matica M3: debelina'),
-    ('boss_d', '9 mm', 'Premer stebrickov za vlozke'),
+    ('nut_s', '5.8 mm', 'Matica M3 (6- ali 4-kotna, 5,5 mm): sirina utora'),
+    ('nut_h', '2.6 mm', 'Matica M3: debelina utora (6-kotna 2,4 mm, 4-kotna 1,8 mm)'),
+    ('boss_d', '9 mm', 'Premer stebrickov za matice'),
     # LED plate and stand
     ('led_y', '235 mm', 'Stojalo: celo ploscice LED pred osjo glave (prikaz)'),
     ('led_dz', '0 mm', 'Stojalo: ploscica LED nad ocmi (prikaz)'),

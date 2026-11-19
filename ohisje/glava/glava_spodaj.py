@@ -1,6 +1,9 @@
-"""Lower head: the head shell from the foot up to the shelf, with the neck and the foot. Four bosses with inserts
-under the rim hold the shelf. Opening in the face (mouth) to reach the sled clamp knob, cable exit at the back of
-the neck. Printed upright (foot on the bed): the walls lean out by at most ~35 deg, the bosses end in 45 deg cones."""
+"""Lower head: the head shell from the foot up to the shelf, with the neck and the foot. Four bosses under the rim
+hold the shelf (M3 x 10 from the top into M3 nuts that slide into slots from the inside of the head, 2 mm under the
+rim; hex or square nuts). Opening in the face (mouth) to reach the sled clamp knob, cable exit at the back of the
+neck. Printed upright (foot on the bed): the walls lean out by at most ~35 deg, the bosses end in 45 deg cones,
+the nut slots are short bridges."""
+import math
 
 
 def build():
@@ -35,10 +38,22 @@ def build():
     combine(comp, outer, bosses, JOIN, 'Stebricki k steni')
     body = split_keep(comp, outer, z_rim, False, 'Odrez nad robom')
 
-    s = Sketch(comp, z_rim, 'Vlozki police')
+    s = Sketch(comp, z_rim, 'Luknje police')
     for x, y in shelf_screws():
-        s.circle({'x': mm(x), 'y': mm(y)}, 'ins_d')
-    extrude(comp, s.profiles(), CUT, 'ins_l + 1 mm', NEG, 'Vlozki police', body)
+        s.circle({'x': mm(x), 'y': mm(y)}, 'm3_d')
+    extrude(comp, s.profiles(), CUT, '8 mm', NEG, 'Luknje police', body)
+    # nut slots 2 mm under the rim, open towards the head axis (closed end centres the nut on the screw)
+    s = Sketch(comp, plane(comp, 'xy', Z_SHELF_BOT + ' - 2 mm - nut_h', 'Utori za matice'), 'Utori za matice')
+    hw = ev('nut_s') / 2
+    for x, y in shelf_screws():
+        r = math.hypot(x, y)
+        ux, uy = -x / r, -y / r          # towards the axis
+        vx, vy = -uy, ux
+        x0, y0 = x - ux * hw, y - uy * hw  # closed end, wall side
+        x1, y1 = x + ux * 9.0, y + uy * 9.0  # open end, past the boss
+        s.poly([{'x': x0 + vx * hw, 'y': y0 + vy * hw}, {'x': x1 + vx * hw, 'y': y1 + vy * hw},
+                {'x': x1 - vx * hw, 'y': y1 - vy * hw}, {'x': x0 - vx * hw, 'y': y0 - vy * hw}])
+    extrude(comp, s.profiles(), CUT, 'nut_h', POS, 'Utori za matice', body)
 
     # foot
     s = Sketch(comp, comp.xYConstructionPlane, 'Noga')

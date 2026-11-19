@@ -1,5 +1,5 @@
 """Nose cap: upper half of the light-tight chamber around the BPW21, screwed onto the front of the sled with two
-M3 x 10 into inserts; clamps the two leads in their grooves. A foam ring (EVA, ~28 x 22 mm, hole 8 mm) is glued
+M3 x 10 into nuts in the sled; clamps the two leads in their grooves. A foam ring (EVA, ~28 x 22 mm, hole 8 mm) is glued
 on the front face of the nose (cap + sled) and touches the inner ADF lens. Printed with the flat bottom on the bed."""
 
 Z_PART = '(eye_z - bpw_z + 0.45 mm)'
@@ -34,7 +34,7 @@ def build():
     s = Sketch(comp, z_top, 'Ugreza')
     for sx in ('-', ''):
         s.circle({'x': sx + '(nose_w/2 - 3.5 mm)', 'y': NOSE_MID}, 'cb_d')
-    # 4 mm stays under the screw heads: M3 x 10 = 4 mm cap + 6 mm insert
+    # 4 mm stays under the screw heads: M3 x 10 = 4 mm cap + 6 mm into the sled (nut 2..4.6 mm down)
     extrude(comp, s.profiles(), CUT, '(eye_z + nose_up) - (%s) - 4 mm' % Z_PART, NEG, 'Ugreza', body)
 
     for sk in comp.sketches:

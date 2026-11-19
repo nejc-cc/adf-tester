@@ -1,5 +1,5 @@
 """Cover for the white LED: the LED board is stuck to it with double-sided (thermal) tape, back side down, and the
-cover is screwed onto the back of the LED plate with two M3 x 10 into inserts; the board then sits centred in the
+cover is screwed onto the back of the LED plate with two M3 x 10 into nuts in the plate; the board then sits centred in the
 pocket and the lens looks into the tube. The cable leaves through the channel below. Printed flat."""
 
 

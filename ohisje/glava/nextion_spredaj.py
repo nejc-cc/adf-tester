@@ -1,6 +1,8 @@
 """Nextion NX4832K035 case, front: 2 mm plate with a window over the active area (chamfered outside) and four
-bosses with inserts that press the board from the front. Mechanical data: Nextion NX4832K035_dimension.pdf.
-Printed front face down."""
+bosses that press the board from the front. The bosses run out to the side walls; an M3 nut (hex or square) is
+pushed into each from outside through a slot in the side wall, 0.7 mm under the front face, and takes the
+M3 x 20 from the back. The LCD starts 7.5 mm from the board ends, so the bosses stay 0.5 mm clear of it.
+Mechanical data: Nextion NX4832K035_dimension.pdf. Printed front face down (the slots are short bridges)."""
 
 
 def build():
@@ -43,14 +45,32 @@ def build():
     ci.chamferEdgeSets.addEqualDistanceChamferEdgeSet(coll, VI('1.2 mm'), True)
     comp.features.chamferFeatures.add(ci).name = 'Posneto okno'
 
+    # bosses: from the hole out to the side wall, 3.8 mm towards the LCD and 4 mm towards the board end
+    hw = ev('nx_wall')
+    y_wall = ev(CASE_Y) - hw + 0.5
+    holes = []
+    for x, y in nx_holes():
+        hx, hy = ev('%s + %s' % (NX_CX, x)), ev(y)
+        sx, sy = (1 if ev(x) > 0 else -1), (1 if hy > 0 else -1)
+        holes.append((hx, hy, sx, sy))
     s = Sketch(comp, z_i, 'Stebricki')
-    for x, y in nx_holes():
-        s.circle({'x': '%s + %s' % (NX_CX, x), 'y': y}, '7 mm')
+    for hx, hy, sx, sy in holes:
+        xa, xb = hx - sx * 3.8, hx + sx * 4.0
+        ya, yb = hy - sy * 4.0, sy * y_wall
+        s.rect({'x': mm(min(xa, xb)), 'y': mm(min(ya, yb))}, {'x': mm(max(xa, xb)), 'y': mm(max(ya, yb))})
     extrude(comp, s.profiles(), JOIN, '%s - %s' % (NX_ZI, NX_ZF), NEG, 'Stebricki', body)
-    s = Sketch(comp, z_f, 'Vlozki')
+    s = Sketch(comp, z_f, 'Luknje')
     for x, y in nx_holes():
-        s.circle({'x': '%s + %s' % (NX_CX, x), 'y': y}, 'ins_d')
-    extrude(comp, s.profiles(), CUT, '%s - %s + 1.4 mm' % (NX_ZI, NX_ZF), POS, 'Vlozki', body)
+        s.circle({'x': '%s + %s' % (NX_CX, x), 'y': y}, 'm3_d')
+    extrude(comp, s.profiles(), CUT, '%s - %s + 1.3 mm' % (NX_ZI, NX_ZF), POS, 'Luknje', body)
+    # nut slots: 2.8 mm of boss between the board and the nut, slot open through the side wall
+    s = Sketch(comp, plane(comp, 'xy', NX_ZI + ' - 1.3 mm', 'Utori za matice'), 'Utori za matice')
+    hn = ev('nut_s') / 2
+    yo = ev(CASE_Y) + 1.0
+    for hx, hy, sx, sy in holes:
+        ya, yb = hy - sy * hn, sy * yo
+        s.rect({'x': mm(hx - hn), 'y': mm(min(ya, yb))}, {'x': mm(hx + hn), 'y': mm(max(ya, yb))})
+    extrude(comp, s.profiles(), CUT, 'nut_h', POS, 'Utori za matice', body)
 
     for sk in comp.sketches:
         sk.isLightBulbOn = False

@@ -1,6 +1,6 @@
 """Stand for the LED plate: foot with two long slots (M3 into the base plate, the stand slides +/- sfoot_slot/2
-towards the helmet) and a post left of the plate with a vertical slot: one M3 x 20 with a washer into the insert
-of the plate tab sets the height (eye level +/- post_adj) and the tilt. A gusset behind the post (away from the
+towards the helmet) and a post left of the plate with a vertical slot: one M3 x 20 with a washer into the nut
+in the plate tab sets the height (eye level +/- post_adj) and the tilt. A gusset behind the post (away from the
 helmet). Printed upright, foot on the bed, with a brim."""
 
 
