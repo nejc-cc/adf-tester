@@ -1,10 +1,12 @@
 """LED plate in front of the helmet. The white LED board (13 x 14 mm) sits in a pocket at the back, its lens looks
 through a tube (Ø16, 25 mm) that ends with a foam ring on the outer ADF lens, so the white light reaches only the
 viewing window, not the arc sensors. The two IR LEDs (5 mm, 32.5 mm apart) go in from the back (flange in a
-counterbore) and point straight at the cassette, past the tube. The white LED cover is held by 2 x M3 x 10 into
-M3 nuts pushed into slots from the top edge of the plate. A tab on the left side takes the M3 x 20 through the
-slot of the stand post (height and tilt) into a nut dropped into a slot from the top of the tab. Hex or square
-nuts. Printed with the back face on the bed (the nut slots are bridges)."""
+counterbore) and point straight at the cassette, past the tube. The white LED cover is held by 2 x M3 x 10 on a
+diagonal into heat-set inserts in the back of the plate. A tab on the left side takes the M3 x 20 through the slot
+of the stand post (height and tilt) into a horizontal insert.
+Printed with the back face on the bed and no supports: the only bridge is the ceiling of the LED pocket (13 mm);
+the cable channel has a 45 deg roof, the IR counterbores a 45 deg step and the tab insert hole is a teardrop."""
+import math
 
 
 def build():
@@ -32,19 +34,23 @@ def build():
     s.rect({'x': '-(wl_a/2 + 0.2 mm)', 'z': LED_Z + ' - (wl_b/2 + 0.2 mm)'},
            {'x': 'wl_a/2 + 0.2 mm', 'z': LED_Z + ' + (wl_b/2 + 0.2 mm)'})
     extrude(comp, s.profiles(), CUT, 'wl_t + 3 mm', POS, 'Zep za belo LED', body)
-    s = Sketch(comp, y_back, 'Kanal za kabel')
-    s.rect({'x': '-3 mm', 'z': LED_Z + ' - lp_h/2 - 1 mm'}, {'x': '3 mm', 'z': LED_Z + ' - wl_b/2'})
-    extrude(comp, s.profiles(), CUT, '3 mm', POS, 'Kanal za kabel', body)
-    # cover screws (M3 x 10 through the 3 mm cover): nut 4.8 mm in front of the back face, behind the LED pocket
-    # (4.6 mm deep); the slots run up to the top edge, the front skin (0.6 mm) carries no load
-    s = Sketch(comp, y_back, 'Luknji pokrovcka')
-    for sx in ('-', ''):
-        s.circle({'x': sx + '10 mm', 'z': LED_Z}, 'm3_d')
-    extrude(comp, s.profiles(), CUT, '4.8 mm + nut_h', POS, 'Luknji pokrovcka', body)
-    s = Sketch(comp, plane(comp, 'xz', LED_Y + ' - lp_t + 4.8 mm', 'Utora pokrovcka'), 'Utora pokrovcka')
-    for sx in ('-', ''):
-        s.rect({'x': sx + '(10 mm - nut_s/2)', 'z': LED_Z + ' - nut_s/2'}, {'x': sx + '(10 mm + nut_s/2)', 'z': LED_Z + ' + lp_h/2 + 1 mm'})
-    extrude(comp, s.profiles(), CUT, 'nut_h', POS, 'Utora pokrovcka', body)
+    # cable channel from the pocket down through the bottom edge: 6 mm wide, 1.5 mm straight then a 45 deg roof
+    # (4.5 mm deep at the middle), so it prints without a bridge
+    yb, z0 = ev(LED_Y) - ev('lp_t'), ev(LED_Z)
+    zc0 = z0 - ev('lp_h') / 2 - 1.0
+    s = Sketch(comp, plane(comp, 'xy', mm(zc0), 'Kanal spodaj'), 'Kanal za kabel')
+    s.dims = False
+    s.poly([{'x': -3.0, 'y': yb - 1.0}, {'x': 3.0, 'y': yb - 1.0}, {'x': 3.0, 'y': yb + 1.5}, {'x': 0.0, 'y': yb + 4.5},
+            {'x': -3.0, 'y': yb + 1.5}])
+    extrude(comp, s.profiles(), CUT, mm(z0 - ev('wl_b') / 2 - zc0), POS, 'Kanal za kabel', body)
+    # cover screws (M3 x 10 through the cover reach 6 mm into the plate): inserts from the back face
+    s = Sketch(comp, y_back, 'Vlozka pokrovcka')
+    for x, dz in COVER_SCREWS:
+        s.circle({'x': mm(x), 'z': mm(z0 + dz)}, 'ins_d')
+    extrude(comp, s.profiles(), CUT, 'ins_l + 0.5 mm', POS, 'Vlozka pokrovcka', body)
+    for x, dz in COVER_SCREWS:
+        if abs(x) - ev('ins_d') / 2 < ev('wl_a') / 2 + 0.2 + 1.5 and abs(dz) - ev('ins_d') / 2 < ev('wl_b') / 2 + 0.2 + 1.5:
+            print('  WARNING: cover insert (%.1f, %.1f) closer than 1.5 mm to the LED pocket' % (x, dz))
 
     s = Sketch(comp, y_back, 'IR LED')
     for sx in ('-', ''):
@@ -54,15 +60,29 @@ def build():
     for sx in ('-', ''):
         s.circle({'x': sx + 'ir_dx/2', 'z': LED_Z}, 'ir_fl')
     extrude(comp, s.profiles(), CUT, '1.5 mm', POS, 'Prirobnici IR', body)
+    # 45 deg step from the counterbore to the hole (no flat overhang when printed back face down)
+    s = Sketch(comp, plane(comp, 'xz', LED_Y + ' - lp_t + 1.5 mm', 'Konec prirobnic IR'), 'Stopnica IR')
+    for sx in ('-', ''):
+        s.circle({'x': sx + 'ir_dx/2', 'z': LED_Z}, 'ir_fl')
+    ext = comp.features.extrudeFeatures
+    coll = adsk.core.ObjectCollection.create()
+    for p in s.profiles():
+        coll.add(p)
+    ci = ext.createInput(coll, CUT)
+    ci.setOneSideExtent(adsk.fusion.DistanceExtentDefinition.create(VI('(ir_fl - ir_d)/2')), POS, VI('-45 deg'))
+    ci.participantBodies = [body]
+    ext.add(ci).name = 'Stopnica IR'
 
-    # stand screw (M3 x 20 + washer through the 12 mm post, ~7.5 mm into the tab): nut 5 mm inside the tab face
+    # stand screw (M3 x 20 + washer through the 12 mm post, ~7.5 mm into the tab): horizontal insert, teardrop hole
+    # pointing to the front face (up when printed)
     x_tab = plane(comp, 'yz', X_TAB, 'Jezicek zunaj')
-    s = Sketch(comp, x_tab, 'Luknja za steber')
-    s.circle({'y': Y_POST, 'z': LED_Z}, 'm3_d')
-    extrude(comp, s.profiles(), CUT, '12 mm', POS, 'Luknja za steber', body)
-    s = Sketch(comp, plane(comp, 'yz', X_TAB + ' + 5 mm', 'Utor jezicka'), 'Utor jezicka')
-    s.rect({'y': Y_POST + ' - nut_s/2', 'z': LED_Z + ' - nut_s/2'}, {'y': Y_POST + ' + nut_s/2', 'z': LED_Z + ' + 11 mm'})
-    extrude(comp, s.profiles(), CUT, 'nut_h', POS, 'Utor jezicka', body)
+    s = Sketch(comp, x_tab, 'Vlozek za steber')
+    s.dims = False
+    yp, r = ev(Y_POST), ev('ins_d') / 2
+    s.circle({'y': yp, 'z': z0}, 'ins_d')
+    c = r / math.sqrt(2)
+    s.poly([{'y': yp + c, 'z': z0 - c}, {'y': yp + r * math.sqrt(2), 'z': z0}, {'y': yp + c, 'z': z0 + c}])
+    extrude(comp, s.profiles(), CUT, 'ins_l + 3 mm', POS, 'Vlozek za steber', body)
 
     for sk in comp.sketches:
         sk.isLightBulbOn = False

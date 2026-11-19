@@ -1,10 +1,11 @@
 """Lower head: the head shell from the foot up to the shelf, with the neck and the foot. Four bosses under the rim
-hold the shelf (M3 x 10 from the top into M3 nuts that slide into slots from the inside of the head, 2 mm under the
-rim; hex or square nuts). The lead screw of the sled runs in a boss at the back (with the slot for the lock plate)
-and in a bearing block inside the face. Cable exit at the back of the neck, the neck rounded into the foot.
-Printed upright (foot on the bed): the walls lean out by at most ~35 deg, the bosses end in 45 deg cones or
-undersides, the horizontal screw holes are teardrops, the nut slots are short bridges."""
+hold the shelf (M3 x 10 from the top into heat-set inserts); the bosses are filleted into the wall. The lead screw of the sled runs in a boss at the back
+(with the slot for the lock plate) and in a bearing block inside the face. Cable exit at the back of the neck, the
+neck rounded into the foot. Printed upright (foot on the bed): the walls lean out by at most ~35 deg, the bosses
+end in 45 deg cones or undersides, the horizontal screw holes are teardrops."""
 import math
+
+BOSS_FILLET = '3 mm'  # fillet between the shelf bosses and the wall
 
 
 def build():
@@ -53,22 +54,29 @@ def build():
     combine(comp, outer, bosses, JOIN, 'Stebricki k steni')
     body = split_keep(comp, outer, z_rim, False, 'Odrez nad robom')
 
-    s = Sketch(comp, z_rim, 'Luknje police')
+    # heat-set inserts (M3 x 10 through the 4 mm shelf reaches 6 mm into the boss)
+    s = Sketch(comp, z_rim, 'Vlozki police')
     for x, y in shelf_screws():
-        s.circle({'x': mm(x), 'y': mm(y)}, 'm3_d')
-    extrude(comp, s.profiles(), CUT, '8 mm', NEG, 'Luknje police', body)
-    # nut slots 2 mm under the rim, open towards the head axis (closed end centres the nut on the screw)
-    s = Sketch(comp, plane(comp, 'xy', Z_SHELF_BOT + ' - 2 mm - nut_h', 'Utori za matice'), 'Utori za matice')
-    hw = ev('nut_s') / 2
-    for x, y in shelf_screws():
-        r = math.hypot(x, y)
-        ux, uy = -x / r, -y / r          # towards the axis
-        vx, vy = -uy, ux
-        x0, y0 = x - ux * hw, y - uy * hw  # closed end, wall side
-        x1, y1 = x + ux * 9.0, y + uy * 9.0  # open end, past the boss
-        s.poly([{'x': x0 + vx * hw, 'y': y0 + vy * hw}, {'x': x1 + vx * hw, 'y': y1 + vy * hw},
-                {'x': x1 - vx * hw, 'y': y1 - vy * hw}, {'x': x0 - vx * hw, 'y': y0 - vy * hw}])
-    extrude(comp, s.profiles(), CUT, 'nut_h', POS, 'Utori za matice', body)
+        s.circle({'x': mm(x), 'y': mm(y)}, 'ins_d')
+    extrude(comp, s.profiles(), CUT, 'ins_l + 1 mm', NEG, 'Vlozki police', body)
+    # fill the sharp notches where the shelf bosses meet the wall: both sides of each boss cylinder (8 edges; the
+    # fillet runs out on the 45 deg cones, a fillet along the cone-wall edges does not compute)
+    ST = adsk.core.SurfaceTypes
+    rb = ev('boss_d') / 20.0
+    centres = [(x / 10.0, y / 10.0) for x, y in shelf_screws()]
+    edges = []
+    for e in body.edges:
+        if e.faces.count != 2:
+            continue
+        kinds = [f.geometry.surfaceType for f in e.faces]
+        on_boss = [k for k, f in zip(kinds, e.faces)
+                   if k == ST.CylinderSurfaceType and abs(f.geometry.radius - rb) < 1e-4]
+        if len(on_boss) == 1 and ST.NurbsSurfaceType in kinds:
+            p = e.pointOnEdge
+            if min(math.hypot(p.x - cx, p.y - cy) for cx, cy in centres) < 1.5 * rb:
+                edges.append(e)
+    print('  boss-wall edges filleted: %d' % len(edges))
+    fillet_edges(comp, edges, BOSS_FILLET, 'Zapolnjeni stebricki')
 
     # foot
     s = Sketch(comp, comp.xYConstructionPlane, 'Noga')

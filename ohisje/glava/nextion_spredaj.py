@@ -1,8 +1,8 @@
 """Nextion NX4832K035 case, front: 2 mm plate with a window over the active area (chamfered outside) and four
-bosses that press the board from the front. The bosses run out to the side walls; an M3 nut (hex or square) is
-pushed into each from outside through a slot in the side wall, 0.7 mm under the front face, and takes the
-M3 x 20 from the back. The LCD starts 7.5 mm from the board ends, so the bosses stay 0.5 mm clear of it.
-Mechanical data: Nextion NX4832K035_dimension.pdf. Printed front face down (the slots are short bridges)."""
+bosses that press the board from the front. The bosses run out to the side walls (more material around the
+inserts); each takes a short M3 heat-set insert (3 mm) for the M3 x 20 from the back. The LCD starts 7.5 mm from
+the board ends, so the bosses stay 0.5 mm clear of it. Mechanical data: Nextion NX4832K035_dimension.pdf.
+Printed front face down."""
 
 
 def build():
@@ -59,18 +59,12 @@ def build():
         ya, yb = hy - sy * 4.0, sy * y_wall
         s.rect({'x': mm(min(xa, xb)), 'y': mm(min(ya, yb))}, {'x': mm(max(xa, xb)), 'y': mm(max(ya, yb))})
     extrude(comp, s.profiles(), JOIN, '%s - %s' % (NX_ZI, NX_ZF), NEG, 'Stebricki', body)
-    s = Sketch(comp, z_f, 'Luknje')
+    # short heat-set inserts (ins_ls) pressed flush into the boss faces; the hole runs on 1.3 mm past the LCD for
+    # the screw tip (the M3 x 20 from the back reaches 5 mm past the board), 0.7 mm under the front face
+    s = Sketch(comp, z_f, 'Vlozki')
     for x, y in nx_holes():
-        s.circle({'x': '%s + %s' % (NX_CX, x), 'y': y}, 'm3_d')
-    extrude(comp, s.profiles(), CUT, '%s - %s + 1.3 mm' % (NX_ZI, NX_ZF), POS, 'Luknje', body)
-    # nut slots: 2.8 mm of boss between the board and the nut, slot open through the side wall
-    s = Sketch(comp, plane(comp, 'xy', NX_ZI + ' - 1.3 mm', 'Utori za matice'), 'Utori za matice')
-    hn = ev('nut_s') / 2
-    yo = ev(CASE_Y) + 1.0
-    for hx, hy, sx, sy in holes:
-        ya, yb = hy - sy * hn, sy * yo
-        s.rect({'x': mm(hx - hn), 'y': mm(min(ya, yb))}, {'x': mm(hx + hn), 'y': mm(max(ya, yb))})
-    extrude(comp, s.profiles(), CUT, 'nut_h', POS, 'Utori za matice', body)
+        s.circle({'x': '%s + %s' % (NX_CX, x), 'y': y}, 'ins_d')
+    extrude(comp, s.profiles(), CUT, '%s - %s + 1.3 mm' % (NX_ZI, NX_ZF), POS, 'Vlozki', body)
 
     for sk in comp.sketches:
         sk.isLightBulbOn = False

@@ -82,6 +82,9 @@ PARAMS = [
     # fasteners
     ('m3_d', '3.4 mm', 'Luknja za vijak M3'),
     ('cb_d', '6.5 mm', 'Ugrez za glavo vijaka M3'),
+    ('ins_d', '4.0 mm', 'Luknja za vlozek M3 (CNC Kitchen)'),
+    ('ins_l', '6 mm', 'Vlozek M3 standardni (5,7 mm): luknja je ins_l + 1 mm globoka'),
+    ('ins_ls', '3 mm', 'Vlozek M3 kratki (3 mm): Nextion spredaj'),
     ('nut_s', '5.8 mm', 'Matica M3 (6- ali 4-kotna, 5,5 mm): sirina utora'),
     ('nut_h', '2.6 mm', 'Matica M3: debelina utora (6-kotna 2,4 mm, 4-kotna 1,8 mm)'),
     ('boss_d', '9 mm', 'Premer stebrickov za matice'),
@@ -542,6 +545,11 @@ LED_Z = '(eye_z + led_dz)'               # LED axis
 X_TAB = '(-(lp_w/2 + 12 mm))'            # outer face of the mounting tab = inner face of the post
 X_POST = '(-(lp_w/2 + 12 mm + post_w/2))'
 Y_POST = '(-led_y - lp_t/2)'
+# white LED cover: two M3 x 10 on a diagonal (x, z from LED_Z in mm), clear of the LED pocket, the IR LEDs and the
+# cable channel; inserts in the back of the plate
+COVER_T = '4 mm'
+COVER_SCREWS = [(-9.5, 11.0), (9.5, -11.0)]
+COVER_HZ = '14.5 mm'  # cover half height (half width 12.5 mm)
 
 # Nextion case, modelled lying flat (screen up) right of the head. The connector end of the board is -X (14 mm room
 # for the plug and the cable); the active area is nx_aa_off off the board centre towards the connector end (-X),
