@@ -33,6 +33,8 @@ void begin() {
     return;
   }
   WiFi.mode(WIFI_STA);
+  // no modem sleep: with it the ESP32 only receives at the router's beacons (~12 KB/s, uploads stall)
+  WiFi.setSleep(false);
   WiFi.begin(sta_ssid.c_str(), sta_pass.c_str());
   sta_started = millis();
 }
@@ -81,6 +83,7 @@ void set_ap(bool on) {
     ap_mode = false;
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
     WiFi.begin(sta_ssid.c_str(), sta_pass.c_str());
     sta_started = millis();
     return;

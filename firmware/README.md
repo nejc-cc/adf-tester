@@ -60,6 +60,7 @@ Isti ukazi delujejo tudi na USB serijskem portu Pica (115200), kar olajša preiz
 | `open` | – | meritev odpiranja |
 | `threshold` | – | iskanje praga občutljivosti |
 | `abort` | – | prekine meritev |
+| `live` | `wled` (bool), `gain` (`"auto"`/`"hi"`/`"lo"`), `flash` (true = en IR blisk), `stop` (true) | živi pogled senzorja: `{"ev":"live",...}` vsakih 50 ms, glej spodaj |
 | `bootsel` | – | Pico se ponovno zažene v USB nalagalnik |
 
 ### Nastavitve (`config`)
@@ -76,6 +77,7 @@ Isti ukazi delujejo tudi na USB serijskem portu Pica (115200), kar olajša preiz
 | `gain` | `"auto"` | `"auto"`, `"hi"` (27 kΩ), `"lo"` (2,7 kΩ) |
 | `hold_ms` | 300 | čas zatemnitve pred izklopom IR pri meritvi odpiranja |
 | `open_ms` | 1200 | dolžina zajema odpiranja |
+| `settle_ms` | 1500 | čakanje po vklopu bele LED pred meritvijo svetlega stanja (0–5000 ms, vse meritve). Hipni vklop LED lahko sproži masko; ker LED sveti enakomerno, se maska odpre po svoji zakasnitvi (0,1–1 s). |
 | `btn` | `"darken"` | kaj sproži tipka START |
 
 ### Dogodki (Pico → ESP32)
@@ -86,6 +88,16 @@ Isti ukazi delujejo tudi na USB serijskem portu Pica (115200), kar olajša preiz
 - `{"ev":"result","type":"darken","runs":[{...}],"stats":{...}}`: meritve, glej spodaj.
 - `{"ev":"error","code":"...","msg":"..."}`: sporočilo je v slovenščini in gre lahko neposredno na zaslon.
 - `{"ev":"button"}`: pritisnjena tipka START (Pico sam začne meritev `btn`).
+- `{"ev":"live","ms":...,"lo":...,"hi":...,"vb":...,"range":"27k","i_na":...,"sat":false,"wled":true,"flash":true}`:
+  živi pogled. `lo`/`hi` sta kodi ADC (povprečje čez 10 ms, ena perioda utripanja luči), `vb` je VBIAS v kodah,
+  ocenjen iz obeh kanalov (SIG_HI = VB + 101 × (SIG_LO − VB)). `i_na` je fototok brez ničle, zato vsebuje svetlobo okolice.
+  `flash` je v prvem poročilu po IR blisku.
+- `{"ev":"live_end","why":"stop"}`: živi pogled se je končal. `why` je `stop`, `timeout` (60 s brez ukaza `live`),
+  `measure` ali ime ukaza, ki ga je prekinil. Ob koncu sta bela LED in IR ugasnjena.
+
+Živi pogled ni meritev: ESP32 ga ne shranjuje, ukazi `status`, `ping` in `config` med njim delujejo naprej,
+vsak drug ukaz ali tipka START pa ga najprej ustavi. Spletna stran ukaz `live` ponovi vsakih 20 s; IR blisk traja
+20 ms s tokom in utripanjem iz nastavitev, kar je manj kot ena meritev.
 
 ## Definicije meritev
 
@@ -102,6 +114,10 @@ Vsi časi so od trenutka vklopa IR (t = 0). `r(t)` = fototok / fototok svetlega 
 | `din_l`, `din_d` | absolutna stopnja svetlega in temnega stanja (le po kalibraciji brez maske) |
 | `t_open_start`, `t_open50`, `t_open90` | meritev odpiranja: r preseže 3 × temno, 0,5 in 0,9 (od izklopa IR) |
 | `thr_ma` | najmanjši tok IR, pri katerem maska še zatemni |
+
+Prehodi se iščejo šele po vklopu IR. Če temno stanje ni pod 0,3 (maska ni zatemnila), ponovitev nima časov (`null`) in
+ne šteje v `d_od`. `n_dark` v rezultatu pove, v koliko ponovitvah je maska zatemnila. Če ni nobene, pride napaka `no_dark`,
+če ne v vseh, `no_dark_some`.
 
 Pico pred vsako meritvijo izmeri ničlo (bela LED ugasnjena), nato svetlo stanje in izbere obseg TIA.
 Razmerje SIG_HI/SIG_LO (nominalno 101) in razmerje obsegov (nominalno 10) izmeri sproti iz podatkov,
@@ -124,7 +140,7 @@ Pri vseh gumbih vklopi **Send Component ID** ob dogodku *Touch Release*. ESP32 k
 | `tDin` | Text | 4 | DIN svetlo → temno |
 | `tTemp` | Text | 5 | temperatura kasete / okolice |
 | `bMeasure` | Button | 6 | začni meritev (izbrani način) |
-| `bMode` | Button | 7 | preklopi način: Zatemnitev / Odpiranje / Prag |
+| `bMode` | Button | 7 | preklopi način: Zatemnitev / Odpiranje / Prag / Senzor v živo |
 | `bSet` | Button | 8 | na stran `settings` |
 | `tMode` | Text | 9 | ime izbranega načina |
 | `bHist` | Button | 10 | na stran `history` |
@@ -178,20 +194,29 @@ območjem in trenutno vrednostjo, *Potrdi* omeji vrednost na območje in jo vpi�
 
 ### Pisave in komunikacija
 
-- **Pisava 0**: 24 px, za rezultat in številke. **Pisava 1**: 16 px, za besedila in oznake grafa. **Pisava 2**: 12 px, za temperaturo in namige.
-  **Pisava 3**: 40 px, samo števke na tipkovnici.
-  Vse iz pisave Inter Medium (SIL OFL 1.1; sistemske pisave so lastniške). Koordinate in barve: [`nextion/komponente.md`](nextion/komponente.md).
+- **Pisava 0**: 24 px, za rezultat in številke. **Pisava 1**: 16 px, za besedila in oznake grafa.
+  **Pisava 2**: 16 px Inter Regular, za temperaturo in namige (Font Generator ne zna manj kot 16 px). **Pisava 3**: 40 px, samo števke na tipkovnici.
+  Vse iz pisave Inter Medium, razen pisave 2 (SIL OFL 1.1; sistemske pisave so lastniške). Koordinate in barve: [`nextion/komponente.md`](nextion/komponente.md).
 - Pisave 0–2 ustvari v Font Generatorju s kodiranjem **utf-8** (ESP32 pošilja besedila v UTF-8), pisavo 3 z ascii.
-- Pisave utf-8 morajo vsebovati še znake `čšžČŠŽ µ ° ± × → Δ – ·`.
+  Tudi kodiranje projekta (*Device → Display → Character Encoding*) mora biti utf-8.
+- Pisave utf-8 morajo vsebovati vse znake ASCII 32–126 in še `° ± µ · × č š ž Č Š Ž Δ – → ≤`.
 - Komunikacija: 115200 baud (`bauds=115200` v Program.s).
 - `Send Component ID` vklopi samo za *Touch Release*; ESP32 upošteva le spust.
 
 ### Uporaba
 
 - **`bMode`** zamenja način in ga nastavi tudi tipki START: tipka na ohišju sproži isti način kot gumb na zaslonu.
+  Četrti način je **Senzor v živo** (ni meritev, tipka START ostane na zadnjem merilnem načinu): `bMeasure` ga zažene
+  z belo LED, vsak nadaljnji pritisk sproži IR blisk; dotik grafa prižge / ugasne belo LED; menjava načina ali strani ga ustavi.
+  `tTs` kaže fototok, `t3x` kodi ADC in obseg, `tDin` prepustnost in DIN glede na kalibracijo (ali stanje bele LED).
+  Graf ima stalno log. skalo 1 nA–1 mA in teče kot osciloskop (1 piksel na poročilo, ~21 s na zaslon).
 - **`bSet`** odpre nastavitve. ESP32 izpolni številke iz trenutne konfiguracije Pica.
 - **`bSave`** prebere številke (`get nIr.val` …) in jih pošlje Picu; mejo t_s (`nLim`) shrani ESP32.
-- **Ocena**: pri zatemnitvi z mejo > 0 se ob t_s pokaže zelena ali rdeča oznaka, v `tStat` pa „Ustreza: t_s ≤ … µs“.
+- **`bMask`** (nastavitve) odpre stran **`mask`**: profil maske (puščici), znano svetlo stanje in stopnjo, nastavljeno
+  na maski med preizkusom (gumba − / +), »Brez maske«. Isti podatki kot v spletnem vmesniku, ki se ob spremembi osveži.
+- **Ocena**: pri zatemnitvi z mejo t_s (iz profila maske ali `nLim`) ali z nastavljeno stopnjo maske se ob t_s pokaže
+  zelena ali rdeča oznaka, v `tStat` pa razlog („Ustreza: t_s ≤ … µs“, „Ne ustreza: DIN 8,3 ni 9 ± 0,5“ …).
+  `tDin` kaže `DIN 2,0* → 8,9 (nast. 9)`; zvezdica pomeni vpisano svetlo stanje (profil maske), ne kalibracije.
 - **Dotik grafa** zamenja pogled med prehodom in celim zajemom (oznaka zgoraj desno v grafu).
 - **`bHist`** pokaže zadnjih 5 meritev; dotik vrstice jo naloži z diska in pokaže z grafom.
   ESP32 hrani vse meritve, dokler je prostor (ena meritev z eno ponovitvijo ~35 KB, z 16 ponovitvami do ~0,5 MB;
@@ -223,8 +248,49 @@ Prvo nalaganje po spremembi particij (`partitions.csv`) mora biti prek USB, ker 
 
 Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu dostopne točke je to `http://192.168.4.1`.
 
-- **Meritev**: zagon meritev, sprotni graf (DIN ali optična gostota, prehod ali cel zajem) in povzetek.
+- **Meritev**: podatki o maski, zagon meritev, sprotni graf (DIN ali optična gostota, prehod ali cel zajem) in povzetek.
+- **Jezik**: SL / EN desno zgoraj (zapomni si ga brskalnik). Velja tudi za izvoze; v angleščini je CSV z vejico in
+  decimalno piko.
 - **Izvoz**: CSV (podpičje, decimalna vejica), XLSX (povzetek in krivulja) in PDF (A4 z grafom).
-  Vse nastane v brskalniku, zato internet ni potreben.
-- **Zgodovina**: shranjene meritve (LittleFS, najstarejše se brišejo, ko zmanjka prostora).
-- **Nastavitve**: parametri Pica, meritev svetlobe, kalibracija brez maske, WiFi, ponovni zagon Pica in posodobitve.
+  **Zapisnik maske (PDF)** združi zadnjo zatemnitev, odpiranje in prag iste maske (ista serijska številka, brez nje isti
+  model) z oceno. Obseg TIA je samo v CSV/XLSX (surovi podatki), v PDF in zapisniku ga ni. Vse nastane v brskalniku,
+  zato internet ni potreben.
+- **Zgodovina**: shranjene meritve z masko in oceno, iskanje po maski, serijski številki ali vrsti
+  (LittleFS, najstarejše se brišejo, ko zmanjka prostora). S kljukicami (Shift + klik izbere razpon, kljukica v glavi vse
+  prikazane) **Izvozi izbrane (ZIP)**: `povzetek.csv` z vrstico za vsako meritev in celoten CSV vsake meritve;
+  **Izbriši izbrane** po potrditvi. Med meritvijo brisanje ni mogoče (pisanje v flash bi ustavilo povezavo s Picom).
+- **Nastavitve**: parametri Pica, meritev svetlobe, kalibracija brez maske, živi pogled senzorja, WiFi, ponovni zagon Pica
+  in posodobitve. Pod **Naprava** je dnevnik zadnjih 8 zagonov ESP32 (glej spodaj).
+
+### Dnevnik zagona
+
+ESP32 v NVS (imenski prostor `boot`) za zadnjih 8 zagonov hrani vzrok (`power` = vklop ali tipka RST, `brownout`, `panic`,
+watchdog …) in korak, do katerega je prišel `setup()` (`fs`, `store`, `mask`, `net`, `ambient`, `ui`, `web`, `pico`);
+po 10 s delovanja zapiše `running`. Zagon, ki se je obesil ali sesul, se po naslednjem resetu pokaže z zadnjim korakom.
+Zagon, pri katerem čip kode sploh ne zažene (RGB LED na modulu ostane temna), ne pusti zapisa – takrat pomaga le dnevnik
+ROM na UART0 (pin TX/GP43, 115200 baud). Prek USB-C modula ga ne gledaj, ker USB modul napaja in spremeni vklop.
+`/api/status` vrne `reset` (vzrok tega zagona) in `boots` (`[{"n","reason","stage"}]`, najnovejši prvi).
+
+### Maska in profili
+
+Okvir **Maska** na zavihku Meritev: profil, proizvajalec, model, številka artikla, serijska številka, znano svetlo stanje
+(DIN), stopnja, nastavljena na maski med preizkusom, meja t_s in opomba. ESP32 jih shrani (`/cfg/mask.json`) in priloži
+vsaki novi meritvi (vrstica `meta`, polje `mask`). Profili (`/cfg/profiles.json`) hranijo podatke o modelu; ob prvem zagonu
+se naložijo privzeti profili optrel (`esp32/src/mask_profiles.h`: svetlo stanje, ročno / samodejno območje, t_s pri 23 in
+55 °C, zakasnitev odpiranja, razred EN 379 / ISO 16321). Profil izbereš, popraviš in shraniš s **Shrani kot profil**.
+
+ESP32 rezultatu zatemnitve doda oceno (ponovno, ko podatke o maski kasneje popraviš z **Popravi podatke o maski**):
+
+- **Znano svetlo stanje** (`din_light`): `din_l` = vpisana vrednost, `din_d` = `din_l` + izmerjeni ΔDIN, `din_src` = `"known"`.
+  Vsaka meritev se tako umeri sama, razdalja med LED in senzorjem ni pomembna. Vrednosti iz kalibracije Pica ostanejo
+  v `din_l_cal` / `din_d_cal`. Brez vpisanega svetlega stanja velja kalibracija (`din_src` = `"cal"`).
+- **`eval`**: `shade_set` in `shade_ok` (|`din_d` − nastavljena| ≤ 0,5 DIN, pas prepustnosti po EN 169 / EN 379),
+  `ts_max` in `ts_ok` (t_s ≤ meja; meja iz maske, sicer `nLim` z Nextiona). Za oceno stopnje mora biti ShadeTronic izklopljen.
+
+| API | Metoda | Pomen |
+|---|---|---|
+| `/api/mask` | GET | `{"cur":{...},"profiles":[...]}` |
+| `/api/mask` | POST (JSON) | nova trenutna maska |
+| `/api/profiles` | POST `{"op":"save","profile":{...}}` / `{"op":"delete","maker","model"}` | profili |
+| `/api/editmask?id=N` | POST (JSON) | popravek maske shranjene meritve (prepiše `meta`, `result` in vnos v zgodovini) |
+| `/api/m?id=N` ali `?ids=N,M,…` | DELETE | brisanje ene ali več meritev (ena prepis kazala); 409 med meritvijo; ko konča, dogodek `{"ev":"deleted","n":…}` |

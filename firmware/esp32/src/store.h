@@ -19,11 +19,14 @@ class Store {
   void start(const char* type, const String& meta_json);  // on "busy"
   void append(const char* line);                          // curve / result / error lines
   void finish(JsonDocument* result);                      // on "done"
-  bool recording() const { return (bool)file_; }
+  bool recording() const { return recording_; }
   uint32_t current_id() const { return id_; }
   uint32_t next_id() const { return next_id_; }
   String index_json();
   bool remove(uint32_t id);
+  size_t remove(const std::vector<uint32_t>& ids);  // several at once, one index rewrite; returns how many were found
+  // new mask data for a stored measurement: rewrites its meta line, re-evaluates its result and the index entry
+  bool update_mask(uint32_t id, JsonVariantConst mask, uint32_t ts_default);
   void add_curve(JsonVariantConst ev);               // points of one "curve" event into `curve`
   bool load(uint32_t id, JsonDocument& result);      // stored measurement back into `curve`, its result line
 
@@ -33,7 +36,11 @@ class Store {
 
  private:
   std::mutex mtx_;  // index.json is read from the web task
-  File file_;
+  // The lines of the running measurement stay in RAM (PSRAM) and go to flash on "done": while the flash is
+  // written the UART interrupt cannot run, and at 921600 baud its 128-byte FIFO overflows in 1.4 ms.
+  String buf_;
+  bool recording_ = false;
+  JsonDocument mask_;  // mask of the running measurement, for its index entry
   uint32_t id_ = 0;
   uint32_t next_id_ = 1;
   void prune();

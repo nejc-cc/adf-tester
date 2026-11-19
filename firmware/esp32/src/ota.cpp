@@ -198,12 +198,23 @@ void routes(AsyncWebServer& server) {
       "/api/ota/esp", HTTP_POST,
       [](AsyncWebServerRequest* r) {
         const bool ok = !Update.hasError() && Update.isFinished();
+        Serial.printf("OTA ESP32: %s\n", ok ? "OK, restart" : Update.errorString());
         r->send(ok ? 200 : 500, "application/json",
                 ok ? String("{}") : "{\"error\":\"" + String(Update.errorString()) + "\"}");
         if (ok) restart_at = millis() + 1500;
       },
-      [](AsyncWebServerRequest*, const String&, size_t index, uint8_t* data, size_t len, bool final) {
-        if (!index) Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH);
+      [](AsyncWebServerRequest* r, const String&, size_t index, uint8_t* data, size_t len, bool final) {
+        if (!index) {
+          // an upload that broke off stays "running" and would make this begin() fail
+          if (Update.isRunning()) Update.abort();
+          if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) Serial.printf("OTA ESP32 begin: %s\n", Update.errorString());
+          r->onDisconnect([] {
+            if (Update.isRunning()) {
+              Serial.printf("OTA ESP32: connection lost after %u B\n", (unsigned)Update.progress());
+              Update.abort();
+            }
+          });
+        }
         if (len && !Update.hasError()) Update.write(data, len);
         if (final && !Update.hasError()) Update.end(true);
       });

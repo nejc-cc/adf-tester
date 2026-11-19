@@ -4,6 +4,8 @@
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include "ambient.h"
+#include "bootlog.h"
+#include "mask.h"
 #include "net.h"
 #include "ota.h"
 #include "pico_link.h"
@@ -37,6 +39,9 @@ String meta_json(const char* type) {
     JsonDocument c;
     if (!deserializeJson(c, pico.config_json())) d["cfg"] = c;
   }
+  JsonDocument m;
+  mask::current(m);
+  d["mask"] = m;
   String s;
   serializeJson(d, s);
   return s;
@@ -54,9 +59,18 @@ void on_pico_event(const char* line, JsonDocument& ev) {
     store.append(line);
     store.add_curve(ev);
   } else if (!strcmp(e, "result")) {
-    store.append(line);
+    // the mask-dependent evaluation goes into the line itself: stored, sent to the web page and shown
+    JsonDocument m;
+    mask::current(m);
+    mask::evaluate(ev, m, ui::ts_limit());
+    String aug;
+    serializeJson(ev, aug);
+    store.append(aug.c_str());
     last_result.set(ev);
     have_result = true;
+    web::broadcast(aug.c_str());
+    ui::on_pico_event(ev);
+    return;
   } else if (!strcmp(e, "error") || !strcmp(e, "step") || !strcmp(e, "progress")) {
     store.append(line);
     if (!strcmp(e, "error")) led(40, 0, 0);
@@ -77,22 +91,34 @@ void on_pico_event(const char* line, JsonDocument& ev) {
 void setup() {
   Serial.begin(115200);
   led(20, 10, 0);
+  bootlog::begin();
+  bootlog::stage(bootlog::FS);
   LittleFS.begin(true);
+  bootlog::stage(bootlog::STORE);
   store.begin();
+  bootlog::stage(bootlog::MASK);
+  mask::begin();
+  bootlog::stage(bootlog::NET);
   net::begin();
+  bootlog::stage(bootlog::AMBIENT);
   ambient.begin();
+  bootlog::stage(bootlog::UI);
   ui::begin();
+  bootlog::stage(bootlog::WEB);
   web::begin();
+  bootlog::stage(bootlog::PICO);
   pico.begin(on_pico_event);
 }
 
 void loop() {
+  bootlog::loop();
   pico.loop();
   ui::loop();
   ambient.loop();
   net::loop();
   web::loop();
   ota::loop();
+  mask::loop();
   // ask the Pico for its status (cassette temperature) while idle
   if ((int32_t)(millis() - next_status) >= 0) {
     next_status = millis() + 10000;

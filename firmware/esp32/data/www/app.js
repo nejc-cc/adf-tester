@@ -16,14 +16,18 @@ let renderPending = false;
 
 // ---------------------------------------------------------------- formatting
 const fin = (v) => v !== null && v !== undefined && Number.isFinite(Number(v));
-const fmt = (v, d = 1, unit = '') => (fin(v) ? Number(v).toFixed(d).replace('.', ',') + unit : '–');
+const fmt = (v, d = 1, unit = '') => (fin(v) ? Number(v).toFixed(d).replace('.', lang === 'en' ? '.' : ',') + unit : '–');
 const fmtPm = (a, d, unit) => {
   if (!a) return '–';
   const [m, s, n] = a;
   return n > 1 && fin(s) ? `${fmt(m, d)} ± ${fmt(s, d)}${unit}` : fmt(m, d, unit);
 };
-const tdate = (s) => (s > 1.7e9 ? new Date(s * 1000).toLocaleString('sl-SI') : '–');
+const tdate = (s) => (s > 1.7e9 ? new Date(s * 1000).toLocaleString(lang === 'en' ? 'en-GB' : 'sl-SI') : '–');
+const typeName = (t) => T(TYPE[t]) || t;
 const od = (r) => (r > 0 ? Math.log10(1 / r) : NaN);
+const fmtShade = (s) => fmt(s, Number(s) % 1 ? 1 : 0);
+const maskName = (m) => [m && m.maker, m && m.model].filter(Boolean).join(' ');
+const postJson = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // ---------------------------------------------------------------- measurement model
 function newMeas(meta) {
@@ -44,9 +48,10 @@ function points(m) {
   return all;
 }
 
-async function loadMeas(id) {
-  const res = await fetch(`/m/${id}.jsonl`);
-  if (!res.ok) return setState('Meritve ni mogoče naložiti.', true);
+async function fetchMeas(id) {
+  let res;
+  try { res = await fetch(`/m/${id}.jsonl`); } catch { return null; }
+  if (!res.ok) return null;
   const m = newMeas({ id });
   for (const line of (await res.text()).split('\n')) {
     if (!line.trim()) continue;
@@ -58,32 +63,52 @@ async function loadMeas(id) {
     else if (ev.ev === 'step') m.steps.push(ev);
     else if (ev.ev === 'error') m.errors.push(ev);
   }
+  return m;
+}
+
+async function loadMeas(id) {
+  const m = await fetchMeas(id);
+  if (!m) return setState(() => T('Meritve ni mogoče naložiti.'), true);
   cur = m;
   showTab('meas');
   render();
 }
 
 // ---------------------------------------------------------------- summary
-function summaryRows(m) {
+const MASK_ROWS = ['Maska', 'Serijska številka', 'Opomba o maski'];
+const verdictText = (ok) => (ok === undefined || ok === null ? '–' : T(ok ? 'ustreza' : 'ne ustreza'));
+
+// rows [label, value]; labels stay Slovenian (keys for ROW_HELP and MASK_ROWS), shown with T().
+// pdf: leave out what only matters for the raw data (TIA range)
+function summaryRows(m, pdf = false) {
   const r = m.result || {};
   const meta = m.meta || {};
+  const mk = meta.mask || {};
   const rows = [];
   const type = r.type || meta.type;
+  if (maskName(mk) || mk.sn) {
+    rows.push(['Maska', (maskName(mk) || '–') + (mk.art ? ` (${mk.art})` : '')]);
+    if (mk.sn) rows.push(['Serijska številka', mk.sn]);
+  }
   if (type === 'darken') {
     const st = r.stats || {};
+    const ev = r.eval || {};
     rows.push(['Preklopni čas t_s (EN 379)', fmtPm(st.ts, 1, ' µs')]);
+    if (ev.ts_max) rows.push(['Meja t_s', `≤ ${ev.ts_max} µs → ${verdictText(ev.ts_ok)}`]);
     rows.push(['Čas do 3× temnega stanja', fmtPm(st.t3x, 1, ' µs')]);
     rows.push(['Začetek zatemnitve (−10 %)', fmtPm(st.t_start, 1, ' µs')]);
     rows.push(['Do 10 % svetlobe', fmtPm(st.t10, 1, ' µs')]);
     if (fin(r.din_l)) {
-      rows.push(['Svetlo stanje', 'DIN ' + fmt(r.din_l, 2)]);
+      const src = r.din_src === 'known' ? ` (${T('vpisano')})` : r.din_src === 'cal' ? ` (${T('kalibracija')})` : '';
+      rows.push(['Svetlo stanje', 'DIN ' + fmt(r.din_l, 2) + src]);
       rows.push(['Temno stanje', 'DIN ' + fmt(r.din_d, 2)]);
     } else if (st.d_od) {
-      rows.push(['Sprememba stopnje', 'ΔDIN ' + fmt((7 / 3) * st.d_od[0], 2) + ' (brez kalibracije)']);
+      rows.push(['Sprememba stopnje', 'ΔDIN ' + fmt((7 / 3) * st.d_od[0], 2) + ` (${T('brez kalibracije')})`]);
     }
+    if (ev.shade_set) rows.push(['Nastavljena stopnja', `DIN ${fmtShade(ev.shade_set)} ± ${fmt(0.5, 1)} → ${verdictText(ev.shade_ok)}`]);
     rows.push(['Ponovitve', String(st.n ?? '–')]);
-    rows.push(['Tok IR / utripanje', `${fmt(r.ir_ma, 0)} mA / ${r.mod_hz ? r.mod_hz + ' Hz' : 'trajno'}`]);
-    rows.push(['Obseg TIA', (r.range === '2k7' ? '2,7 kΩ' : '27 kΩ') + (r.range_switch ? ' → 27 kΩ' : '')]);
+    rows.push(['Tok IR / utripanje', `${fmt(r.ir_ma, 0)} mA / ${r.mod_hz ? r.mod_hz + ' Hz' : T('trajno')}`]);
+    if (!pdf) rows.push(['Obseg TIA', (r.range === '2k7' ? fmt(2.7, 1, ' kΩ') : '27 kΩ') + (r.range_switch ? ' → 27 kΩ' : '')]);
   } else if (type === 'open') {
     rows.push(['Začetek odpiranja', fmt(r.t_open_start / 1000, 2, ' ms')]);
     rows.push(['Do 50 % svetlobe', fmt(r.t_open50 / 1000, 2, ' ms')]);
@@ -93,14 +118,15 @@ function summaryRows(m) {
     rows.push(['Tok IR / utripanje', `${fmt(r.ir_ma, 0)} mA / ${fmt(r.mod_hz, 0)} Hz`]);
   } else if (type === 'threshold') {
     rows.push(['Prag občutljivosti', fmt(r.thr_ma, 2, ' mA')]);
-    rows.push(['Opomba', r.note || '–']);
+    rows.push(['Opomba', r.note ? noteText(r.note) : '–']);
     rows.push(['Utripanje', fmt(r.mod_hz, 0, ' Hz')]);
     rows.push(['Korakov', String(m.steps.length)]);
   }
   rows.push(['Temperatura kasete', fmt(r.ntc_c, 1, ' °C')]);
   if (fin(meta.amb_c)) rows.push(['Okolica', fmt(meta.amb_c, 1, ' °C') + (fin(meta.amb_rh) ? `, ${fmt(meta.amb_rh, 0)} %` : '')]);
   if (fin(r.i_l_na)) rows.push(['Fototok svetlo', fmt(r.i_l_na / 1000, 2, ' µA')]);
-  for (const e of m.errors) rows.push(['Napaka', e.msg]);
+  if (mk.note) rows.push(['Opomba o maski', mk.note]);
+  for (const e of m.errors) rows.push(['Napaka', errText(e)]);
   return rows;
 }
 
@@ -108,16 +134,20 @@ function render() {
   renderPending = false;
   const m = cur;
   if (!m) {
-    $('#mtitle').textContent = 'Ni meritve';
+    $('#mtitle').textContent = T('Ni meritve');
     $('#summary').innerHTML = '';
+    $('#editmask').hidden = true;
+    $('#editbox').hidden = true;
     drawChart();
     return;
   }
   const type = (m.result && m.result.type) || m.meta.type;
-  $('#mtitle').textContent = `${TYPE[type] || 'Meritev'}${m.id ? ' #' + m.id : ''} · ${tdate(m.meta.time)}`;
+  $('#mtitle').textContent = `${typeName(type) || T('Meritev')}${m.id ? ' #' + m.id : ''} · ${tdate(m.meta.time)}`;
   $('#summary').innerHTML = summaryRows(m)
-    .map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`)
+    .map(([k, v]) => `<div><dt>${T(k)}${helpIcon(ROW_HELP[k])}</dt><dd>${escapeHtml(v)}</dd></div>`)
     .join('');
+  $('#editmask').hidden = !m.id;
+  if (!m.id) $('#editbox').hidden = true;
   drawChart();
   renderPoints();
 }
@@ -145,7 +175,7 @@ function chartModel(m) {
     return {
       kind: 'steps', steps: m.steps,
       x: [0.5, m.steps.length + 0.5], y: [0, Math.max(...ys) * 1.1],
-      xlab: 'korak', ylab: 'tok IR (mA)', marks: [],
+      xlab: T('korak'), ylab: T('tok IR (mA)'), marks: [],
     };
   }
   if (pts.length < 2) return null;
@@ -156,7 +186,7 @@ function chartModel(m) {
     if (yMode === 'od') return o;
     return cal ? r.din_l + (7 / 3) * o : (7 / 3) * o;
   };
-  const ylab = yMode === 'od' ? 'optična gostota' : cal ? 'stopnja DIN' : 'ΔDIN (relativno)';
+  const ylab = T(yMode === 'od' ? 'optična gostota' : cal ? 'stopnja DIN' : 'ΔDIN (relativno)');
   let x0 = pts[0].t, x1 = pts[pts.length - 1].t;
   const marks = [];
   let ms = false;
@@ -166,10 +196,10 @@ function chartModel(m) {
       x1 = Math.max(60, 3 * t3);
       x0 = -0.1 * x1;
     }
-    marks.push([0, 'IR vklop'], [st.t_start && st.t_start[0], 't_start'], [t3, '3× temno']);
+    marks.push([0, T('IR vklop')], [st.t_start && st.t_start[0], 't_start'], [t3, T('3× temno')]);
   } else {
     ms = true;
-    marks.push([0, 'IR izklop'], [r.t_open50, '50 %'], [r.t_open90, '90 %']);
+    marks.push([0, T('IR izklop')], [r.t_open50, '50 %'], [r.t_open90, '90 %']);
   }
   const vis = pts.filter((p) => p.t >= x0 && p.t <= x1);
   let lo = Infinity, hi = -Infinity;
@@ -181,7 +211,7 @@ function chartModel(m) {
   const pad = Math.max(0.2, (hi - lo) * 0.06);
   return {
     kind: 'curve', pts: vis, yv, x: [x0, x1], y: [Math.floor(lo - pad), Math.ceil(hi + pad)],
-    xlab: ms ? 'čas (ms)' : 'čas (µs)', xscale: ms ? 0.001 : 1, ylab,
+    xlab: T(ms ? 'čas (ms)' : 'čas (µs)'), xscale: ms ? 0.001 : 1, ylab,
     marks: marks.filter((k) => fin(k[0])),
   };
 }
@@ -214,13 +244,13 @@ function drawChart() {
   ctx.font = '12px system-ui, sans-serif';
   if (!M) {
     ctx.fillStyle = css('--muted');
-    ctx.fillText(cur ? 'Ni krivulje za prikaz.' : 'Začni meritev ali izberi meritev v zgodovini.', 16, 28);
+    ctx.fillText(T(cur ? 'Ni krivulje za prikaz.' : 'Začni meritev ali izberi meritev v zgodovini.'), 16, 28);
     return;
   }
-  const L = 58, R = 14, T = 12, B = 34;
+  const L = 58, R = 14, TP = 12, B = 34;
   const X = (x) => L + ((x - M.x[0]) / (M.x[1] - M.x[0])) * (w - L - R);
-  const Y = (y) => T + (1 - (y - M.y[0]) / (M.y[1] - M.y[0])) * (h - T - B);
-  chartGeom = { M, X, Y, L, R, T, B, w, h };
+  const Y = (y) => TP + (1 - (y - M.y[0]) / (M.y[1] - M.y[0])) * (h - TP - B);
+  chartGeom = { M, X, Y, L, R, TP, B, w, h };
 
   ctx.strokeStyle = css('--grid');
   ctx.fillStyle = css('--muted');
@@ -236,13 +266,13 @@ function drawChart() {
   ctx.textBaseline = 'top';
   for (const v of niceTicks(M.x[0], M.x[1], Math.max(3, Math.floor((w - L) / 90)))) {
     const x = Math.round(X(v)) + 0.5;
-    ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, h - B); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, TP); ctx.lineTo(x, h - B); ctx.stroke();
     ctx.fillText(fmt(v * (M.xscale || 1), M.xscale && M.xscale < 1 ? 0 : v % 1 ? 1 : 0), x, h - B + 5);
   }
   ctx.textAlign = 'right';
   ctx.fillText(M.xlab, w - R, h - 15);
   ctx.save();
-  ctx.translate(13, T + (h - T - B) / 2);
+  ctx.translate(13, TP + (h - TP - B) / 2);
   ctx.rotate(-Math.PI / 2);
   ctx.textAlign = 'center';
   ctx.fillText(M.ylab, 0, 0);
@@ -258,12 +288,12 @@ function drawChart() {
   for (const [t, lab] of M.marks) {
     const x = Math.round(X(t)) + 0.5;
     if (x < L || x > w - R) continue;
-    ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, h - B); ctx.stroke();
-    ctx.fillText(lab, x + 4, T + 2);
+    ctx.beginPath(); ctx.moveTo(x, TP); ctx.lineTo(x, h - B); ctx.stroke();
+    ctx.fillText(lab, x + 4, TP + 2);
   }
 
   ctx.save();
-  ctx.beginPath(); ctx.rect(L, T, w - L - R, h - T - B); ctx.clip();
+  ctx.beginPath(); ctx.rect(L, TP, w - L - R, h - TP - B); ctx.clip();
   if (M.kind === 'steps') {
     M.steps.forEach((s, i) => {
       ctx.fillStyle = s.dark ? css('--hi') : css('--lo');
@@ -294,7 +324,7 @@ function onHover(ev) {
   for (const p of M.pts) { const d = Math.abs(p.t - t); if (d < bd) { bd = d; best = p; } }
   if (!best) { tip.hidden = true; return; }
   const ms = M.xscale && M.xscale < 1;
-  tip.innerHTML = `t = ${ms ? fmt(best.t / 1000, 2, ' ms') : fmt(best.t, 1, ' µs')}<br>${M.ylab}: ${fmt(M.yv(best), 2)}<br>r = ${best.r.toExponential(2)} (${best.c === 'H' ? 'SIG_HI' : 'SIG_LO'}, ponovitev ${best.run + 1})`;
+  tip.innerHTML = `t = ${ms ? fmt(best.t / 1000, 2, ' ms') : fmt(best.t, 1, ' µs')}<br>${M.ylab}: ${fmt(M.yv(best), 2)}<br>r = ${best.r.toExponential(2)} (${best.c === 'H' ? 'SIG_HI' : 'SIG_LO'}, ${T('ponovitev')} ${best.run + 1})`;
   tip.hidden = false;
   const tw = tip.offsetWidth;
   tip.style.left = (X(best.t) + 12 + tw > w ? X(best.t) - tw - 12 : X(best.t) + 12) + 'px';
@@ -307,7 +337,7 @@ function renderPoints() {
   if (!M || M.kind !== 'curve') { tbl.innerHTML = ''; return; }
   const rows = M.pts.slice(0, 2000).map((p) =>
     `<tr><td>${fmt(p.t, 1)}</td><td>${p.run + 1}</td><td>${p.c === 'H' ? 'SIG_HI' : 'SIG_LO'}</td><td>${p.r.toExponential(3)}</td><td>${fmt(M.yv(p), 3)}</td></tr>`);
-  tbl.innerHTML = `<thead><tr><th>t (µs)</th><th>ponovitev</th><th>kanal</th><th>r</th><th>${M.ylab}</th></tr></thead><tbody>${rows.join('')}</tbody>`;
+  tbl.innerHTML = `<thead><tr><th>t (µs)</th><th>${T('ponovitev')}</th><th>${T('kanal')}</th><th>r</th><th>${M.ylab}</th></tr></thead><tbody>${rows.join('')}</tbody>`;
 }
 
 // ---------------------------------------------------------------- exports
@@ -334,18 +364,31 @@ function curveRows(m) {
   });
 }
 
+// Slovenian Excel: ";" and decimal comma; English: "," and decimal point
+function csvFmt() {
+  return {
+    sep: lang === 'en' ? ',' : ';',
+    num: (v, d) => (fin(v) ? Number(v).toFixed(d).replace('.', lang === 'en' ? '.' : ',') : ''),
+    q: (s) => `"${String(s).replace(/"/g, '""')}"`,
+  };
+}
+
+function csvText(m) {
+  const { sep, num, q } = csvFmt();
+  const lines = [[q('ADF tester'), q(baseName(m))].join(sep), [q(T('Čas')), q(tdate(m.meta.time))].join(sep)];
+  for (const [k, v] of summaryRows(m)) lines.push([q(T(k)), q(v)].join(sep));
+  lines.push('', ['t (µs)', T('ponovitev'), T('kanal'), 'r', T('optična gostota'), 'DIN'].map(q).join(sep));
+  for (const p of curveRows(m)) lines.push([num(p.t, 2), p.run, p.ch, num(p.r, 9), num(p.od, 4), num(p.din, 3)].join(sep));
+  if (m.steps.length) {
+    lines.push('', [T('korak'), T('tok IR (mA)'), T('zatemni'), 'r min'].map(q).join(sep));
+    for (const st of m.steps) lines.push([st.n, num(st.ma, 2), T(st.dark ? 'da' : 'ne'), num(st.rmin, 4)].join(sep));
+  }
+  return '\ufeff' + lines.join('\r\n');
+}
+
 function exportCsv() {
   if (!cur) return;
-  const num = (v, d) => (fin(v) ? Number(v).toFixed(d).replace('.', ',') : '');
-  const lines = [`"ADF tester";"${baseName(cur)}"`, `"Čas";"${tdate(cur.meta.time)}"`];
-  for (const [k, v] of summaryRows(cur)) lines.push(`"${k}";"${String(v).replace(/"/g, '""')}"`);
-  lines.push('', '"t (µs)";"ponovitev";"kanal";"r";"optična gostota";"DIN"');
-  for (const p of curveRows(cur)) lines.push([num(p.t, 2), p.run, p.ch, num(p.r, 9), num(p.od, 4), num(p.din, 3)].join(';'));
-  if (cur.steps.length) {
-    lines.push('', '"korak";"tok IR (mA)";"zatemni";"r min"');
-    for (const s of cur.steps) lines.push([s.n, num(s.ma, 2), s.dark ? 'da' : 'ne', num(s.rmin, 4)].join(';'));
-  }
-  download(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), baseName(cur) + '.csv');
+  download(new Blob([csvText(cur)], { type: 'text/csv;charset=utf-8' }), baseName(cur) + '.csv');
 }
 
 // --- XLSX: two sheets, inline strings, stored (uncompressed) ZIP
@@ -365,7 +408,7 @@ function crc32(b) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function zipStore(files) {
+function zipStore(files, type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
   const enc = new TextEncoder();
   const parts = [], central = [];
   let off = 0;
@@ -386,7 +429,7 @@ function zipStore(files) {
   const csize = central.reduce((s, a) => s + a.length, 0);
   const end = new Uint8Array([0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length),
     ...u32(csize), ...u32(off), ...u16(0)]);
-  return new Blob([...parts, ...central, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  return new Blob([...parts, ...central, end], { type });
 }
 
 const xmlEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -403,28 +446,28 @@ function sheetXml(rows) {
 
 function exportXlsx() {
   if (!cur) return;
-  const sum = [['ADF tester', baseName(cur)], ['Čas', tdate(cur.meta.time)], ...summaryRows(cur)];
-  const curve = [['t (µs)', 'ponovitev', 'kanal', 'r', 'optična gostota', 'DIN'],
+  const sum = [['ADF tester', baseName(cur)], [T('Čas'), tdate(cur.meta.time)], ...summaryRows(cur).map(([k, v]) => [T(k), v])];
+  const curve = [['t (µs)', T('ponovitev'), T('kanal'), 'r', T('optična gostota'), 'DIN'],
     ...curveRows(cur).map((p) => [p.t, p.run, p.ch, p.r, p.od, p.din])];
   if (cur.steps.length) {
-    sum.push([], ['korak', 'tok IR (mA)', 'zatemni', 'r min']);
-    for (const s of cur.steps) sum.push([s.n, s.ma, s.dark ? 'da' : 'ne', s.rmin]);
+    sum.push([], [T('korak'), T('tok IR (mA)'), T('zatemni'), 'r min']);
+    for (const s of cur.steps) sum.push([s.n, s.ma, T(s.dark ? 'da' : 'ne'), s.rmin]);
   }
   const ct = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   download(zipStore([
     { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${ct}.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${ct}.worksheet+xml"/></Types>` },
     { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${rel}"><sheets><sheet name="Povzetek" sheetId="1" r:id="rId1"/><sheet name="Krivulja" sheetId="2" r:id="rId2"/></sheets></workbook>` },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${rel}"><sheets><sheet name="${T('Povzetek')}" sheetId="1" r:id="rId1"/><sheet name="${T('Krivulja')}" sheetId="2" r:id="rId2"/></sheets></workbook>` },
     { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/worksheet" Target="worksheets/sheet2.xml"/></Relationships>` },
     { name: 'xl/worksheets/sheet1.xml', data: sheetXml(sum) },
     { name: 'xl/worksheets/sheet2.xml', data: sheetXml(curve) },
   ]), baseName(cur) + '.xlsx');
 }
 
-// --- PDF: one A4 page, Helvetica (WinAnsi), summary and vector chart
+// --- PDF: A4 pages, Helvetica (WinAnsi), text and vector charts
 const WINANSI = { 'š': '\x9a', 'Š': '\x8a', 'ž': '\x9e', 'Ž': '\x8e', 'č': 'c', 'Č': 'C', 'ć': 'c', 'Ć': 'C', 'đ': 'd', 'Đ': 'D',
-  'µ': '\xb5', '°': '\xb0', '±': '\xb1', '×': '\xd7', '–': '\x96', '−': '-', '→': '->', 'Δ': 'D', 'Ω': 'Ohm' };
+  'µ': '\xb5', '°': '\xb0', '±': '\xb1', '×': '\xd7', '–': '\x96', '−': '-', '→': '->', 'Δ': 'D', 'Ω': 'Ohm', '≤': '<=', 'τ': 't' };
 function pdfStr(s) {
   let o = '';
   for (const ch of String(s)) {
@@ -435,66 +478,64 @@ function pdfStr(s) {
   return `(${o})`;
 }
 
-function exportPdf() {
-  if (!cur) return;
+// one page: text(x, y, size, s, bold), raw ops in .ops
+function pdfPage() {
   const ops = [];
-  const text = (x, y, size, s, bold = false) => ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td ${pdfStr(s)} Tj ET`);
-  const type = (cur.result && cur.result.type) || cur.meta.type;
-  text(40, 800, 18, `ADF tester: ${TYPE[type] || 'meritev'}${cur.id ? ' #' + cur.id : ''}`, true);
-  text(40, 782, 10, tdate(cur.meta.time));
-  let y = 755;
-  for (const [k, v] of summaryRows(cur)) {
-    text(40, y, 10, k);
-    text(250, y, 10, String(v));
-    y -= 15;
+  return {
+    ops,
+    text: (x, y, size, s, bold = false) => ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td ${pdfStr(s)} Tj ET`),
+  };
+}
+
+// chart model (chartModel) into the box x0..x1, y0..y1 of a page
+function pdfChart(pg, M, x0, y0, x1, y1) {
+  const { ops, text } = pg;
+  const X = (v) => x0 + ((v - M.x[0]) / (M.x[1] - M.x[0])) * (x1 - x0);
+  const Y = (v) => y0 + ((v - M.y[0]) / (M.y[1] - M.y[0])) * (y1 - y0);
+  ops.push('0.85 0.85 0.85 RG 0.5 w');
+  for (const v of niceTicks(M.y[0], M.y[1], 6)) {
+    ops.push(`${x0} ${Y(v).toFixed(1)} m ${x1} ${Y(v).toFixed(1)} l S`);
+    text(x0 - 30, Y(v) - 3, 8, fmt(v, Math.abs(v) < 10 && v % 1 ? 1 : 0));
   }
-  const M = chartModel(cur);
-  if (M) {
-    const x0 = 70, x1 = 555, y0 = 90, y1 = Math.min(y - 25, 420);
-    const X = (v) => x0 + ((v - M.x[0]) / (M.x[1] - M.x[0])) * (x1 - x0);
-    const Y = (v) => y0 + ((v - M.y[0]) / (M.y[1] - M.y[0])) * (y1 - y0);
-    ops.push('0.85 0.85 0.85 RG 0.5 w');
-    for (const v of niceTicks(M.y[0], M.y[1], 6)) {
-      ops.push(`${x0} ${Y(v).toFixed(1)} m ${x1} ${Y(v).toFixed(1)} l S`);
-      text(x0 - 30, Y(v) - 3, 8, fmt(v, Math.abs(v) < 10 && v % 1 ? 1 : 0));
-    }
-    for (const v of niceTicks(M.x[0], M.x[1], 6)) {
-      ops.push(`${X(v).toFixed(1)} ${y0} m ${X(v).toFixed(1)} ${y1} l S`);
-      text(X(v) - 10, y0 - 12, 8, fmt(v * (M.xscale || 1), M.xscale && M.xscale < 1 ? 0 : v % 1 ? 1 : 0));
-    }
-    text(x1 - 40, y0 - 26, 8, M.xlab);
-    text(x0 - 30, y1 + 8, 8, M.ylab);
-    ops.push('0.1 0.6 0.45 RG 0.8 w');
-    for (const [t, lab] of M.marks) {
-      if (t < M.x[0] || t > M.x[1]) continue;
-      ops.push(`${X(t).toFixed(1)} ${y0} m ${X(t).toFixed(1)} ${y1} l S`);
-      text(X(t) + 2, y1 - 10, 7, lab);
-    }
-    if (M.kind === 'curve') {
-      ops.push('0.16 0.47 0.84 rg');
-      for (const p of M.pts) {
-        const v = M.yv(p);
-        if (!fin(v) || v < M.y[0] || v > M.y[1]) continue;
-        ops.push(`${(X(p.t) - 0.7).toFixed(1)} ${(Y(v) - 0.7).toFixed(1)} 1.4 1.4 re f`);
-      }
-    } else {
-      for (const [i, s] of M.steps.entries()) {
-        ops.push(s.dark ? '0.92 0.41 0.2 rg' : '0.16 0.47 0.84 rg');
-        ops.push(`${(X(i + 1) - 3).toFixed(1)} ${(Y(s.ma) - 3).toFixed(1)} 6 6 re f`);
-      }
-    }
-    ops.push(`0.5 0.5 0.5 RG 0.6 w ${x0} ${y0} m ${x1} ${y0} l S`);
+  for (const v of niceTicks(M.x[0], M.x[1], 6)) {
+    ops.push(`${X(v).toFixed(1)} ${y0} m ${X(v).toFixed(1)} ${y1} l S`);
+    text(X(v) - 10, y0 - 12, 8, fmt(v * (M.xscale || 1), M.xscale && M.xscale < 1 ? 0 : v % 1 ? 1 : 0));
   }
-  text(40, 40, 8, 'Preklopni čas t_s po EN 379: integral relativne prepustnosti od vklopa IR do 3× temnega stanja.');
-  const content = ops.join('\n');
-  const objs = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
+  text(x1 - 40, y0 - 24, 8, M.xlab);
+  text(x0 - 30, y1 + 8, 8, M.ylab);
+  ops.push('0.1 0.6 0.45 RG 0.8 w');
+  for (const [t, lab] of M.marks) {
+    if (t < M.x[0] || t > M.x[1]) continue;
+    ops.push(`${X(t).toFixed(1)} ${y0} m ${X(t).toFixed(1)} ${y1} l S`);
+    text(X(t) + 2, y1 - 10, 7, lab);
+  }
+  if (M.kind === 'curve') {
+    ops.push('0.16 0.47 0.84 rg');
+    for (const p of M.pts) {
+      const v = M.yv(p);
+      if (!fin(v) || v < M.y[0] || v > M.y[1]) continue;
+      ops.push(`${(X(p.t) - 0.7).toFixed(1)} ${(Y(v) - 0.7).toFixed(1)} 1.4 1.4 re f`);
+    }
+  } else {
+    for (const [i, s] of M.steps.entries()) {
+      ops.push(s.dark ? '0.92 0.41 0.2 rg' : '0.16 0.47 0.84 rg');
+      ops.push(`${(X(i + 1) - 3).toFixed(1)} ${(Y(s.ma) - 3).toFixed(1)} 6 6 re f`);
+    }
+  }
+  ops.push(`0 0 0 rg 0.5 0.5 0.5 RG 0.6 w ${x0} ${y0} m ${x1} ${y0} l S`);
+}
+
+function pdfSave(pages, name) {
+  const n = pages.length;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + 2 * i} 0 R`).join(' ')}] /Count ${n} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
-  ];
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+  pages.forEach((pg, i) => {
+    const content = pg.ops.join('\n');
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * i} 0 R >>`);
+    objs.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  });
   let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
   const offs = [];
   objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
@@ -503,30 +544,240 @@ function exportPdf() {
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   const bytes = new Uint8Array(out.length);
   for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
-  download(new Blob([bytes], { type: 'application/pdf' }), baseName(cur) + '.pdf');
+  download(new Blob([bytes], { type: 'application/pdf' }), name);
 }
+
+const TS_NOTE = 'Preklopni čas t_s po EN 379: integral relativne prepustnosti od vklopa IR do 3× temnega stanja.';
+
+function exportPdf() {
+  if (!cur) return;
+  const pg = pdfPage();
+  const type = (cur.result && cur.result.type) || cur.meta.type;
+  pg.text(40, 800, 18, `ADF tester: ${typeName(type) || T('meritev')}${cur.id ? ' #' + cur.id : ''}`, true);
+  pg.text(40, 782, 10, tdate(cur.meta.time));
+  let y = 755;
+  for (const [k, v] of summaryRows(cur, true)) {
+    pg.text(40, y, 10, T(k));
+    pg.text(250, y, 10, String(v));
+    y -= 15;
+  }
+  const M = chartModel(cur);
+  if (M) pdfChart(pg, M, 70, 90, 555, Math.min(y - 25, 420));
+  pg.text(40, 40, 8, T(TS_NOTE));
+  pdfSave([pg], baseName(cur) + '.pdf');
+}
+
+// --- mask report: the latest darkening, opening and threshold test of one mask (same serial number,
+// or the same model when there is none) on one page
+async function exportReport() {
+  if (!cur) return setState(() => T('Najprej izberi meritev maske.'), true);
+  const mk = (cur.meta && cur.meta.mask) || {};
+  const name = maskName(mk);
+  let list = [];
+  try { list = await (await fetch('/api/list')).json(); } catch { /* only the shown one */ }
+  const same = mk.sn ? list.filter((e) => e.sn === mk.sn) : name ? list.filter((e) => e.mask === name && !e.sn) : [];
+  const ids = {};
+  for (const t of ['darken', 'open', 'threshold']) {
+    const c = same.filter((e) => e.type === t).sort((a, b) => b.id - a.id);
+    if (c.length) ids[t] = c[0].id;
+  }
+  const curType = (cur.result && cur.result.type) || cur.meta.type;
+  if (cur.id && curType) ids[curType] = cur.id;
+  const meas = {};
+  for (const [t, id] of Object.entries(ids)) meas[t] = id === cur.id ? cur : await fetchMeas(id);
+  if (!cur.id && curType) meas[curType] = cur;
+
+  const pages = [pdfPage()];
+  let pg = pages[0], y = 800;
+  const need = (h) => { if (y - h < 50) { pg = pdfPage(); pages.push(pg); y = 800; } };
+  const line = (k, v, size = 9) => { need(12); pg.text(40, y, size, T(k)); pg.text(215, y, size, String(v)); y -= 12; };
+  pg.text(40, y, 16, T('Zapisnik preizkusa samodejnega varilnega filtra'), true);
+  y -= 18;
+  pg.text(40, y, 9, `ADF tester · ${new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'sl-SI')} · EN 379`);
+  y -= 24;
+  const prof = profiles.find((p) => profKey(p) === profKey(mk));
+  pg.text(40, y, 11, T('Maska'), true);
+  y -= 15;
+  line('Proizvajalec in model', name || '–');
+  if (mk.art) line('Številka artikla', mk.art);
+  line('Serijska številka', mk.sn || '–');
+  if (fin(mk.din_light)) line('Svetlo stanje (podatek)', 'DIN ' + fmt(mk.din_light, 1));
+  if (prof && prof.manual) line('Stopnje ročno / samodejno', `${rng(prof.manual)}${prof.auto ? ' / ' + rng(prof.auto) : ''}`);
+  if (fin(mk.ts_max_us)) line('Meja preklopnega časa', `${mk.ts_max_us} µs (23 °C)`);
+  if (prof && prof.en379) line('Razred EN 379', prof.en379);
+  if (mk.note) line('Opomba', mk.note);
+  const dk = meas.darken && meas.darken.result ? meas.darken.result.eval || {} : {};
+  const verdicts = [dk.ts_ok, dk.shade_ok].filter((v) => v === true || v === false);
+  y -= 6;
+  need(20);
+  pg.text(40, y, 12, T('Skupna ocena: ') + T(!verdicts.length ? 'brez ocene (ni meje t_s ne nastavljene stopnje)'
+    : verdicts.every(Boolean) ? 'USTREZA' : 'NE USTREZA'), true);
+  y -= 22;
+  for (const t of ['darken', 'open', 'threshold']) {
+    const m = meas[t];
+    if (!m) continue;
+    need(40);
+    pg.text(40, y, 11, `${typeName(t)} · ${T('meritev')} #${m.id || '–'} · ${tdate(m.meta.time)}`, true);
+    y -= 15;
+    for (const [k, v] of summaryRows(m, true)) if (!MASK_ROWS.includes(k)) line(k, v);
+    if (t === 'darken') {
+      const keep = [yMode, xMode];
+      yMode = 'din';
+      xMode = 'trans';
+      const M = chartModel(m);
+      [yMode, xMode] = keep;
+      if (M) {
+        need(190);
+        pdfChart(pg, M, 70, y - 165, 555, y - 10);
+        y -= 195;
+      }
+    }
+    y -= 8;
+  }
+  pg.text(40, 30, 8, T(TS_NOTE));
+  const tag = (mk.sn || name || L('maska', 'helmet')).replace(/[^\w.-]+/g, '_');
+  pdfSave(pages, `${L('zapisnik', 'report')}_${tag}.pdf`);
+}
+$('#report').addEventListener('click', exportReport);
 
 // ---------------------------------------------------------------- history
+let histList = [];
+let histShown = [];         // rows after the search filter, in table order
+const histSel = new Set();  // ticked ids (kept across searches)
+let lastSel = null;         // for shift-click ranges
+let bulkBusy = false;
+
 async function loadHistory() {
-  const tbl = $('#htable');
-  let list = [];
-  try { list = await (await fetch('/api/list')).json(); } catch { /* empty */ }
-  list.sort((a, b) => b.id - a.id);
-  const res = (e) => e.type === 'darken' ? `t_s ${fmt(e.ts, 1)} µs · 3× ${fmt(e.t3x, 1)} µs`
-    : e.type === 'open' ? `50 % ${fmt(e.t_open50 / 1000, 1)} ms · 90 % ${fmt(e.t_open90 / 1000, 1)} ms`
-    : e.type === 'threshold' ? `prag ${fmt(e.thr_ma, 2)} mA` : '';
-  const din = (e) => fin(e.din_l) ? `${fmt(e.din_l, 1)} → ${fmt(e.din_d, 1)}` : fin(e.d_od) ? `Δ ${fmt((7 / 3) * e.d_od, 1)}` : '–';
-  tbl.innerHTML = '<thead><tr><th>#</th><th>čas</th><th>vrsta</th><th>rezultat</th><th>DIN</th><th>kaseta</th><th></th></tr></thead><tbody>' +
-    (list.length ? list.map((e) => `<tr data-id="${e.id}" class="${cur && cur.id === e.id ? 'sel' : ''}"><td>${e.id}</td><td>${tdate(e.time)}</td><td>${TYPE[e.type] || e.type}</td><td>${res(e)}</td><td>${din(e)}</td><td>${fmt(e.ntc_c, 1, ' °C')}</td><td><button class="ghost" data-del="${e.id}">Briši</button></td></tr>`).join('')
-      : '<tr><td colspan="7">Ni shranjenih meritev.</td></tr>') + '</tbody>';
+  try { histList = await (await fetch('/api/list')).json(); } catch { histList = []; }
+  histList.sort((a, b) => b.id - a.id);
+  const ids = new Set(histList.map((e) => e.id));
+  for (const id of [...histSel]) if (!ids.has(id)) histSel.delete(id);
+  renderHistory();
 }
 
+function updateBulk() {
+  const n = histSel.size;
+  $('#hexport').disabled = $('#hdelete').disabled = !n || bulkBusy;
+  if (!bulkBusy) $('#hselnote').textContent = n ? L(`Izbranih: ${n}`, `Selected: ${n}`) : '';
+  const all = $('#hselall');
+  if (all) {
+    const k = histShown.filter((e) => histSel.has(e.id)).length;
+    all.checked = k > 0 && k === histShown.length;
+    all.indeterminate = k > 0 && k < histShown.length;
+  }
+}
+
+function onSelClick(cb, shift) {
+  if (cb.id === 'hselall') {
+    for (const e of histShown) cb.checked ? histSel.add(e.id) : histSel.delete(e.id);
+  } else {
+    const id = +cb.dataset.sel;
+    const ids = histShown.map((e) => e.id);
+    if (shift && lastSel !== null && ids.includes(lastSel)) {
+      const [a, b] = [ids.indexOf(lastSel), ids.indexOf(id)].sort((x, y) => x - y);
+      for (const k of ids.slice(a, b + 1)) cb.checked ? histSel.add(k) : histSel.delete(k);
+    } else if (cb.checked) histSel.add(id);
+    else histSel.delete(id);
+    lastSel = id;
+  }
+  for (const x of $$('#htable [data-sel]')) x.checked = histSel.has(+x.dataset.sel);
+  updateBulk();
+}
+
+// one row per measurement, from the history index (what the table shows)
+function historyCsv(list) {
+  const { sep, num, q } = csvFmt();
+  const ok = (v) => (v === true ? T('ustreza') : v === false ? T('ne ustreza') : '');
+  const head = ['#', T('čas'), T('vrsta'), T('Maska'), T('Serijska številka'), 't_s (µs)', L('3× temno (µs)', '3× dark (µs)'),
+    L('DIN svetlo', 'Shade light'), L('vir', 'source'), L('DIN temno', 'Shade dark'), 'ΔDIN', T('Nastavljena stopnja'),
+    L('ocena stopnje', 'shade verdict'), L('ocena t_s', 't_s verdict'), L('prag (mA)', 'threshold (mA)'),
+    L('odpiranje 50 % (ms)', 'opening 50 % (ms)'), L('odpiranje 90 % (ms)', 'opening 90 % (ms)'), L('kaseta (°C)', 'cassette (°C)')];
+  const lines = [head.map(q).join(sep)];
+  for (const e of list) {
+    const src = e.din_src === 'known' ? T('vpisano') : e.din_src === 'cal' ? T('kalibracija') : '';
+    lines.push([e.id, q(tdate(e.time)), q(typeName(e.type)), q(e.mask || ''), q(e.sn || ''), num(e.ts, 1), num(e.t3x, 1),
+      num(e.din_l, 2), q(src), num(e.din_d, 2), num(fin(e.d_od) ? (7 / 3) * e.d_od : NaN, 2), num(e.shade_set, 1),
+      q(ok(e.shade_ok)), q(ok(e.ts_ok)), num(e.thr_ma, 2), num(e.t_open50 / 1000, 2), num(e.t_open90 / 1000, 2),
+      num(e.ntc_c, 1)].join(sep));
+  }
+  return '\ufeff' + lines.join('\r\n');
+}
+
+// ZIP: summary of all ticked measurements plus the full CSV of each (fetched one by one from the ESP32)
+async function exportSelected() {
+  const list = histList.filter((e) => histSel.has(e.id));
+  if (!list.length || bulkBusy) return;
+  bulkBusy = true;
+  updateBulk();
+  const files = [], failed = [];
+  try {
+    for (let i = 0; i < list.length; i++) {
+      $('#hselnote').textContent = L(`Prenašam ${i + 1}/${list.length} …`, `Fetching ${i + 1}/${list.length} …`);
+      const m = await fetchMeas(list[i].id);
+      if (m) files.push({ name: baseName(m) + '.csv', data: csvText(m) });
+      else failed.push(list[i].id);
+    }
+    files.unshift({ name: L('povzetek.csv', 'summary.csv'), data: historyCsv(list) });
+    const day = new Date().toISOString().slice(0, 10);
+    download(zipStore(files, 'application/zip'), `adf_${L('izvoz', 'export')}_${day}.zip`);
+  } finally {
+    bulkBusy = false;
+    updateBulk();
+  }
+  if (failed.length) $('#hselnote').textContent = L(`Ni bilo mogoče naložiti: #${failed.join(', #')}`, `Could not load: #${failed.join(', #')}`);
+}
+
+async function deleteSelected() {
+  const ids = histList.filter((e) => histSel.has(e.id)).map((e) => e.id);
+  if (!ids.length || bulkBusy) return;
+  if (!confirm(L(`Izbrišem izbrane meritve (${ids.length})? Tega ni mogoče razveljaviti.`,
+    `Delete the selected measurements (${ids.length})? This cannot be undone.`))) return;
+  let r;
+  try { r = await fetch('/api/m?ids=' + ids.join(','), { method: 'DELETE' }); } catch { r = null; }
+  if (!r || !r.ok) {
+    $('#hselnote').textContent = r && r.status === 409 ? T('Meritev poteka, brisanje ni mogoče.') : T('Brisanje ni uspelo.');
+    return;
+  }
+  histSel.clear();
+  $('#hselnote').textContent = T('Brišem …');
+  setTimeout(loadHistory, 3000);  // the "deleted" event reloads sooner
+}
+$('#hexport').addEventListener('click', exportSelected);
+$('#hdelete').addEventListener('click', deleteSelected);
+
+function renderHistory() {
+  const tbl = $('#htable');
+  const q = $('#hfilter').value.trim().toLowerCase();
+  const list = q ? histList.filter((e) => `${e.mask || ''} ${e.sn || ''} ${TYPE[e.type] || e.type} ${typeName(e.type)}`.toLowerCase().includes(q)) : histList;
+  const res = (e) => e.type === 'darken' ? `t_s ${fmt(e.ts, 1)} µs · 3× ${fmt(e.t3x, 1)} µs`
+    : e.type === 'open' ? `50 % ${fmt(e.t_open50 / 1000, 1)} ms · 90 % ${fmt(e.t_open90 / 1000, 1)} ms`
+    : e.type === 'threshold' ? `${T('prag')} ${fmt(e.thr_ma, 2)} mA` : '';
+  const din = (e) => fin(e.din_l) ? `${fmt(e.din_l, 1)}${e.din_src === 'known' ? '*' : ''} → ${fmt(e.din_d, 1)}`
+    : fin(e.d_od) ? `Δ ${fmt((7 / 3) * e.d_od, 1)}` : '–';
+  const verdict = (e) => e.ts_ok === false || e.shade_ok === false ? `<span class="bad">${T('ne ustreza')}</span>`
+    : e.ts_ok || e.shade_ok ? `<span class="ok">${T('ustreza')}</span>` : '';
+  const maskCell = (e) => escapeHtml([e.mask, e.sn && 'SN ' + e.sn].filter(Boolean).join(' · ')) || '–';
+  const th = ['#', 'čas', 'vrsta', 'maska', 'rezultat', 'DIN'].map((s) => `<th>${T(s)}</th>`).join('');
+  histShown = list;
+  const pick = (e) => `<td><label class="hsel"><input type="checkbox" data-sel="${e.id}"${histSel.has(e.id) ? ' checked' : ''} aria-label="${T('Izberi')} #${e.id}"></label></td>`;
+  tbl.innerHTML = `<thead><tr><th><label class="hsel"><input type="checkbox" id="hselall" aria-label="${T('Izberi vse')}"></label></th>` +
+    `${th}<th>${T('ocena')}${helpIcon('verdict')}</th><th>${T('kaseta')}</th><th></th></tr></thead><tbody>` +
+    (list.length ? list.map((e) => `<tr data-id="${e.id}" class="${cur && cur.id === e.id ? 'sel' : ''}">${pick(e)}<td>${e.id}</td><td>${tdate(e.time)}</td><td>${typeName(e.type)}</td><td>${maskCell(e)}</td><td>${res(e)}</td><td>${din(e)}</td><td>${verdict(e)}</td><td>${fmt(e.ntc_c, 1, ' °C')}</td><td><button class="ghost" data-del="${e.id}">${T('Briši')}</button></td></tr>`).join('')
+      : `<tr><td colspan="10">${T(q ? 'Ni zadetkov.' : 'Ni shranjenih meritev.')}</td></tr>`) + '</tbody>';
+  updateBulk();
+}
+$('#hfilter').addEventListener('input', renderHistory);
+
 $('#htable').addEventListener('click', async (ev) => {
+  const cb = ev.target.closest('input[type=checkbox]');
+  if (cb) { onSelClick(cb, ev.shiftKey); return; }
+  if (ev.target.closest('label.hsel')) return;  // the label forwards the click to its checkbox
   const del = ev.target.closest('[data-del]');
   if (del) {
     ev.stopPropagation();
-    await fetch('/api/m?id=' + del.dataset.del, { method: 'DELETE' });
-    setTimeout(loadHistory, 300);
+    const r = await fetch('/api/m?id=' + del.dataset.del, { method: 'DELETE' }).catch(() => null);
+    if (r && r.status === 409) $('#hselnote').textContent = T('Meritev poteka, brisanje ni mogoče.');
+    else setTimeout(loadHistory, 300);
     return;
   }
   const tr = ev.target.closest('tr[data-id]');
@@ -534,7 +785,7 @@ $('#htable').addEventListener('click', async (ev) => {
 });
 
 // ---------------------------------------------------------------- settings
-const CFG_NUM = ['ir_ma', 'mod_hz', 'mod_duty', 'reps', 'cap_ms', 'rf_sw_ms', 'hold_ms', 'open_ms'];
+const CFG_NUM = ['ir_ma', 'mod_hz', 'mod_duty', 'reps', 'cap_ms', 'rf_sw_ms', 'hold_ms', 'open_ms', 'settle_ms'];
 function fillSettings() {
   if (cfg) {
     for (const k of CFG_NUM) if (cfg[k] !== undefined) $('#' + k).value = cfg[k];
@@ -542,16 +793,46 @@ function fillSettings() {
     $('#gain').value = cfg.gain || 'auto';
     $('#btn').value = cfg.btn || 'darken';
   }
+  fillDevNotes();
+}
+
+// WiFi and device notes only: the status poll must not overwrite values being typed in the form
+function fillDevNotes() {
   if (devStatus) {
     const w = devStatus.wifi || {};
     $('#wifinote').textContent = w.ap
-      ? `Dostopna točka ${w.ssid} (geslo adf-tester), naslov ${w.ip}. Vpiši domače omrežje, da se tester poveže vanj.`
-      : `Povezan v ${w.ssid}, naslov ${w.ip} (http://adf-tester.local).`;
+      ? L(`Dostopna točka ${w.ssid} (geslo adf-tester), naslov ${w.ip}. Vpiši domače omrežje, da se tester poveže vanj.`,
+        `Access point ${w.ssid} (password adf-tester), address ${w.ip}. Enter the home network so the tester joins it.`)
+      : L(`Povezan v ${w.ssid}, naslov ${w.ip} (http://adf-tester.local).`, `Connected to ${w.ssid}, address ${w.ip} (http://adf-tester.local).`);
     const p = devStatus.pico || {};
     const fs = devStatus.fs || {};
-    $('#devnote').textContent = `ESP32 ${devStatus.fw}, Pico ${p.fw || '?'}; prostor ${Math.round((fs.used || 0) / 1024)} / ${Math.round((fs.total || 0) / 1024)} KB` +
-      (devStatus.amb && devStatus.amb.sensor ? `; senzor okolice ${devStatus.amb.sensor}` : '; senzor okolice ni priključen');
+    const space = `${Math.round((fs.used || 0) / 1024)} / ${Math.round((fs.total || 0) / 1024)} KB`;
+    const amb = devStatus.amb && devStatus.amb.sensor;
+    $('#devnote').textContent = `ESP32 ${devStatus.fw}, Pico ${p.fw || '?'}; ` + L(
+      `prostor ${space}; ` + (amb ? `senzor okolice ${amb}` : 'senzor okolice ni priključen'),
+      `storage ${space}; ` + (amb ? `ambient sensor ${amb}` : 'no ambient sensor'));
+    const boots = Array.isArray(devStatus.boots) ? devStatus.boots : [];
+    $('#bootnote').textContent = boots.length ? L('Zadnji zagoni: ', 'Last starts: ') + boots.map(bootText).join(' · ') : '';
   }
+}
+
+// one entry of the ESP32 boot log: why it started and whether it got to 10 s of normal running
+const BOOT_REASON = {
+  power: ['vklop/RST', 'power-on/RST'], restart: ['ponovni zagon', 'restart'], panic: ['sesutje', 'crash'],
+  int_wdt: ['watchdog', 'watchdog'], task_wdt: ['watchdog', 'watchdog'], wdt: ['watchdog', 'watchdog'],
+  brownout: ['padec napetosti', 'brownout'], usb: ['USB', 'USB'], ext: ['zunanji reset', 'external reset'],
+};
+const BOOT_STAGE = {
+  start: ['začetek', 'start'], fs: ['datotečni sistem', 'file system'], store: ['meritve', 'measurements'],
+  mask: ['maska', 'helmet'], net: ['WiFi', 'WiFi'], ambient: ['senzor okolice', 'ambient sensor'], ui: ['zaslon', 'display'],
+  web: ['splet', 'web'], pico: ['Pico', 'Pico'],
+};
+function bootText(b, i) {
+  const pick = (map, k) => (map[k] ? map[k][lang === 'en' ? 1 : 0] : k);
+  const head = `#${b.n} ${pick(BOOT_REASON, b.reason)}`;
+  if (b.stage === 'running') return head + ' ✓';
+  if (i === 0) return head + ' ' + L('(zaganja se …)', '(starting …)');
+  return head + ' ✗ ' + L('ustavil pri: ', 'stopped at: ') + pick(BOOT_STAGE, b.stage);
 }
 
 $('#cfgform').addEventListener('submit', async (ev) => {
@@ -559,14 +840,15 @@ $('#cfgform').addEventListener('submit', async (ev) => {
   const body = { ets: $('#ets').checked, gain: $('#gain').value, btn: $('#btn').value };
   for (const k of CFG_NUM) body[k] = Number($('#' + k).value);
   const r = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  $('#cfgnote').textContent = r.ok ? 'Poslano Picu …' : 'Shranjevanje ni uspelo.';
+  $('#cfgnote').textContent = T(r.ok ? 'Poslano Picu …' : 'Shranjevanje ni uspelo.');
 });
 
 $('#wifisave').addEventListener('click', async () => {
   const ssid = $('#ssid').value.trim();
-  if (!ssid) { $('#wifinote').textContent = 'Vpiši ime omrežja.'; return; }
+  if (!ssid) { $('#wifinote').textContent = L('Vpiši ime omrežja.', 'Enter the network name.'); return; }
   await fetch('/api/wifi', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ssid, pass: $('#pass').value }) });
-  $('#wifinote').textContent = `Shranjeno. Tester se ponovno zažene in poveže v ${ssid}; poišči ga na http://adf-tester.local.`;
+  $('#wifinote').textContent = L(`Shranjeno. Tester se ponovno zažene in poveže v ${ssid}; poišči ga na http://adf-tester.local.`,
+    `Saved. The tester restarts and joins ${ssid}; find it at http://adf-tester.local.`);
 });
 
 $('#picoreset').addEventListener('click', () => fetch('/api/pico_reset', { method: 'POST' }));
@@ -584,7 +866,7 @@ function postFile(url, file, onProgress) {
     x.open('POST', url);
     x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     x.onload = () => (x.status < 300 ? resolve(x.responseText) : reject(new Error(x.responseText || String(x.status))));
-    x.onerror = () => reject(new Error('povezava prekinjena'));
+    x.onerror = () => reject(new Error(T('povezava prekinjena')));
     const fd = new FormData();
     fd.append('file', file, file.name);
     x.send(fd);
@@ -592,34 +874,34 @@ function postFile(url, file, onProgress) {
 }
 function nextUp(ms = 15000) {
   return new Promise((resolve) => {
-    const t = setTimeout(() => { upWait = null; resolve({ error: 'ni odziva' }); }, ms);
+    const t = setTimeout(() => { upWait = null; resolve({ error: T('ni odziva') }); }, ms);
     upWait = (ev) => { clearTimeout(t); resolve(ev); };
   });
 }
 async function updateEsp() {
   const f = $('#fw_esp').files[0];
-  if (!f) return fwState('Izberi firmware.bin za ESP32.');
+  if (!f) return fwState(T('Izberi firmware.bin za ESP32.'));
   try {
-    await postFile('/api/ota/esp', f, (p) => fwState('Nalagam firmware ESP32 …', p));
-    fwState('Naloženo. ESP32 se ponovno zažene, stran se poveže sama.');
-  } catch (e) { fwState('Napaka: ' + e.message); }
+    await postFile('/api/ota/esp', f, (p) => fwState(T('Nalagam firmware ESP32 …'), p));
+    fwState(T('Naloženo. ESP32 se ponovno zažene, stran se poveže sama.'));
+  } catch (e) { fwState(T('Napaka') + ': ' + e.message); }
 }
 async function updatePico() {
   const f = $('#fw_pico').files[0];
-  if (!f) return fwState('Izberi firmware za Pico.');
+  if (!f) return fwState(T('Izberi firmware za Pico.'));
   try {
-    await postFile('/api/ota/pico', f, (p) => fwState('Pošiljam na ESP32 …', 0.2 * p));
-    fwState('Prenašam na Pico …', 0.2);  // continues with pico_up events
-  } catch (e) { fwState('Napaka: ' + e.message); }
+    await postFile('/api/ota/pico', f, (p) => fwState(T('Pošiljam na ESP32 …'), 0.2 * p));
+    fwState(T('Prenašam na Pico …'), 0.2);  // continues with pico_up events
+  } catch (e) { fwState(T('Napaka') + ': ' + e.message); }
 }
 async function updateNextion() {
   const f = $('#fw_nex').files[0];
-  if (!f) return fwState('Izberi .tft za zaslon.');
-  fwState('Pripravljam zaslon …', 0);
+  if (!f) return fwState(T('Izberi .tft za zaslon.'));
+  fwState(T('Pripravljam zaslon …'), 0);
   let ev = nextUp();
   const r = await fetch('/api/nex/begin', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ size: f.size, baud: Number($('#nexbaud').value) }) });
-  if (!r.ok) { upWait = null; return fwState('Napaka: ' + (await r.text())); }
+  if (!r.ok) { upWait = null; return fwState(T('Napaka') + ': ' + (await r.text())); }
   ev = await ev;
   let sent = 0;
   while (!ev.error && !ev.done) {
@@ -629,20 +911,526 @@ async function updateNextion() {
     await fetch('/api/nex/chunk?off=' + off, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: buf });
     sent += end - off;
     ev = await wait;
-    if (!ev.error) fwState(`Zaslon: ${Math.round((ev.next / f.size) * 100)} %, poslano ${Math.round(sent / 1024)} KB`, ev.next / f.size);
+    if (!ev.error) fwState(L(`Zaslon: ${Math.round((ev.next / f.size) * 100)} %, poslano ${Math.round(sent / 1024)} KB`,
+      `Display: ${Math.round((ev.next / f.size) * 100)} %, sent ${Math.round(sent / 1024)} KB`), ev.next / f.size);
   }
-  fwState(ev.error ? 'Napaka: ' + ev.error
-    : `Zaslon posodobljen: poslano ${Math.round(sent / 1024)} od ${Math.round(f.size / 1024)} KB, ostalo je že imel.`);
+  fwState(ev.error ? T('Napaka') + ': ' + ev.error
+    : L(`Zaslon posodobljen: poslano ${Math.round(sent / 1024)} od ${Math.round(f.size / 1024)} KB, ostalo je že imel.`,
+      `Display updated: sent ${Math.round(sent / 1024)} of ${Math.round(f.size / 1024)} KB, it had the rest.`));
 }
 $('#fw_esp_go').addEventListener('click', updateEsp);
 $('#fw_pico_go').addEventListener('click', updatePico);
 $('#fw_nex_go').addEventListener('click', updateNextion);
 
+// ---------------------------------------------------------------- live sensor view
+const LIVE_SPAN_MS = 30000;
+const LIVE_KEEP_MS = 20000;  // the Pico ends the view 60 s after the last live command
+const live = { on: false, mine: false, pts: [], zero: 0, ref: NaN, last: null, keep: null, drawPending: false };
+
+// current in nA -> "12,34 nA" / "1,234 µA"
+function fmtI(v) {
+  if (!fin(v)) return '–';
+  const a = Math.abs(v);
+  if (a >= 1000) return fmt(v / 1000, a >= 100000 ? 1 : a >= 10000 ? 2 : 3, ' µA');
+  return fmt(v, a >= 100 ? 1 : a >= 10 ? 2 : 3, ' nA');
+}
+
+async function liveCmd(extra = {}) {
+  const body = { cmd: 'live', wled: $('#live_wled').checked, gain: $('#live_gain').value, ...extra };
+  try {
+    const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.status === 409) $('#live_raw').textContent = T('Meritev poteka, živi pogled ni mogoč.');
+    return r.ok;
+  } catch { return false; }
+}
+
+function setLiveOn(on) {
+  live.on = on;
+  $('#live_go').textContent = T(on ? 'Ustavi' : 'Začni');
+  for (const id of ['#live_zero', '#live_ref', '#live_flash']) $(id).disabled = !on;
+  if (!on) {
+    live.mine = false;
+    clearInterval(live.keep);
+    live.keep = null;
+  }
+}
+
+function liveValue(ev) { return ev.i_na - live.zero; }
+
+function renderLiveRead() {
+  const ev = live.last;
+  if (!ev) return;
+  const v = liveValue(ev);
+  $('#live_val').textContent = fmtI(v);
+  let rel = '';
+  if (fin(live.ref) && live.ref > 0) {
+    const t = v / live.ref;
+    rel = `τ ${fmt(t * 100, t >= 0.1 ? 1 : 3, ' %')}` + (t > 0 ? ` · DIN ${fmt(1 + (7 / 3) * Math.log10(1 / t), 1)}` : '');
+  }
+  $('#live_rel').textContent = rel;
+  $('#live_raw').textContent = `SIG_LO ${fmt(ev.lo, 0)} · SIG_HI ${fmt(ev.hi, 0)} · VBIAS ${fmt(ev.vb, 0)} · ${ev.range === '2k7' ? fmt(2.7, 1, ' kΩ') : '27 kΩ'}` +
+    ` · LED ${T(ev.wled ? 'vklop' : 'izklop')}` + (live.zero ? ` · ${T('ničla')} ${fmtI(live.zero)}` : '') +
+    (ev.sat ? ' · ' + T('NASIČENO, preveč svetlobe') : '');
+  $('#live_raw').classList.toggle('err', !!ev.sat);
+}
+
+function liveEvent(ev) {
+  if (!live.on) setLiveOn(true);
+  const pts = live.pts;
+  if (pts.length && ev.ms < pts[pts.length - 1].ms) pts.length = 0;  // the Pico restarted
+  pts.push({ ms: ev.ms, i: ev.i_na, sat: !!ev.sat, flash: !!ev.flash });
+  while (pts.length && pts[0].ms < ev.ms - LIVE_SPAN_MS) pts.shift();
+  live.last = ev;
+  renderLiveRead();
+  if (!live.drawPending) {
+    live.drawPending = true;
+    requestAnimationFrame(() => { live.drawPending = false; drawLive(); });
+  }
+}
+
+function drawLive() {
+  const box = $('#livebox'), cv = $('#livechart');
+  const w = box.clientWidth, h = box.clientHeight;
+  if (!w || !h) return;  // tab hidden
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = '12px system-ui, sans-serif';
+  const pts = live.pts;
+  if (!pts.length) {
+    ctx.fillStyle = css('--muted');
+    ctx.fillText(T('Pritisni Začni.'), 16, 28);
+    return;
+  }
+  const logY = $('#live_log').checked;
+  const now = pts[pts.length - 1].ms;
+  const vals = pts.map((p) => p.i - live.zero);
+  const L = 58, R = 14, TP = 12, B = 30;
+  let y0, y1, unit = 1;
+  if (logY) {
+    const pos = vals.filter((v) => v > 0);
+    const lo = pos.length ? Math.min(...pos) : 0.01, hi = pos.length ? Math.max(...pos) : 1;
+    y0 = Math.floor(Math.log10(Math.max(lo, 1e-3)));
+    y1 = Math.max(y0 + 1, Math.ceil(Math.log10(Math.max(hi, 1e-3))));
+  } else {
+    const mx = Math.max(...vals), mn = Math.min(...vals);
+    unit = Math.max(Math.abs(mx), Math.abs(mn)) >= 1000 ? 1000 : 1;
+    y0 = Math.min(0, mn) / unit;
+    y1 = (mx > 0 ? mx * 1.1 : 1) / unit;
+    if (y1 - y0 < 1e-3) y1 = y0 + 1e-3;
+  }
+  const X = (ms) => L + (1 - (now - ms) / LIVE_SPAN_MS) * (w - L - R);
+  const yv = (v) => (logY ? Math.log10(Math.max(v, 10 ** y0)) : v / unit);
+  const Y = (v) => TP + (1 - (yv(v) - y0) / (y1 - y0)) * (h - TP - B);
+
+  ctx.strokeStyle = css('--grid');
+  ctx.fillStyle = css('--muted');
+  ctx.lineWidth = 1;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const yt = logY ? Array.from({ length: y1 - y0 + 1 }, (_, k) => y0 + k) : niceTicks(y0, y1, 5);
+  for (const t of yt) {
+    const y = Math.round(TP + (1 - (t - y0) / (y1 - y0)) * (h - TP - B)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke();
+    const dec = (k) => (k >= 3 ? `${10 ** (k - 3)} µA` : k >= 0 ? `${10 ** k} nA` : `${10 ** (k + 3)} pA`);
+    ctx.fillText(logY ? dec(t) : fmt(t, Math.abs(t) < 10 && t % 1 ? 1 : 0), L - 6, y);
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let s = -30; s <= 0; s += 5) {
+    const x = Math.round(X(now + s * 1000)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, TP); ctx.lineTo(x, h - B); ctx.stroke();
+    ctx.fillText(String(s), x, h - B + 5);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillText('s', w - R, h - 13);
+  ctx.save();
+  ctx.translate(13, TP + (h - TP - B) / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.fillText(T(logY ? 'fototok' : unit === 1000 ? 'fototok (µA)' : 'fototok (nA)'), 0, 0);
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(L, TP, w - L - R, h - TP - B); ctx.clip();
+  ctx.strokeStyle = css('--mk');
+  for (const p of pts) {
+    if (!p.flash) continue;
+    const x = Math.round(X(p.ms)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x, TP); ctx.lineTo(x, h - B); ctx.stroke();
+  }
+  ctx.strokeStyle = css('--lo');
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach((p, k) => (k ? ctx.lineTo(X(p.ms), Y(vals[k])) : ctx.moveTo(X(p.ms), Y(vals[k]))));
+  ctx.stroke();
+  ctx.fillStyle = css('--hi');
+  pts.forEach((p, k) => { if (p.sat) ctx.fillRect(X(p.ms) - 3, Y(vals[k]) - 3, 6, 6); });
+  ctx.restore();
+}
+
+$('#live_go').addEventListener('click', async () => {
+  if (live.on) {
+    await liveCmd({ stop: true });
+    return;
+  }
+  live.pts = [];
+  if (await liveCmd()) {
+    live.mine = true;
+    clearInterval(live.keep);
+    live.keep = setInterval(() => liveCmd(), LIVE_KEEP_MS);
+  }
+});
+$('#live_wled').addEventListener('change', () => live.on && liveCmd());
+$('#live_gain').addEventListener('change', () => live.on && liveCmd());
+$('#live_flash').addEventListener('click', () => liveCmd({ flash: true }));
+$('#live_zero').addEventListener('click', () => {
+  if (live.last) live.zero = live.last.i_na;
+  live.ref = NaN;
+  renderLiveRead();
+  drawLive();
+});
+$('#live_ref').addEventListener('click', () => {
+  if (live.last) live.ref = liveValue(live.last);
+  renderLiveRead();
+});
+$('#live_log').addEventListener('change', drawLive);
+new ResizeObserver(() => drawLive()).observe($('#livebox'));
+// closing the page turns the white LED off at once instead of after the timeout
+window.addEventListener('pagehide', () => {
+  if (live.on && live.mine) navigator.sendBeacon('/api/cmd', new Blob([JSON.stringify({ cmd: 'live', stop: true })], { type: 'application/json' }));
+});
+
+// ---------------------------------------------------------------- mask under test and profiles
+// The current mask goes with every new measurement (ESP32 /api/mask); a stored measurement gets corrected with
+// /api/editmask. Both forms are built from MASK_FIELDS with the prefixes "m" and "e".
+const MASK_FIELDS = [
+  ['prof', 'Profil', 'select'],
+  ['maker', 'Proizvajalec', 'text'],
+  ['model', 'Model', 'text'],
+  ['art', 'Številka artikla', 'text'],
+  ['sn', 'Serijska številka', 'text'],
+  ['din_light', 'Svetlo stanje (DIN, znano)', 'number', '0.1', 1, 6],
+  ['shade_set', 'Nastavljena stopnja (DIN)', 'number', '0.5', 1, 16],
+  ['ts_max_us', 'Meja t_s (µs)', 'number', '1', 0, 100000],
+  ['note', 'Opomba', 'text', null, null, null, 'wide'],
+];
+let profiles = [];
+const profKey = (p) => `${String((p && p.maker) || '').toLowerCase()}|${String((p && p.model) || '').toLowerCase()}`;
+const profileOf = (m) => profiles.find((q) => profKey(q) === profKey(m));
+const rng = (a) => (a && a.length === 2 ? `${fmtShade(a[0])}–${fmtShade(a[1])}` : '');
+
+function buildMaskForm(box) {
+  const px = box.dataset.prefix;
+  box.innerHTML = MASK_FIELDS.map(([k, lab, type, step, min, max, cls]) => (type === 'select'
+    ? `<label class="wide">${lab}<select id="${px}_${k}"></select></label>`
+    : `<label${cls ? ` class="${cls}"` : ''}>${lab}<input id="${px}_${k}" type="${type}"${step ? ` step="${step}"` : ''}${min != null ? ` min="${min}"` : ''}${max != null ? ` max="${max}"` : ''} autocomplete="off"></label>`)).join('') +
+    `<p class="note wide" id="${px}_hint"></p>`;
+}
+
+function fillProfiles(px) {
+  const sel = $(`#${px}_prof`);
+  const list = [...profiles].sort((a, b) => maskName(a).localeCompare(maskName(b), 'sl'));
+  const keep = sel.value;
+  sel.innerHTML = `<option value="">${T('– brez profila –')}</option>` +
+    list.map((p) => `<option value="${escapeHtml(profKey(p))}">${escapeHtml(maskName(p))}${p.art ? ' · ' + escapeHtml(p.art) : ''}</option>`).join('');
+  sel.value = keep;
+}
+
+function readMask(px) {
+  const m = {};
+  for (const [k, , type] of MASK_FIELDS) {
+    if (type === 'select') continue;
+    const v = $(`#${px}_${k}`).value.trim();
+    if (v) m[k] = type === 'number' ? Number(v.replace(',', '.')) : v;
+  }
+  return m;
+}
+
+function fillMask(px, m) {
+  m = m || {};
+  for (const [k, , type] of MASK_FIELDS) if (type !== 'select') $(`#${px}_${k}`).value = m[k] ?? '';
+  const p = profileOf(m);
+  $(`#${px}_prof`).value = p ? profKey(p) : '';
+  maskHint(px);
+}
+
+function maskHint(px) {
+  const m = readMask(px);
+  const p = profileOf(m);
+  const parts = [];
+  if (p) {
+    if (p.manual) parts.push(`${T('ročno')} ${rng(p.manual)}`);
+    if (p.auto) parts.push(`${T('samodejno')} ${rng(p.auto)}`);
+    if (p.delay_s) parts.push(`${T('odpiranje ')}${fmt(p.delay_s[0], 2)}–${fmt(p.delay_s[1], 1)} s`);
+    if (p.ts55_us) parts.push(`${T('t_s pri 55 °C')} ${p.ts55_us} µs`);
+    if (p.en379) parts.push(`EN 379 ${p.en379}`);
+    if (p.iso16321) parts.push(`ISO 16321 ${p.iso16321}`);
+    if (p.note) parts.push(p.note);
+  }
+  let warn = '';
+  if (m.shade_set) {
+    if (p && p.auto) warn += T('Za oceno stopnje na maski izklopi ShadeTronic (ročni način). ');
+    if (p && p.manual && (m.shade_set < p.manual[0] || m.shade_set > p.manual[1]))
+      warn += L(`Stopnja ${fmtShade(m.shade_set)} je zunaj ročnega območja ${rng(p.manual)}. `,
+        `Shade ${fmtShade(m.shade_set)} is outside the manual range ${rng(p.manual)}. `);
+    if (!m.din_light) warn += T('Brez znanega svetlega stanja se stopnja oceni iz kalibracije. ');
+  }
+  const el = $(`#${px}_hint`);
+  el.textContent = warn + parts.join(' · ');
+  el.classList.toggle('err', !!warn);
+}
+
+function applyProfile(px) {
+  const p = profiles.find((q) => profKey(q) === $(`#${px}_prof`).value);
+  if (!p) return;
+  for (const k of ['maker', 'model', 'art', 'din_light', 'ts_max_us']) $(`#${px}_${k}`).value = p[k] ?? '';
+}
+
+function renderMaskSum() {
+  const m = readMask('m');
+  const bits = [maskName(m) || T('ni vpisana')];
+  if (m.sn) bits.push('SN ' + m.sn);
+  if (m.shade_set) bits.push(T('nastavljena DIN') + ' ' + fmtShade(m.shade_set));
+  $('#masksum').textContent = bits.join(' · ');
+}
+
+let maskTimer = null;
+async function saveMask() {
+  try {
+    const r = await postJson('/api/mask', readMask('m'));
+    $('#m_state').textContent = T(r.ok ? 'Shranjeno, velja za naslednje meritve.' : 'Shranjevanje ni uspelo.');
+  } catch { $('#m_state').textContent = T('Shranjevanje ni uspelo.'); }
+}
+
+async function loadMask() {
+  let d;
+  try { d = await (await fetch('/api/mask')).json(); } catch { return; }
+  profiles = d.profiles || [];
+  fillProfiles('m');
+  fillProfiles('e');
+  fillMask('m', d.cur || {});
+  renderMaskSum();
+  if (!maskName(d.cur || {})) $('#maskbox').open = true;
+}
+
+async function profilesChanged(r, msg) {
+  if (!r.ok) { $('#m_state').textContent = T('Profila ni mogoče shraniti.'); return; }
+  const m = readMask('m');
+  profiles = await r.json();
+  fillProfiles('m');
+  fillProfiles('e');
+  fillMask('m', m);
+  $('#m_state').textContent = msg;
+}
+
+buildMaskForm($('#maskform'));
+buildMaskForm($('#editform'));
+$('#maskform').addEventListener('input', (ev) => {
+  if (ev.target.id === 'm_prof') applyProfile('m');
+  else if (ev.target.id === 'm_maker' || ev.target.id === 'm_model') $('#m_prof').value = profileOf(readMask('m')) ? profKey(readMask('m')) : '';
+  maskHint('m');
+  renderMaskSum();
+  $('#m_state').textContent = '';
+  clearTimeout(maskTimer);
+  maskTimer = setTimeout(saveMask, 600);
+});
+$('#m_saveprof').addEventListener('click', async () => {
+  const m = readMask('m');
+  if (!m.model) { $('#m_state').textContent = T('Za profil vpiši vsaj model.'); return; }
+  const old = profileOf(m) || {};
+  const profile = { ...old, maker: m.maker || '', model: m.model, art: m.art, din_light: m.din_light, ts_max_us: m.ts_max_us };
+  profilesChanged(await postJson('/api/profiles', { op: 'save', profile }), L(`Profil ${maskName(m)} shranjen.`, `Profile ${maskName(m)} saved.`));
+});
+$('#m_delprof').addEventListener('click', async () => {
+  const p = profileOf(readMask('m'));
+  if (!p) { $('#m_state').textContent = T('Ta maska nima profila.'); return; }
+  if (!confirm(L(`Izbrišem profil ${maskName(p)}?`, `Delete profile ${maskName(p)}?`))) return;
+  profilesChanged(await postJson('/api/profiles', { op: 'delete', maker: p.maker, model: p.model }), T('Profil izbrisan.'));
+});
+
+// correcting the mask data of the measurement shown
+$('#editmask').addEventListener('click', () => {
+  const box = $('#editbox');
+  box.hidden = !box.hidden;
+  if (!box.hidden) {
+    box.open = true;
+    fillMask('e', (cur && cur.meta && cur.meta.mask) || {});
+    $('#e_state').textContent = '';
+  }
+});
+$('#editform').addEventListener('input', (ev) => {
+  if (ev.target.id === 'e_prof') applyProfile('e');
+  maskHint('e');
+});
+$('#e_save').addEventListener('click', async () => {
+  if (!cur || !cur.id) return;
+  let r;
+  try { r = await postJson('/api/editmask?id=' + cur.id, readMask('e')); } catch { r = { ok: false, status: 0 }; }
+  $('#e_state').textContent = T(r.status === 409 ? 'Meritev poteka, poskusi pozneje.' : r.ok ? 'Shranjujem …' : 'Popravek ni uspel.');
+});
+
+$('#passshow').addEventListener('change', (ev) => { $('#pass').type = ev.target.checked ? 'text' : 'password'; });
+
+// ---------------------------------------------------------------- help: "?" with a tip on hover / tap
+const HELP = {
+  ts: 'Preklopni čas po EN 379: t_s = ∫ τ(t)/τ₁ dt od vklopa sprožilne svetlobe (tukaj IR) do trenutka, ko prepustnost pade na 3-kratnik temnega stanja; τ₁ je svetlo stanje. To je čas, v katerem bi skozi povsem odprt filter prišlo enako svetlobe kot med celim prehodom. Proizvajalci ga navajajo pri 23 °C in pogosto pri 55 °C.',
+  ts_max: 'Meja preklopnega časa: iz profila maske (podatek proizvajalca pri 23 °C), sicer iz nastavitve »Meja t_s« na zaslonu. t_s pod mejo = ustreza.',
+  t3x: 'Zgornja meja integrala za t_s: čas od vklopa IR, ko prepustnost pade na 3 × temno stanje (temno stanje = povprečje zadnje četrtine zajema).',
+  t_start: 'Začetek zatemnitve: prepustnost pade pod 90 % svetlega stanja. Vsebuje zakasnitev zaznave v senzorjih maske in odziv LCD.',
+  t10: 'Čas od vklopa IR, ko prepustnost pade na 10 % svetlega stanja.',
+  din_l: 'Svetlo stanje (odprta maska) v stopnjah DIN: N = 1 + 7/3 · log10(1/τ). »vpisano« = iz profila maske, »kalibracija« = glede na meritev brez maske.',
+  din_d: 'Temno stanje = svetlo stanje + izmerjeni ΔDIN. Merjeno v zadnji četrtini zajema, ko se maska ustali.',
+  ddin: 'Razlika med svetlim in temnim stanjem: ΔDIN = 7/3 · log10(τ₁/τ₂). Ni odvisna od razdalje med LED in senzorjem.',
+  shade_set: 'Stopnja, nastavljena na maski med preizkusom. Ustreza, če je izmerjeno temno stanje v pasu ±0,5 DIN (meje prepustnosti po EN 169 / EN 379). Samodejna stopnja (ShadeTronic) mora biti izklopljena.',
+  din_light: 'Znano svetlo stanje maske (podatek proizvajalca, npr. 2,0 za CLT, 2,5, 3, 4). Vsaka meritev se umeri sama: temno = svetlo + ΔDIN. Prazno = absolutni DIN iz kalibracije.',
+  prof: 'Profil izpolni proizvajalca, model, številko artikla, svetlo stanje in mejo t_s; pokaže še ročno in samodejno območje. Podatki o maski se shranijo k vsaki meritvi in jih lahko kasneje popraviš.',
+  reps: 'Meritev se ponovi; z ETS je proženje vsakič zamaknjeno za 4 µs / ponovitve, kar izboljša časovno ločljivost (ADC vzorči na 2 µs). Rezultat je povprečje ± standardni odklon.',
+  ir: 'Tok IR LED med bliskom in utripanje. Utripanje posnema utripanje obloka; trajen blisk strojna zaščita prekine po ~15–20 ms.',
+  ir_ma: 'Tok IR LED med bliskom (0–300 mA). Dve TSAL6100 zaporedno; trajno prenesejo 100 mA, v bliskih več.',
+  mod_hz: 'Frekvenca utripanja IR (posnema utripanje obloka). 0 = trajno, a strojna zaščita trajen blisk prekine po ~15–20 ms.',
+  mod_duty: 'Delež časa, ko IR sveti pri utripanju.',
+  ets: 'ETS (equivalent time sampling): pri ponovitvah se proženje zamakne za 4 µs / ponovitve, da se vzorci prepletejo.',
+  range: 'Obseg transimpedančnega ojačevalnika: 27 kΩ za šibko, 2,7 kΩ za močno svetlobo. Samodejno izbere glede na svetlo stanje; pri temnem stanju lahko preklopi na 27 kΩ.',
+  gain: 'Obseg transimpedančnega ojačevalnika: 27 kΩ za šibko, 2,7 kΩ za močno svetlobo; samodejno izbere po svetlem stanju.',
+  cap_ms: 'Dolžina zajema zatemnitve (do 120 ms). Temno stanje je povprečje zadnje četrtine.',
+  rf_sw_ms: 'Če se zajem začne v obsegu 2,7 kΩ, po tem času preklopi na 27 kΩ za boljšo ločljivost temnega stanja.',
+  settle_ms: 'Hipni vklop bele LED lahko sproži masko. Pred meritvijo svetlega stanja tester počaka, da se maska odpre: nastavi malo več od zakasnitve maske, v zaprtem nosilcu lahko 0.',
+  hold_ms: 'Odpiranje: toliko časa IR drži masko temno, preden ga tester izklopi in meri odpiranje.',
+  open_ms: 'Odpiranje: dolžina zajema po izklopu IR. Mora biti daljša od zakasnitve, nastavljene na maski.',
+  btn: 'Katero meritev sproži tipka START na ohišju.',
+  open: 'Odpiranje (temno → svetlo), merjeno od izklopa IR: začetek (3 × temno stanje), 50 % in 90 % svetlega stanja. Odvisno od zakasnitve, nastavljene na maski.',
+  threshold: 'Prag občutljivosti: najmanjši tok IR, pri katerem maska še zatemni (prepustnost pod 30 %). Iskanje z razpolavljanjem.',
+  darken: 'Zatemnitev (svetlo → temno): preklopni čas t_s po EN 379, časi do 90 % in 10 %, temno stanje in ΔDIN.',
+  ntc: 'Temperatura kasete (NTC ob maski). Preklopni čas je odvisen od temperature; podatki proizvajalcev so pri 23 °C in 55 °C.',
+  i_l: 'Fototok BPW21 v svetlem stanju (skozi odprto masko).',
+  cal: 'Kalibracija izmeri belo LED brez maske (τ = 1) za absolutni DIN. Velja, dokler se LED in senzor ne premakneta; z vpisanim svetlim stanjem v profilu je ne potrebuješ.',
+  boot: 'Zadnji zagoni ESP32: vzrok (vklop/RST, padec napetosti, sesutje, watchdog …) in ali je zagon prišel do 10 s normalnega delovanja (✓). ✗ pove, pri katerem koraku se je ustavil: obesil, sesul ali je bil prej izklopljen. Zagon, pri katerem čip sploh ne zažene kode (RGB LED ostane temna), se ne zapiše.',
+  live: 'Fototok 20-krat na sekundo. Ničla odšteje trenutno vrednost (pokrij senzor), Referenca jo vzame za 100 % in pokaže τ in DIN, IR blisk sproži masko.',
+  od: 'DIN = stopnja zaščite, OD = optična gostota log10(1/τ). ΔDIN = 7/3 · ΔOD.',
+  xzoom: 'Prehod: okolica preklopa (do 3 × t3x). Celoten zajem: vseh 120 ms, kjer se vidi ustaljeno temno stanje.',
+  report: 'Zapisnik maske: zadnja zatemnitev, odpiranje in prag iste maske (ista serijska številka, brez nje isti model) z oceno, na eni strani A4.',
+  verdict: 'Ocena iz meje t_s in nastavljene stopnje. * pri DIN pomeni vpisano svetlo stanje (profil), ne kalibracijo.',
+};
+const HELP_EN = {
+  ts: 'Switching time per EN 379: t_s = ∫ τ(t)/τ₁ dt from the moment the triggering light comes on (here IR) until the transmittance falls to 3 times the dark state; τ₁ is the light state. It is the time in which a fully open filter would pass the same light as the whole transition. Manufacturers state it at 23 °C and often at 55 °C.',
+  ts_max: 'Switching-time limit: from the helmet profile (manufacturer data at 23 °C), otherwise from the "t_s limit" setting on the display. t_s below the limit = pass.',
+  t3x: 'Upper limit of the t_s integral: the time from IR on when the transmittance falls to 3 × the dark state (dark state = mean of the last quarter of the capture).',
+  t_start: 'Darkening starts: transmittance falls below 90 % of the light state. Includes the detection delay of the helmet sensors and the LCD response.',
+  t10: 'Time from IR on until the transmittance falls to 10 % of the light state.',
+  din_l: 'Light state (open helmet) as a shade number: N = 1 + 7/3 · log10(1/τ). "entered" = from the helmet profile, "calibration" = against a measurement without the helmet.',
+  din_d: 'Dark state = light state + the measured ΔDIN. Measured in the last quarter of the capture, when the helmet has settled.',
+  ddin: 'Difference between light and dark state: ΔDIN = 7/3 · log10(τ₁/τ₂). Does not depend on the distance between LED and sensor.',
+  shade_set: 'Shade set on the helmet during the test. Passes when the measured dark state is within ±0.5 (transmittance limits of EN 169 / EN 379). Automatic shade (ShadeTronic) must be off.',
+  din_light: 'Known light state of the helmet (manufacturer data, e.g. 2.0 for CLT, 2.5, 3, 4). Every measurement calibrates itself: dark = light + ΔDIN. Empty = absolute shade from the calibration.',
+  prof: 'A profile fills in manufacturer, model, article number, light state and t_s limit and shows the manual and automatic range. The helmet data is stored with every measurement and can be corrected later.',
+  reps: 'The test is repeated; with ETS the trigger is shifted by 4 µs / repetitions each time, which improves the time resolution (the ADC samples every 2 µs). The result is mean ± standard deviation.',
+  ir: 'IR LED current during the flash and modulation. Modulation imitates the flicker of an arc; a steady flash is cut by hardware after ~15–20 ms.',
+  ir_ma: 'IR LED current during the flash (0–300 mA). Two TSAL6100 in series; 100 mA continuous, more in flashes.',
+  mod_hz: 'IR modulation frequency (imitates the arc flicker). 0 = steady, but hardware cuts a steady flash after ~15–20 ms.',
+  mod_duty: 'Share of the time the IR is on when modulated.',
+  ets: 'ETS (equivalent time sampling): repetitions shift the trigger by 4 µs / repetitions so the samples interleave.',
+  range: 'Transimpedance amplifier range: 27 kΩ for weak, 2.7 kΩ for strong light. Picked automatically from the light state; may switch to 27 kΩ for the dark state.',
+  gain: 'Transimpedance amplifier range: 27 kΩ for weak, 2.7 kΩ for strong light; automatic picks it from the light state.',
+  cap_ms: 'Darkening capture length (up to 120 ms). The dark state is the mean of its last quarter.',
+  rf_sw_ms: 'If the capture starts in the 2.7 kΩ range, switch to 27 kΩ after this time for a better resolution of the dark state.',
+  settle_ms: 'Switching the white LED on abruptly can trigger the helmet. Before measuring the light state the tester waits for it to open: set a bit more than the helmet delay; 0 in a closed holder.',
+  hold_ms: 'Opening: the IR keeps the helmet dark this long before the tester switches it off and measures the opening.',
+  open_ms: 'Opening: capture length after IR off. Must be longer than the delay set on the helmet.',
+  btn: 'Which test the START button on the enclosure runs.',
+  open: 'Opening (dark → light), from IR off: start (3 × dark state), 50 % and 90 % of the light state. Depends on the delay set on the helmet.',
+  threshold: 'Sensitivity threshold: the lowest IR current at which the helmet still darkens (transmittance below 30 %). Found by bisection.',
+  darken: 'Darkening (light → dark): switching time t_s per EN 379, times to 90 % and 10 %, dark state and ΔDIN.',
+  ntc: 'Cassette temperature (NTC next to the helmet). The switching time depends on temperature; manufacturer data is at 23 °C and 55 °C.',
+  i_l: 'BPW21 photocurrent in the light state (through the open helmet).',
+  cal: 'Calibration measures the white LED without a helmet (τ = 1) for an absolute shade. Valid as long as LED and sensor do not move; not needed with a known light state in the profile.',
+  boot: 'Last ESP32 starts: the cause (power-on/RST, brownout, crash, watchdog …) and whether the start reached 10 s of normal running (✓). ✗ tells at which step it stopped: hung, crashed or was switched off before. A start where the chip never runs the code (RGB LED stays dark) leaves no entry.',
+  live: 'Photocurrent 20 times a second. Zero subtracts the present value (cover the sensor), Reference takes it as 100 % and shows τ and shade, IR flash triggers the helmet.',
+  od: 'DIN = shade number, OD = optical density log10(1/τ). ΔDIN = 7/3 · ΔOD.',
+  xzoom: 'Transition: around the switching (up to 3 × t3x). Full capture: all 120 ms, showing the settled dark state.',
+  report: 'Helmet report: the latest darkening, opening and threshold test of the same helmet (same serial number, without one the same model) with the verdict, on one A4 page.',
+  verdict: 'Verdict from the t_s limit and the shade set. * at DIN means the light state was entered (profile), not calibrated.',
+};
+const helpText = (key) => (lang === 'en' ? HELP_EN[key] : HELP[key]) || '';
+const ROW_HELP = {
+  'Preklopni čas t_s (EN 379)': 'ts', 'Meja t_s': 'ts_max', 'Čas do 3× temnega stanja': 't3x', 'Začetek zatemnitve (−10 %)': 't_start',
+  'Do 10 % svetlobe': 't10', 'Svetlo stanje': 'din_l', 'Temno stanje': 'din_d', 'Sprememba stopnje': 'ddin',
+  'Nastavljena stopnja': 'shade_set', 'Ponovitve': 'reps', 'Tok IR / utripanje': 'ir', 'Obseg TIA': 'range',
+  'Začetek odpiranja': 'open', 'Do 50 % svetlobe': 'open', 'Do 90 % svetlobe': 'open', 'Temno stanje (ΔDIN)': 'ddin',
+  'Zatemnjeno pred izklopom': 'hold_ms', 'Prag občutljivosti': 'threshold', 'Temperatura kasete': 'ntc', 'Fototok svetlo': 'i_l',
+};
+// i18nApply() also relabels the icons already on the page
+const helpIcon = (key) => (HELP[key] ? `<span class="help" data-help="${key}" tabindex="0" role="button" aria-label="${T('Pomoč')}">?</span>` : '');
+
+// next to a form control (inside its label text), a legend or heading (at the end) or a button (after it)
+function addHelp(sel, key) {
+  const el = typeof sel === 'string' ? $(sel) : sel;
+  if (!el) return;
+  if (el.matches('input, select')) {
+    const lab = el.closest('label');
+    const t = lab && [...lab.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!t) return;
+    const s = document.createElement('span');
+    s.textContent = t.textContent.trimEnd();
+    t.replaceWith(s);
+    s.insertAdjacentHTML('beforeend', helpIcon(key));
+  } else if (el.matches('button, .seg')) {
+    el.insertAdjacentHTML('afterend', helpIcon(key));
+  } else {
+    el.insertAdjacentHTML('beforeend', helpIcon(key));
+  }
+}
+for (const k of ['ir_ma', 'mod_hz', 'mod_duty', 'reps', 'ets', 'cap_ms', 'rf_sw_ms', 'settle_ms', 'gain', 'hold_ms', 'open_ms', 'btn']) addHelp('#' + k, k);
+for (const px of ['m', 'e']) for (const k of ['prof', 'din_light', 'shade_set', 'ts_max_us']) addHelp(`#${px}_${k}`, k === 'ts_max_us' ? 'ts_max' : k);
+addHelp('[data-cmd="darken"]', 'darken');
+addHelp('[data-cmd="open"]', 'open');
+addHelp('[data-cmd="threshold"]', 'threshold');
+addHelp('#yaxis', 'od');
+addHelp('#xzoom', 'xzoom');
+addHelp('#report', 'report');
+for (const lg of $$('legend')) {
+  if (lg.textContent.startsWith('Svetloba')) addHelp(lg, 'cal');
+  else if (lg.textContent.startsWith('Senzor')) addHelp(lg, 'live');
+  else if (lg.textContent.startsWith('Naprava')) addHelp(lg, 'boot');
+}
+
+// the tip: hover and keyboard focus on desktop, tap on touch screens
+const tip = $('#helptip');
+let tipFor = null;
+function showTip(el) {
+  tipFor = el;
+  tip.textContent = helpText(el.dataset.help);
+  tip.hidden = false;
+  const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  const left = Math.max(8, Math.min(r.left - 10, window.innerWidth - tw - 8));
+  const top = r.bottom + 6 + th > window.innerHeight - 8 ? r.top - th - 6 : r.bottom + 6;
+  tip.style.left = left + 'px';
+  tip.style.top = Math.max(8, top) + 'px';
+}
+function hideTip() { tip.hidden = true; tipFor = null; }
+document.addEventListener('mouseover', (ev) => { const h = ev.target.closest('.help'); if (h) showTip(h); });
+document.addEventListener('mouseout', (ev) => { if (ev.target.closest('.help') && !ev.relatedTarget?.closest?.('.help')) hideTip(); });
+document.addEventListener('focusin', (ev) => { const h = ev.target.closest('.help'); if (h) showTip(h); });
+document.addEventListener('focusout', (ev) => { if (ev.target.closest('.help')) hideTip(); });
+document.addEventListener('click', (ev) => {
+  const h = ev.target.closest('.help');
+  if (h) {
+    ev.preventDefault();  // inside a label: do not toggle its control
+    if (tipFor === h && !tip.hidden) hideTip(); else showTip(h);
+  } else if (!tip.hidden) hideTip();
+}, true);
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') hideTip(); });
+window.addEventListener('scroll', hideTip, { passive: true });
+
 // ---------------------------------------------------------------- commands, status, websocket
 async function sendCmd(cmd) {
   const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd }) });
-  if (r.status === 409) setState('Meritev že poteka.', true);
-  else if (!r.ok) setState('Ukaz ni uspel.', true);
+  if (r.status === 409) setState(() => T('Meritev že poteka.'), true);
+  else if (!r.ok) setState(() => T('Ukaz ni uspel.'), true);
 }
 
 document.addEventListener('click', (ev) => {
@@ -652,10 +1440,13 @@ document.addEventListener('click', (ev) => {
   if (e) ({ csv: exportCsv, xlsx: exportXlsx, pdf: exportPdf })[e.dataset.exp]();
 });
 
+// s: text or a function giving it (so it can follow a language switch)
+let stateFn = () => T('Pripravljen');
 function setState(s, err = false) {
   stateIsError = err;
+  stateFn = typeof s === 'function' ? s : () => s;
   const el = $('#state');
-  el.textContent = s;
+  el.textContent = stateFn();
   el.classList.toggle('err', err);
 }
 
@@ -668,8 +1459,8 @@ function renderConn() {
   const s = devStatus;
   if (!s) return;
   const parts = [s.wifi.ap ? `AP ${s.wifi.ssid}` : s.wifi.ssid, s.wifi.ip];
-  parts.push(s.pico.seen_ms < 15000 ? `Pico ${s.pico.fw || ''}` : 'Pico se ne odziva');
-  if (s.amb && fin(s.amb.c)) parts.push(`okolica ${fmt(s.amb.c, 1, ' °C')}` + (fin(s.amb.rh) ? ` ${fmt(s.amb.rh, 0, ' %')}` : ''));
+  parts.push(s.pico.seen_ms < 15000 ? `Pico ${s.pico.fw || ''}` : T('Pico se ne odziva'));
+  if (s.amb && fin(s.amb.c)) parts.push(`${T('okolica')} ${fmt(s.amb.c, 1, ' °C')}` + (fin(s.amb.rh) ? ` ${fmt(s.amb.rh, 0, ' %')}` : ''));
   $('#conn').textContent = parts.join(' · ');
 }
 
@@ -677,7 +1468,7 @@ async function pollStatus() {
   try {
     devStatus = await (await fetch('/api/status')).json();
     renderConn();
-    if (!$('#tab-set').hidden) fillSettings();
+    if (!$('#tab-set').hidden) fillDevNotes();
   } catch { /* offline */ }
 }
 
@@ -690,37 +1481,55 @@ function onEvent(ev) {
       setBusy(!!(ev.status.pico && ev.status.pico.busy));
       break;
     case 'busy':
-      cur = newMeas({ type: ev.what, time: Math.floor(Date.now() / 1000) });
+      cur = newMeas({ type: ev.what, time: Math.floor(Date.now() / 1000), mask: readMask('m') });
       setBusy(true);
-      setState('Merim …');
+      setState(() => T('Merim …'));
       showTab('meas');
       render();
       break;
-    case 'progress': setState(`Merim ${ev.run}/${ev.of}`); break;
+    case 'progress': setState(() => L(`Merim ${ev.run}/${ev.of}`, `Measuring ${ev.run}/${ev.of}`)); break;
     case 'curve': addCurve(cur, ev); scheduleRender(); break;
     case 'step':
       if (cur) cur.steps.push(ev);
-      setState(`Prag: ${fmt(ev.ma, 1)} mA ${ev.dark ? 'zatemni' : 'ne zatemni'}`);
+      setState(() => L(`Prag: ${fmt(ev.ma, 1)} mA ${ev.dark ? 'zatemni' : 'ne zatemni'}`,
+        `Threshold: ${fmt(ev.ma, 1)} mA ${ev.dark ? 'darkens' : 'does not darken'}`));
       scheduleRender();
       break;
     case 'result': if (cur) cur.result = ev; render(); break;
     case 'error':
-      setState(ev.msg || 'Napaka', true);
+      setState(() => errText(ev) || T('Napaka'), true);
       if (cur && busy) cur.errors.push(ev);
       break;
-    case 'done': setBusy(false); if (!stateIsError) setState('Pripravljen'); break;
+    case 'done': setBusy(false); if (!stateIsError) setState(() => T('Pripravljen')); break;
     case 'saved': if (cur) { cur.id = ev.id; render(); } break;
-    case 'config': cfg = ev.cfg; $('#cfgnote').textContent = 'Shranjeno.'; if (!$('#tab-set').hidden) fillSettings(); break;
-    case 'light':
-      $('#lightnote').textContent = `Fototok ${fmt(ev.i_l_na / 1000, 2, ' µA')}, obseg ${ev.range === '2k7' ? '2,7 kΩ' : '27 kΩ'}` +
-        (fin(ev.t_l) ? `, prepustnost ${fmt(ev.t_l * 100, 1, ' %')}` : '');
+    case 'deleted': if (!$('#tab-hist').hidden) loadHistory(); break;
+    case 'config': cfg = ev.cfg; $('#cfgnote').textContent = T('Shranjeno.'); if (!$('#tab-set').hidden) fillSettings(); break;
+    case 'light': {
+      const rg = ev.range === '2k7' ? fmt(2.7, 1, ' kΩ') : '27 kΩ', tl = fin(ev.t_l) ? fmt(ev.t_l * 100, 1, ' %') : '';
+      $('#lightnote').textContent = L(`Fototok ${fmt(ev.i_l_na / 1000, 2, ' µA')}, obseg ${rg}` + (tl ? `, prepustnost ${tl}` : ''),
+        `Photocurrent ${fmt(ev.i_l_na / 1000, 2, ' µA')}, range ${rg}` + (tl ? `, transmittance ${tl}` : ''));
       break;
-    case 'calibrated': $('#lightnote').textContent = `Kalibrirano: brez maske ${fmt(ev.iopen_na / 1000, 2, ' µA')}.`; break;
+    }
+    case 'calibrated': $('#lightnote').textContent = L(`Kalibrirano: brez maske ${fmt(ev.iopen_na / 1000, 2, ' µA')}.`,
+      `Calibrated: without helmet ${fmt(ev.iopen_na / 1000, 2, ' µA')}.`); break;
+    case 'mask_changed': loadMask(); break;  // changed on the display
+    case 'mask_edited':
+      if (cur && cur.id === ev.id) {
+        $('#e_state').textContent = T(ev.ok ? 'Popravek shranjen.' : 'Popravek ni uspel.');
+        if (ev.ok) fetchMeas(ev.id).then((m) => { if (m && cur && cur.id === m.id) { cur = m; render(); } });
+      }
+      if (!$('#tab-hist').hidden) loadHistory();
+      break;
+    case 'live': liveEvent(ev); break;
+    case 'live_end':
+      setLiveOn(false);
+      if (ev.why === 'timeout') $('#live_raw').textContent = T('Živi pogled se je ustavil (60 s brez odziva strani).');
+      break;
     case 'nex_up': if (upWait) { const w = upWait; upWait = null; w(ev); } break;
     case 'pico_up':
-      if (ev.error) fwState('Napaka: ' + ev.error);
-      else if (ev.done) fwState(`Pico posodobljen${ev.fw ? ' na ' + ev.fw : ''}.`);
-      else fwState(`Prenašam na Pico … ${Math.round((ev.off / ev.size) * 100)} %`, 0.2 + (0.8 * ev.off) / ev.size);
+      if (ev.error) fwState(T('Napaka') + ': ' + ev.error);
+      else if (ev.done) fwState(L(`Pico posodobljen${ev.fw ? ' na ' + ev.fw : ''}.`, `Pico updated${ev.fw ? ' to ' + ev.fw : ''}.`));
+      else fwState(`${T('Prenašam na Pico …')} ${Math.round((ev.off / ev.size) * 100)} %`, 0.2 + (0.8 * ev.off) / ev.size);
       break;
     default: break;
   }
@@ -733,7 +1542,7 @@ function connect() {
     try { ev = JSON.parse(m.data); } catch { return; }
     onEvent(ev);
   };
-  ws.onclose = () => { $('#conn').textContent = 'ni povezave, ponovno povezujem …'; setTimeout(connect, 2000); };
+  ws.onclose = () => { $('#conn').textContent = T('ni povezave, ponovno povezujem …'); setTimeout(connect, 2000); };
 }
 
 // ---------------------------------------------------------------- tabs, chart controls
@@ -761,10 +1570,35 @@ segment('#xzoom', 'x', (v) => (xMode = v));
 $('#chartbox').addEventListener('pointermove', onHover);
 $('#chartbox').addEventListener('pointerleave', () => ($('#tip').hidden = true));
 new ResizeObserver(() => drawChart()).observe($('#chartbox'));
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawChart());
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { drawChart(); drawLive(); });
+
+// ---------------------------------------------------------------- language (SL / EN)
+// Static text is switched by i18nApply(); everything the script writes is drawn again in the new language.
+function relang() {
+  i18nApply();
+  $('#state').textContent = stateFn();
+  setLiveOn(live.on);
+  renderLiveRead();
+  drawLive();
+  render();
+  renderHistory();
+  renderConn();
+  fillDevNotes();
+  for (const px of ['m', 'e']) { fillProfiles(px); maskHint(px); }
+  renderMaskSum();
+}
+$('#lang').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (!b || b.dataset.l === lang) return;
+  lang = b.dataset.l;
+  try { localStorage.setItem('adf-lang', lang); } catch { /* no storage */ }
+  relang();
+});
 
 fetch('/api/time', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ epoch: Math.floor(Date.now() / 1000) }) });
+i18nApply();  // after the mask forms and help icons exist, so their text is collected in Slovenian
 connect();
 pollStatus();
+loadMask();
 setInterval(pollStatus, 5000);
 render();

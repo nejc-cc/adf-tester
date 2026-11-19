@@ -16,10 +16,13 @@
   }
 }
 * { box-sizing: border-box; }
+/* the hidden attribute must win over display: grid/flex below (tabs, tooltip, progress) */
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 14px 16px 6px; max-width: 1100px; margin: 0 auto; }
 .top h1 { margin: 0; font-size: 1.35rem; letter-spacing: .02em; }
 .conn { font-size: 13px; color: var(--ink2); font-family: var(--mono); }
+.topright { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .tabs { display: flex; gap: 4px; padding: 0 16px; max-width: 1100px; margin: 0 auto; border-bottom: 1px solid var(--hair); }
 .tabs button { border: 0; background: none; color: var(--ink2); padding: 10px 12px; font: inherit; cursor: pointer; border-bottom: 2px solid transparent; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
@@ -58,6 +61,8 @@ th:first-child, td:first-child { text-align: left; }
 th { color: var(--ink2); font-weight: 500; position: sticky; top: 0; background: var(--bg); }
 tr.sel td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 #htable tbody tr { cursor: pointer; }
+#htable th:first-child, #htable td:first-child { width: 1%; padding-right: 0; }
+label.hsel { display: inline-flex; padding: 4px; margin: -4px; cursor: pointer; }
 .form { display: grid; gap: 14px; }
 fieldset { border: 1px solid var(--hair); border-radius: 6px; padding: 10px 14px 14px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); background: var(--surface); }
 legend { font-weight: 600; padding: 0 4px; }
@@ -68,4 +73,28 @@ input[type=number], input[type=text], input[type=password], select { font: inher
 .note { margin: 0; font-size: 13px; color: var(--ink2); grid-column: 1 / -1; }
 .note.err { color: var(--warn); }
 progress { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+label.inl { display: inline-flex; gap: 6px; align-items: center; }
+.maskbox { border: 1px solid var(--hair); border-radius: 6px; background: var(--surface); padding: 8px 14px; }
+.maskbox summary { cursor: pointer; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.maskbox summary span { color: var(--ink2); font-size: 14px; }
+.maskform { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 10px; }
+.maskform .wide { grid-column: 1 / -1; }
+.maskrow { margin-top: 10px; }
+.ok { color: var(--ok); } .bad { color: var(--warn); }
+.help { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--muted); color: var(--ink2);
+  font: 600 11px/1 system-ui, sans-serif; align-items: center; justify-content: center; cursor: help; vertical-align: middle;
+  margin-left: 4px; text-transform: none; letter-spacing: 0; flex: none; }
+.help:hover, .help:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+#helptip { position: fixed; z-index: 30; max-width: min(340px, calc(100vw - 16px)); background: var(--surface); color: var(--ink);
+  border: 1px solid var(--axis); border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.45;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .25); pointer-events: none; white-space: normal; }
+.explain { border: 1px solid var(--hair); border-radius: 6px; background: var(--surface); padding: 8px 14px; font-size: 14px; }
+.explain summary { cursor: pointer; font-weight: 600; }
+.explain h3 { font-size: 14px; margin: 14px 0 4px; }
+.explain p { margin: 4px 0; color: var(--ink2); }
+.explain .f { font-family: var(--mono); color: var(--ink); }
+.live-read { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; grid-column: 1 / -1; font-family: var(--mono); }
+.live-read .big { font-size: 2rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.live-read .note { font-family: var(--mono); }
+.chart.live { height: 260px; grid-column: 1 / -1; }
 @media (max-width: 600px) { .chart { height: 300px; } }

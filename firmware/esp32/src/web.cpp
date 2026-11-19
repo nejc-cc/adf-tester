@@ -3,13 +3,18 @@
 #include <ESPAsyncWebServer.h>
 #include <LittleFS.h>
 #include <deque>
+#include <esp_system.h>
 #include <mutex>
+#include <vector>
 #include <sys/time.h>
 #include "ambient.h"
+#include "bootlog.h"
+#include "mask.h"
 #include "net.h"
 #include "ota.h"
 #include "pico_link.h"
 #include "store.h"
+#include "ui.h"
 #include "www_files.h"
 
 namespace web {
@@ -20,7 +25,7 @@ AsyncWebSocket ws("/ws");
 // Requests arrive in the async_tcp task; everything that touches the Pico link or the file system
 // is queued and executed in the main loop.
 struct Action {
-  enum Kind { PicoCmd, Delete, PicoReset, Wifi } kind;
+  enum Kind { PicoCmd, Delete, PicoReset, Wifi, EditMask } kind;
   String a, b;
   uint32_t id = 0;
 };
@@ -48,6 +53,9 @@ String status_json() {
   d["fs"]["used"] = LittleFS.usedBytes();
   d["fs"]["total"] = LittleFS.totalBytes();
   d["time"] = (uint32_t)time(nullptr);
+  d["up_s"] = millis() / 1000;
+  d["reset"] = bootlog::reason();  // why this start happened
+  bootlog::to_json(d["boots"].to<JsonArray>());
   String s;
   serializeJson(d, s);
   return s;
@@ -55,7 +63,7 @@ String status_json() {
 
 bool allowed(const char* cmd) {
   static const char* const ok[] = {"darken", "open", "threshold", "light", "calibrate", "abort",
-                                   "status", "ping", "get_config", "bootsel"};
+                                   "status", "ping", "get_config", "bootsel", "live"};
   for (auto c : ok)
     if (!strcmp(cmd, c)) return true;
   return false;
@@ -110,10 +118,13 @@ void begin() {
     }
     r->send(200, "application/json", "{}");
   }));
+  // ?id=5 or ?ids=5,7,9 (bulk delete from the history); not during a test: flash writes would stall the Pico link
   server.on("/api/m", HTTP_DELETE, [](AsyncWebServerRequest* r) {
-    if (!r->hasParam("id")) return r->send(400);
+    const char* key = r->hasParam("ids") ? "ids" : r->hasParam("id") ? "id" : nullptr;
+    if (!key) return r->send(400);
+    if (pico.busy()) return r->send(409, "application/json", "{\"error\":\"busy\"}");
     Action a{Action::Delete};
-    a.id = r->getParam("id")->value().toInt();
+    a.a = r->getParam(key)->value();
     enqueue(a);
     r->send(202, "application/json", "{}");
   });
@@ -121,6 +132,50 @@ void begin() {
     enqueue({Action::PicoReset});
     r->send(202, "application/json", "{}");
   });
+
+  // the filter under test and the saved profiles
+  server.on("/api/mask", HTTP_GET, [](AsyncWebServerRequest* r) {
+    JsonDocument d, c, p;
+    mask::current(c);
+    mask::profiles(p);
+    d["cur"] = c;
+    d["profiles"] = p;
+    String s;
+    serializeJson(d, s);
+    r->send(200, "application/json", s);
+  });
+  server.addHandler(new AsyncCallbackJsonWebHandler("/api/mask", [](AsyncWebServerRequest* r, JsonVariant& j) {
+    mask::set_current(j);
+    JsonDocument c;
+    mask::current(c);
+    String s;
+    serializeJson(c, s);
+    r->send(200, "application/json", s);
+  }));
+  server.addHandler(new AsyncCallbackJsonWebHandler("/api/profiles", [](AsyncWebServerRequest* r, JsonVariant& j) {
+    const char* op = j["op"] | "";
+    bool ok = false;
+    if (!strcmp(op, "save")) ok = mask::save_profile(j["profile"]);
+    else if (!strcmp(op, "delete")) ok = mask::delete_profile(j["maker"] | "", j["model"] | "");
+    if (!ok) return r->send(400, "application/json", "{\"error\":\"profile\"}");
+    JsonDocument p;
+    mask::profiles(p);
+    String s;
+    serializeJson(p, s);
+    r->send(200, "application/json", s);
+  }));
+  // new mask data for a stored measurement: done in the main loop, which also writes the flash
+  server.addHandler(new AsyncCallbackJsonWebHandler("/api/editmask", [](AsyncWebServerRequest* r, JsonVariant& j) {
+    if (!r->hasParam("id")) return r->send(400, "application/json", "{\"error\":\"id\"}");
+    if (pico.busy()) return r->send(409, "application/json", "{\"error\":\"busy\"}");
+    JsonDocument m;
+    mask::sanitize(j, m);
+    Action a{Action::EditMask};
+    serializeJson(m, a.a);
+    a.id = r->getParam("id")->value().toInt();
+    enqueue(a);
+    r->send(202, "application/json", "{}");
+  }));
 
   ota::routes(server);
   server.serveStatic("/m/", LittleFS, "/m/").setCacheControl("no-cache");
@@ -150,9 +205,28 @@ void loop() {
     }
     switch (a.kind) {
       case Action::PicoCmd: pico.send(a.a.c_str()); break;
-      case Action::Delete: store.remove(a.id); break;
+      case Action::Delete: {
+        std::vector<uint32_t> ids;
+        for (int from = 0; from < (int)a.a.length();) {
+          int comma = a.a.indexOf(',', from);
+          if (comma < 0) comma = a.a.length();
+          const long id = a.a.substring(from, comma).toInt();
+          if (id > 0) ids.push_back((uint32_t)id);
+          from = comma + 1;
+        }
+        const size_t n = ids.empty() ? 0 : store.remove(ids);
+        broadcast(("{\"ev\":\"deleted\",\"n\":" + String((unsigned)n) + "}").c_str());
+        break;
+      }
       case Action::PicoReset: pico.reset(); break;
       case Action::Wifi: net::save(a.a, a.b); break;
+      case Action::EditMask: {
+        JsonDocument m;
+        deserializeJson(m, a.a);
+        const bool ok = store.update_mask(a.id, m.as<JsonVariantConst>(), ui::ts_limit());
+        broadcast(("{\"ev\":\"mask_edited\",\"id\":" + String(a.id) + ",\"ok\":" + (ok ? "true" : "false") + "}").c_str());
+        break;
+      }
     }
   }
   ws.cleanupClients();

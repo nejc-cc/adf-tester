@@ -17,6 +17,8 @@ Ukaze za Pico pošiljaš v USB terminalu (115200), npr. `pio device monitor -d f
 - `{"cmd":"light"}` vrne fototok in obseg. TP1 (TIA) pri tem kaže 0,1–2,8 V.
 - Če je fototok izven 30–1000 µA, nastavi RV1 (pri `too_bright` zmanjšaj tok, pri `too_dark` ga povečaj).
 - `{"cmd":"calibrate"}` shrani referenco brez maske (potrebna za absolutni DIN).
+- Spletni vmesnik, **Nastavitve → Senzor v živo**: ko vklopiš belo LED, mora vrednost narasti (SIG_LO nad VBIAS).
+  Če oba kanala padeta na ~20 kod, je BPW21 obrnjena (pri BPW21-O je jeziček anoda, katoda gre v pad `K`).
 
 ## 4. IR
 - Osciloskop na TP4 (1 V/A).
@@ -26,6 +28,9 @@ Ukaze za Pico pošiljaš v USB terminalu (115200), npr. `pio device monitor -d f
 ## 5. Maska
 - Maska v nosilcu, IR proti njenim senzorjem.
 - `{"cmd":"darken"}` vrne `curve` vrstice in `result` z `t3x`, `ts`, `d_od`.
+- Če maska zatemni že ob vklopu bele LED (njeni senzorji vidijo LED), mora biti čakanje po vklopu (`settle_ms`,
+  privzeto 1500 ms) daljše od zakasnitve maske, sicer meritev javi `too_dark`. V živem pogledu se vidi, koliko časa
+  je maska temna.
 - `{"cmd":"raw","from":0,"n":600}` izpiše surove kode ADC prvih 1,2 ms (sode = SIG_LO, lihe = SIG_HI) za pregled.
 
 ## 6. ESP32 in Nextion

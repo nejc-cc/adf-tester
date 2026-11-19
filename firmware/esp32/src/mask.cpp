@@ -1,0 +1,219 @@
+#include "mask.h"
+#include <LittleFS.h>
+#include <math.h>
+#include <mutex>
+#include "mask_profiles.h"
+#include "pico_link.h"
+#include "store.h"
+
+namespace mask {
+namespace {
+constexpr const char* CUR_FILE = "/cfg/mask.json";
+constexpr const char* PROF_FILE = "/cfg/profiles.json";
+constexpr size_t MAX_PROFILES = 60;
+
+std::mutex mtx;  // the web task writes, the main loop reads
+JsonDocument cur;
+JsonDocument profs;
+bool cur_dirty = false, prof_dirty = false;
+volatile uint32_t ver = 1;
+
+String clip(const char* s, size_t n) {
+  String r = s ? s : "";
+  r.trim();
+  if (r.length() > n) r = r.substring(0, n);
+  return r;
+}
+
+float num(JsonVariantConst v, float lo, float hi) {
+  const float x = v | 0.0f;
+  return isfinite(x) && x >= lo && x <= hi ? x : 0.0f;
+}
+
+void copy_range(JsonVariantConst in, JsonObject out, const char* key, float lo, float hi) {
+  JsonArrayConst a = in[key];
+  if (a.size() != 2) return;
+  const float a0 = num(a[0], lo, hi), a1 = num(a[1], lo, hi);
+  if (a0 <= 0 && a1 <= 0) return;
+  JsonArray r = out[key].to<JsonArray>();
+  r.add(a0);
+  r.add(a1);
+}
+
+void clean_profile(JsonVariantConst in, JsonObject o) {
+  o["maker"] = clip(in["maker"], 32);
+  o["model"] = clip(in["model"], 48);
+  if (in["art"].is<const char*>()) o["art"] = clip(in["art"], 24);
+  if (const float d = num(in["din_light"], 1.0f, 6.0f)) o["din_light"] = d;
+  copy_range(in, o, "auto", 1.0f, 16.0f);
+  copy_range(in, o, "manual", 1.0f, 16.0f);
+  if (const float t = num(in["ts_max_us"], 1.0f, 100000.0f)) o["ts_max_us"] = (int)lroundf(t);
+  if (const float t = num(in["ts55_us"], 1.0f, 100000.0f)) o["ts55_us"] = (int)lroundf(t);
+  copy_range(in, o, "delay_s", 0.0f, 60.0f);
+  if (in["en379"].is<const char*>()) o["en379"] = clip(in["en379"], 16);
+  if (in["iso16321"].is<const char*>()) o["iso16321"] = clip(in["iso16321"], 16);
+  if (in["note"].is<const char*>()) o["note"] = clip(in["note"], 120);
+}
+
+bool load(const char* path, JsonDocument& d) {
+  File f = LittleFS.open(path, "r");
+  if (!f) return false;
+  const bool ok = !deserializeJson(d, f);
+  f.close();
+  return ok;
+}
+
+void save(const char* path, JsonDocument& d) {
+  File f = LittleFS.open(path, "w");
+  if (!f) return;
+  serializeJson(d, f);
+  f.close();
+}
+
+bool same(const char* a, const char* b) { return a && b && !strcasecmp(a, b); }
+}  // namespace
+
+void sanitize(JsonVariantConst in, JsonDocument& out) {
+  out.clear();
+  JsonObject o = out.to<JsonObject>();
+  for (const char* k : {"maker", "model", "art", "sn"}) {
+    const String s = clip(in[k], k[0] == 'm' && k[1] == 'o' ? 48 : 32);
+    if (s.length()) o[k] = s;
+  }
+  if (const float d = num(in["din_light"], 1.0f, 6.0f)) o["din_light"] = d;
+  if (const float s = num(in["shade_set"], 1.0f, 16.0f)) o["shade_set"] = s;
+  if (const float t = num(in["ts_max_us"], 1.0f, 100000.0f)) o["ts_max_us"] = (int)lroundf(t);
+  const String note = clip(in["note"], 200);
+  if (note.length()) o["note"] = note;
+}
+
+void begin() {
+  if (!LittleFS.exists("/cfg")) LittleFS.mkdir("/cfg");
+  std::lock_guard<std::mutex> l(mtx);
+  if (!load(CUR_FILE, cur) || !cur.is<JsonObject>()) cur.to<JsonObject>();
+  if (!load(PROF_FILE, profs) || !profs.is<JsonArray>()) {
+    JsonDocument d;
+    deserializeJson(d, DEFAULT_PROFILES);
+    profs.to<JsonArray>();
+    for (JsonVariantConst p : d.as<JsonArrayConst>()) clean_profile(p, profs.add<JsonObject>());
+    prof_dirty = true;
+  }
+}
+
+void loop() {
+  if (!cur_dirty && !prof_dirty) return;
+  if (pico.busy() || store.recording()) return;
+  std::lock_guard<std::mutex> l(mtx);
+  if (cur_dirty) save(CUR_FILE, cur);
+  if (prof_dirty) save(PROF_FILE, profs);
+  cur_dirty = prof_dirty = false;
+}
+
+void current(JsonDocument& out) {
+  std::lock_guard<std::mutex> l(mtx);
+  out.set(cur);
+}
+
+bool set_current(JsonVariantConst in) {
+  JsonDocument d;
+  sanitize(in, d);
+  std::lock_guard<std::mutex> l(mtx);
+  cur.set(d);
+  cur_dirty = true;
+  ver = ver + 1;
+  return true;
+}
+
+uint32_t version() { return ver; }
+
+void profiles(JsonDocument& out) {
+  std::lock_guard<std::mutex> l(mtx);
+  out.set(profs);
+}
+
+bool save_profile(JsonVariantConst in) {
+  JsonDocument d;
+  clean_profile(in, d.to<JsonObject>());
+  const char* maker = d["maker"] | "";
+  const char* model = d["model"] | "";
+  if (!*model) return false;
+  std::lock_guard<std::mutex> l(mtx);
+  JsonArray a = profs.as<JsonArray>();
+  for (JsonObject p : a) {
+    if (same(p["maker"], maker) && same(p["model"], model)) {
+      p.clear();
+      for (JsonPairConst kv : d.as<JsonObjectConst>()) p[kv.key()] = kv.value();
+      prof_dirty = true;
+      ver = ver + 1;
+      return true;
+    }
+  }
+  if (a.size() >= MAX_PROFILES) return false;
+  a.add(d.as<JsonObjectConst>());
+  prof_dirty = true;
+  ver = ver + 1;
+  return true;
+}
+
+bool delete_profile(const char* maker, const char* model) {
+  std::lock_guard<std::mutex> l(mtx);
+  JsonArray a = profs.as<JsonArray>();
+  for (size_t i = 0; i < a.size(); i++) {
+    if (same(a[i]["maker"], maker) && same(a[i]["model"], model)) {
+      a.remove(i);
+      prof_dirty = true;
+      ver = ver + 1;
+      return true;
+    }
+  }
+  return false;
+}
+
+void evaluate(JsonDocument& r, JsonVariantConst m, uint32_t ts_default) {
+  // start again from the Pico's own values (a stored result may have been evaluated before)
+  if (!strcmp(r["din_src"] | "", "known")) {
+    if (!r["din_l_cal"].isNull()) {
+      r["din_l"] = r["din_l_cal"];
+      r["din_d"] = r["din_d_cal"];
+    } else {
+      r.remove("din_l");
+      r.remove("din_d");
+    }
+  }
+  r.remove("din_l_cal");
+  r.remove("din_d_cal");
+  r.remove("din_src");
+  r.remove("eval");
+  if (strcmp(r["type"] | "", "darken")) return;
+
+  const float d_od = r["stats"]["d_od"][0] | NAN;
+  const float known = m["din_light"] | 0.0f;
+  if (known > 0 && isfinite(d_od)) {
+    if (!r["din_l"].isNull()) {
+      r["din_l_cal"] = r["din_l"];
+      r["din_d_cal"] = r["din_d"];
+    }
+    r["din_l"] = known;
+    r["din_d"] = roundf((known + 7.0f / 3.0f * d_od) * 100.0f) / 100.0f;
+    r["din_src"] = "known";
+  } else if (!r["din_l"].isNull()) {
+    r["din_src"] = "cal";
+  }
+
+  JsonDocument e;
+  const float set = m["shade_set"] | 0.0f;
+  const float din_d = r["din_d"] | NAN;
+  if (set > 0) {
+    e["shade_set"] = set;
+    if (isfinite(din_d)) e["shade_ok"] = fabsf(din_d - set) <= 0.5f;
+  }
+  uint32_t ts_max = m["ts_max_us"] | 0;
+  if (!ts_max) ts_max = ts_default;
+  const float ts = r["stats"]["ts"][0] | NAN;
+  if (ts_max) {
+    e["ts_max"] = ts_max;
+    if (isfinite(ts)) e["ts_ok"] = ts <= (float)ts_max;
+  }
+  if (e.size()) r["eval"] = e;
+}
+}  // namespace mask
