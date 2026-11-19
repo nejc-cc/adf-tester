@@ -1,33 +1,52 @@
 """Dome: the head from the shelf up, with the band zone for the helmet headgear. Open at the bottom; a notch in the
 face lets the sled with the board slide out towards the ADF. Held on the shelf by one M3 x 10 at each temple.
 
-Reinforcement against the tightened headgear, shaped so the dome prints rim down without supports:
-- a ring inside the band zone (wall thicker by ring_t, 45 deg chamfers), which also spans the face notch;
-- cross ribs every rib_dy and one lengthwise rib under the crown. Their lower edges rise at 45 deg from the band
-  level, so they print without supports, brace the band zone and carry the flat crown (the crown between them
-  prints as short bridges);
+Printed rim down without supports inside (only the bridge over the face notch may want one):
+- the crown is too flat to print as a ceiling, so the cavity ends in a hip roof that rises at crown_slope from the
+  wall (crown_z0 above the band) to a short ridge; the crown above it is solid in the model and gets sparse infill
+  in the slicer. The solid crown also stiffens the dome against the tightened headgear;
+- a ring inside the band zone (wall thicker by ring_t, 45 deg chamfers) spreads the headgear pressure and spans the
+  face notch like a lintel;
 - the face notch has 45 deg top corners, so only a ~42 mm bridge is left over it."""
 import math
 
-Z_BAND = '(eye_z + band_dz)'
 Z_RING0 = '(eye_z + notch_up + 1 mm)'
 Z_RING1 = '(eye_z + band_dz + ring_up)'
+Z_ROOF0 = '(eye_z + band_dz + crown_z0)'
 
 
-def rib(comp, base, offset, pts, name, h1):
-    """Vertical rib of thickness rib_t from a closed polygon (world points), clipped to the head 1 mm inside the
-    outer surface (so it reaches 2 mm into the wall). Returns the resulting bodies."""
-    s = Sketch(comp, plane(comp, base, mm(offset), name), name)
-    s.poly(pts)
-    body = sym_extrude(comp, s.profiles(), NEW, 'rib_t', name).bodies.item(0)
-    f = combine(comp, body, [h1], INTERSECT, name + ' v glavi', keep=True)
-    # f.bodies also lists the kept tool h1, which the ring consumes later: leave it out
-    return [b for b in (f.bodies.item(i) for i in range(f.bodies.count)) if b.entityToken != h1.entityToken]
+def roof(comp):
+    """Solid that the cavity is intersected with: everything below Z_ROOF0, and above it a hip roof whose sections
+    are the head section at Z_ROOF0 shrunk by d on both axes at height Z_ROOF0 + d*tan(crown_slope). A two-section
+    loft is ruled, so the roof is exactly that; the slope is crown_slope or steeper everywhere."""
+    z0 = ev(Z_ROOF0)
+    a0, b0 = head_axes(z0)  # outer surface: the roof starts inside the wall
+    s = math.tan(units.evaluateExpression('crown_slope', 'rad'))
+    d1 = b0 - 0.4  # ridge 0.8 mm wide: two lines, nothing for the slicer to support
+    pl0 = plane(comp, 'xy', mm(z0), 'Strop zacetek')
+    sk = Sketch(comp, pl0, 'Strop spodaj')
+    sk.rect({'x': '-150 mm', 'y': '-150 mm'}, {'x': '150 mm', 'y': '150 mm'})
+    block = extrude(comp, sk.profiles(), NEW, '200 mm', NEG, 'Strop spodaj').bodies.item(0)
+    s0 = Sketch(comp, pl0, 'Strop rob')
+    s0.ellipse({'x': '0 mm', 'y': '0 mm'}, mm(a0), mm(b0), 'y')
+    s1 = Sketch(comp, plane(comp, 'xy', mm(z0 + s * d1), 'Strop sleme'), 'Strop sleme')
+    s1.ellipse({'x': '0 mm', 'y': '0 mm'}, mm(a0 - d1), mm(b0 - d1), 'y')
+    lf = comp.features.loftFeatures
+    li = lf.createInput(JOIN)
+    li.loftSections.add(s0.profile_at({'x': '0 mm', 'y': '0 mm'}))
+    li.loftSections.add(s1.profiles()[0])
+    li.isSolid = True
+    li.participantBodies = [block]
+    lf.add(li).name = 'Strop'
+    print('  roof: from z %.1f at %.0f deg, ridge z %.1f, |y| <= %.1f' % (
+        z0, math.degrees(math.atan(s)), z0 + s * d1, a0 - d1))
+    return block
 
 
-def ring(comp, h1):
+def ring(comp):
     """Ring in the band zone: the shell between 1 mm and (wall + ring_t) inside the outer surface, from Z_RING0 to
     Z_RING1, with 45 deg chamfers on the inner edges."""
+    h1 = head_solid(comp, '1 mm', 'Obroc zunaj')
     hr = head_solid(comp, '(wall + ring_t)', 'Obroc')
     combine(comp, h1, [hr], CUT, 'Obroc lupina')
     body = split_keep(comp, h1, plane(comp, 'xy', Z_RING0, 'Obroc spodaj'), True, 'Obroc odrez spodaj')
@@ -55,28 +74,11 @@ def build():
     outer = head_solid(comp, '0 mm', 'Zunaj')
     outer.name = 'Kupola'
     inner = head_solid(comp, 'wall', 'Znotraj')
+    combine(comp, inner, [roof(comp)], INTERSECT, 'Votlina do stropa')
     combine(comp, outer, [inner], CUT, 'Votla glava')
     z_top = plane(comp, 'xy', Z_SHELF_TOP, 'Polica zgoraj')
     body = split_keep(comp, outer, z_top, True, 'Odrez pod robom')
-
-    # ribs under the crown: lower edges at 45 deg, meeting the cavity wall at the band level
-    h1 = head_solid(comp, '1 mm', 'Opore')
-    a_b, b_b = head_axes(Z_BAND, ev('wall'))
-    zb = ev(Z_BAND)
-    w = 130.0
-    z_hi = max(ev(HEAD_TOP), zb + a_b) + 40.0
-    parts = []
-    k_max = int(0.65 * a_b // ev('rib_dy'))
-    for k in range(-k_max, k_max + 1):
-        y = k * ev('rib_dy')
-        zr = zb + b_b * math.sqrt(1 - (y / a_b) ** 2)  # apex of the 45 deg edges
-        parts += rib(comp, 'xz', y, [{'x': -w, 'z': zr - w}, {'x': 0.0, 'z': zr}, {'x': w, 'z': zr - w},
-                                     {'x': w, 'z': z_hi}, {'x': -w, 'z': z_hi}], 'Precno rebro %+d' % k, h1)
-    zr = zb + a_b
-    parts += rib(comp, 'yz', 0.0, [{'y': -w, 'z': zr - w}, {'y': 0.0, 'z': zr}, {'y': w, 'z': zr - w},
-                                   {'y': w, 'z': z_hi}, {'y': -w, 'z': z_hi}], 'Vzdolzno rebro', h1)
-    parts.append(ring(comp, h1))
-    combine(comp, body, parts, JOIN, 'Opore')
+    combine(comp, body, [ring(comp)], JOIN, 'Obroc')
 
     # face notch with 45 deg top corners (no corner notches, short bridge when printing)
     xl, xr = ev(X_TRAY_L) - 2.0, ev(X_TRAY_R) + 2.0

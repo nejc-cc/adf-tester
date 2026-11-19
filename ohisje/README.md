@@ -8,7 +8,7 @@ na višini oči, pred masko pa stoji stojalo s ploščico LED. Prejšnja različ
 - **Glava** je preprosto „jajce“ na vratu. Na višini traku nosilca meri 200 × 160 mm (obseg ~57 cm).
   Masko natakneš z njenim naglavnim nosilcem, kot da bi jo nosil, zato paše katerakoli maska.
   Glava je iz treh kosov: spodnji del z vratom in nogo, polica na višini oči in kupola.
-  Kupola ima v pasu traku obroč, pod temenom pa rebra, zato zdrži zategnjen nosilec in se natisne brez podpor.
+  Kupola ima v pasu traku obroč, teme pa je polno, zato zdrži zategnjen nosilec in se natisne brez podpor.
 - **Tiskanina** leži na **saneh** na polici. Skozi izrez v obrazu jo potisneš do **100 mm** naprej, da se
   pena na **nosu** okoli BPW21 dotakne notranje leče ADF. Sani zakleneš z **gumbom** pod polico, do katerega
   sežeš skozi usta.
@@ -31,7 +31,7 @@ Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V sli
 |---|---|---|---|
 | Glava spodaj | `glava_spodaj.step` | pokonci, noga na mizi, brez podpor | 4 stebrički z vložki pod robom, usta za gumb, izhod kablov zadaj na vratu, noga s 4 luknjami |
 | Polica | `polica.step` | ravno | vodili za sani, luknja za vijak gumba, 2 luknji za kable, 2 bloka z vodoravnima vložkoma za kupolo |
-| Kupola | `kupola.step` | rob na mizi, **brez podpor** (glej spodaj) | obroč v pasu traku, 5 prečnih in vzdolžno rebro pod temenom, izrez v obrazu za sani, luknji za vijaka na sencih |
+| Kupola | `kupola.step` | rob na mizi, **brez podpor** (glej spodaj) | obroč v pasu traku, polno teme nad stropom pod 35°, izrez v obrazu za sani, luknji za vijaka na sencih |
 | Sani | `sani.step` | ravno | 5 distančnikov z vložki (H1–H5), spodnja polovica nosu z utoroma za nožici, reža z utorom za kvadratno matico |
 | Nos | `nos.step` | delilna ploskev na mizi | zgornja polovica komore za BPW21, 2 ugreza za vijake |
 | Gumb | `gumb.step` | obrni (ravno čelo na mizo) | žep za glavo vijaka M3 |
@@ -45,14 +45,18 @@ Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V sli
 Material: PETG. **Nos, ploščico LED in pokrovček natisni v črni barvi**, da ne prepuščajo svetlobe. Črna je
 dobra izbira tudi za glavo.
 
-**Kupola** (~265 cm³, ~330 g PETG) je narejena za tisk brez podpor:
+**Kupola** je narejena za tisk brez podpor znotraj:
+- **Teme:** glava je zgoraj preveč ploska, da bi se strop pod temenom natisnil sam. Votlina se zato 20 mm nad trakom
+  konča s „streho“, ki se od stene dvigne pod 35° (previs največ 55°) do kratkega slemena ~12 mm pod vrhom.
+  Teme nad streho je v modelu polno, slicer ga zapolni s polnilom. Polno teme hkrati utrdi kupolo proti zategnjenemu
+  nosilcu.
 - **Obroč:** v pasu traku, od vrha izreza do 18 mm nad trakom, je stena debelejša za 3 mm. Obroč porazdeli pritisk
-  zategnjenega nosilca in nad izrezom v obrazu deluje kot preklada. Spodnji rob ima 45° posnetje.
-- **Rebra:** pod temenom je 5 prečnih reber (na 30 mm) in vzdolžno rebro. Spodnji robovi se dvigajo pod 45° od višine
-  traku, zato se rebra natisnejo sama. Hkrati povezujejo stene v pasu traku.
-- **Teme** med rebri se natisne kot kratki mostovi (do ~27 mm). Znotraj bo malo grobo, od zunaj se ne vidi.
+  nosilca in nad izrezom v obrazu deluje kot preklada. Spodnji rob ima 45° posnetje.
 - **Izrez v obrazu** ima zgornja vogala posneta pod 45°, zato nad njim ostane most ~42 mm.
-  Če tvoj tiskalnik tako dolgega mostu ne zmore, dodaj podporo samo tam (*Support on build plate only*).
+  Podporo potrebuje samo ta most (*Support on build plate only* ali ročno pobarvana podpora).
+- **Slicer:** model ima 602 cm³, z 10–15 % polnila (gyroid) bo kupola tehtala ~300–400 g (točno pokaže slicer).
+  Prag za podpore (*Threshold angle*) naj bo 30° (privzeto v Bambu Studiu). Če uporabljaš višjega, nastavi
+  `crown_slope` na 40° in `crown_z0` na 10 mm. Streha bo strmejša, kupola pa nekaj težja.
 
 ### Material za sestavo
 
@@ -133,7 +137,7 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `nose_w`, `nose_ch`, `nose_ap` | 28 / 12 / 7 mm | širina nosu, komora za BPW21 in odprtina pred oknom |
 | `notch_up`, `notch_ch` | 28 / 10 mm | izrez v obrazu nad očmi (za kable na konektorjih) in posneta zgornja vogala |
 | `ring_t`, `ring_up` | 3 / 18 mm | obroč v kupoli: odebelitev stene in koliko sega nad trak |
-| `rib_t`, `rib_dy` | 2,5 / 30 mm | rebra pod temenom: debelina in razmik prečnih reber |
+| `crown_z0`, `crown_slope` | 20 mm / 35° | streha pod polnim temenom: začetek nad trakom in nagib od vodoravne |
 | `tube_l`, `tube_od`, `tube_id` | 25 / 16 / 10,5 mm | cevka bele LED |
 | `ir_dx` | 32,5 mm | razmik IR LED |
 | `led_y`, `led_dz` | 235 / 0 mm | prikazan položaj ploščice LED pred osjo glave in nad očmi |

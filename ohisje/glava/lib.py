@@ -44,8 +44,8 @@ PARAMS = [
     ('notch_ch', '10 mm', 'Kupola: posneta zgornja vogala izreza (krajsi most pri tisku, manj zarez)'),
     ('ring_t', '3 mm', 'Kupola: obroc v pasu traku, odebelitev stene navznoter'),
     ('ring_up', '18 mm', 'Kupola: obroc sega toliko nad trak'),
-    ('rib_t', '2.5 mm', 'Kupola: debelina reber pod temenom'),
-    ('rib_dy', '30 mm', 'Kupola: razmik precnih reber (spredaj-zadaj)'),
+    ('crown_z0', '20 mm', 'Kupola: strop pod temenom se zacne toliko nad trakom'),
+    ('crown_slope', '35 deg', 'Kupola: nagib stropa pod temenom od vodoravne (tisk brez podpor)'),
     # board and sled
     ('pcb_l', '170 mm', 'Tiskanina: dolzina'),
     ('pcb_w', '50 mm', 'Tiskanina: sirina'),
