@@ -219,11 +219,12 @@ Brez krimpanja (2× LCM-100-SYNC + originalni kabel Nextiona + gotov Qwiic kabel
 - Postopek vezave: vsak SMD pad na GND/+5V/+3.3VA ima kratek izhod z vijo v notranjo ravnino (skripta),
   signale je zvezal Freerouting 2.5.0 (Java 25). Vije na močnostnih netih so 0,8/0,4 mm.
 - BPW21 na ozkem koncu (pada Ø2,4 mm, nožici vzporedno z robom, da ga lahko upogneš navzven), TIA tik ob njem.
-  3D model je upognjen za 90° navzven, kot je mišljena montaža: os ohišja 5,5 mm nad ploščo, okno 1,5 mm čez levi rob.
-  Model je splošni TO-5 z ohišjem 6,6 mm; pravi BPW21 je krajši (3,0–3,4 mm od okna do prirobnice, datasheet str. 8).
-  **Nožici zato upogni 4,7–5,1 mm od prirobnice** (ne 1,5 mm): čelo okna je tako 8,1 mm od središča blazinic, 1,5 mm čez rob,
-  kot pričakuje ohišje. Nožice (12,5–14,5 mm) so ravno dovolj dolge; pred spajkanjem preveri lego s sprednjo školjko.
-  Model ima ravne nožice, ki gredo vodoravno nad U2; prave nožice so upognjene navzdol v blazinici.
+  **Montaža na sestavljeni plošči:** nožici ležita ravno po zgornji strani plošče in gresta čez ozki rob; ohišje leži z
+  osjo v ravnini zgornjega bakra, okno gleda vzdolž plošče navzven, zadnja stran prirobnice je ~5 mm pred robom.
+  Za to montažo je narejen nos v ohišju glave (`ohisje/glava`, parametra `bpw_gap` in `bpw_z`).
+  3D model v KiCadu je še iz prvotnega načrta: upognjen za 90° navzven, os 5,5 mm nad ploščo, okno 1,5 mm čez rob.
+  Je splošni TO-5 z ohišjem 6,6 mm; pravi BPW21 je krajši (3,0–3,4 mm od prirobnice do čela, datasheet str. 8).
+  Zato se v Fusionu model prekriva z nosom glave; to ni napaka.
 - STEP za ohišje (Fusion): `kicad-cli pcb export step --subst-models --user-origin 100x150mm -f -o hardware/ADF_tester.step hardware/ADF_tester.kicad_pcb`.
   Izhodišče je spodnji levi vogal plošče (X desno, Y gor, Z iz zgornje strani). Datoteka ni v gitu (model WAGO se ne sme deliti).
   Brez modela sta F1 (PTC 1812, 4,5 × 3,2 mm, nizek) in EP1 (končna ploščica WAGO 254-400).

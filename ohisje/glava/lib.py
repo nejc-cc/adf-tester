@@ -41,6 +41,11 @@ PARAMS = [
     ('foot_dx', '110 mm', 'Noga vratu: razmik lukenj levo-desno'),
     ('foot_dy', '130 mm', 'Noga vratu: razmik lukenj spredaj-zadaj'),
     ('notch_up', '28 mm', 'Kupola: izrez v obrazu sega toliko nad oci (kabli na konektorjih)'),
+    ('notch_ch', '10 mm', 'Kupola: posneta zgornja vogala izreza (krajsi most pri tisku, manj zarez)'),
+    ('ring_t', '3 mm', 'Kupola: obroc v pasu traku, odebelitev stene navznoter'),
+    ('ring_up', '18 mm', 'Kupola: obroc sega toliko nad trak'),
+    ('rib_t', '2.5 mm', 'Kupola: debelina reber pod temenom'),
+    ('rib_dy', '30 mm', 'Kupola: razmik precnih reber (spredaj-zadaj)'),
     # board and sled
     ('pcb_l', '170 mm', 'Tiskanina: dolzina'),
     ('pcb_w', '50 mm', 'Tiskanina: sirina'),
