@@ -39,6 +39,8 @@ void send_config() {
   out::rawi(cfg.hold_ms);
   out::raw(",\"open_ms\":");
   out::rawi(cfg.open_ms);
+  out::raw(",\"settle_ms\":");
+  out::rawi(cfg.settle_ms);
   out::raw(",\"btn\":\"");
   out::raw(btn_name(cfg.btn));
   out::raw("\"}");
@@ -55,6 +57,7 @@ void apply_config(JsonDocument& d) {
   if (d["rf_sw_ms"].is<int>()) cfg.rf_sw_ms = d["rf_sw_ms"];
   if (d["hold_ms"].is<int>()) cfg.hold_ms = d["hold_ms"];
   if (d["open_ms"].is<int>()) cfg.open_ms = d["open_ms"];
+  if (d["settle_ms"].is<int>()) cfg.settle_ms = d["settle_ms"];
   if (d["gain"].is<const char*>()) {
     const char* g = d["gain"];
     cfg.gain = !strcmp(g, "hi") ? GainMode::Hi : !strcmp(g, "lo") ? GainMode::Lo : GainMode::Auto;
@@ -69,7 +72,7 @@ void apply_config(JsonDocument& d) {
 
 void send_status() {
   out::begin("status");
-  out::str("state", "idle");
+  out::str("state", live_active() ? "live" : "idle");
   out::str("fw", FW_VERSION);
   out::fnum("ntc_c", ntc_celsius(), 1);
   out::boolean("cal", cal.valid);
@@ -94,6 +97,7 @@ void send_raw(uint32_t from, uint32_t n) {
 }
 
 void run_action(BtnAction a) {
+  live_stop("measure");  // also when START is pressed during the live view
   ready(false);
   if (a == BtnAction::Open) measure_open();
   else if (a == BtnAction::Threshold) measure_threshold();
@@ -167,6 +171,10 @@ void fw_command(const char* cmd, JsonDocument& d) {
 
 void handle(JsonDocument& d) {
   const char* cmd = d["cmd"] | "";
+  // the live view gives way to everything that uses the sensor, the LEDs or the flash
+  if (live_active() && strcmp(cmd, "live") && strcmp(cmd, "status") && strcmp(cmd, "ping") && strcmp(cmd, "config") &&
+      strcmp(cmd, "get_config"))
+    live_stop(cmd);
   if (!strncmp(cmd, "fw_", 3)) return fw_command(cmd, d);
   if (!strcmp(cmd, "ping")) {
     out::begin("pong");
@@ -179,6 +187,8 @@ void handle(JsonDocument& d) {
     send_config();
   } else if (!strcmp(cmd, "get_config")) {
     send_config();
+  } else if (!strcmp(cmd, "live")) {
+    live_cmd(d["wled"].is<bool>(), d["wled"] | false, d["gain"] | "", d["flash"] | false, d["stop"] | false);
   } else if (!strcmp(cmd, "light")) {
     ready(false);
     measure_light();
@@ -223,6 +233,7 @@ void setup() {
 void loop() {
   JsonDocument doc;
   if (proto_poll(doc)) handle(doc);
+  live_tick();
 
   // START (SW1, enclosure button J8 or ESP32 GP10), debounced
   static uint32_t pressed_since = 0;

@@ -6,10 +6,16 @@ Config cfg;
 Calib cal;
 
 namespace {
-constexpr uint32_t MAGIC = 0xADF70001;
+constexpr uint32_t MAGIC = 0xADF70002;     // v2: Config.settle_ms
+constexpr uint32_t MAGIC_V1 = 0xADF70001;  // read once and converted, keeps the settings and the calibration
 struct Stored {
   uint32_t magic;
   Config cfg;
+  Calib cal;
+};
+struct StoredV1 {
+  uint32_t magic;
+  ConfigV1 cfg;
   Calib cal;
 };
 }  // namespace
@@ -29,6 +35,7 @@ void settings_clamp() {
   if (cfg.hold_ms > 5000) cfg.hold_ms = 5000;
   if (cfg.open_ms < 100) cfg.open_ms = 100;
   if (cfg.open_ms > 3000) cfg.open_ms = 3000;
+  if (cfg.settle_ms > 5000) cfg.settle_ms = 5000;
 }
 
 void settings_load() {
@@ -38,6 +45,13 @@ void settings_load() {
   if (s.magic == MAGIC) {
     cfg = s.cfg;
     cal = s.cal;
+  } else if (s.magic == MAGIC_V1) {
+    StoredV1 s1;
+    EEPROM.get(0, s1);
+    static_cast<ConfigV1&>(cfg) = s1.cfg;
+    cal = s1.cal;
+    settings_clamp();
+    settings_save();
   }
   settings_clamp();
 }

@@ -6,6 +6,7 @@
 namespace {
 constexpr uint16_t SAT = 3900;    // codes above this count as saturated (SIG_HI rails at 3.28 V > VREF)
 constexpr float BLANK_US = 8.0f;  // ignore samples right after the range switch (TMUX charge injection)
+constexpr float NOT_DARK_R = 0.3f;  // dark state above this (less than ~1.2 DIN darker): the filter did not darken
 
 // Walks the capture pair by pair (SIG_LO, SIG_HI) and yields one point per pair:
 // SIG_HI when it is in range (better resolution), otherwise SIG_LO.
@@ -184,14 +185,17 @@ void analyze_darken(const CaptureResult& c, const Zero& z, Analysis& a) {
       pairs * 3 / 4, pairs);
   a.r_tail = n ? tail / (float)n / a.i_ref : NAN;
 
-  // crossings
+  // crossings, only after the IR went on. "3x dark" only when the filter really darkened: with r_tail near 1
+  // the threshold 3 r_tail lies above the light state and would be crossed at once.
+  const bool darkened = a.r_tail > 0 && a.r_tail < NOT_DARK_R;
   Crossing c90{0.9f, true}, c10{0.1f, true}, c3{3.0f * a.r_tail, true};
   pg.run([&](float t, float v, char) {
+    if (t < 0) return true;
     const float r = v / a.i_ref;
     c90.feed(t, r);
     c10.feed(t, r);
-    if (a.r_tail > 0) c3.feed(t, r);
-    return isnan(c3.result) || isnan(c10.result) || isnan(c90.result);
+    if (darkened) c3.feed(t, r);
+    return (darkened && isnan(c3.result)) || isnan(c10.result) || isnan(c90.result);
   });
   a.t_start = c90.result;
   a.t10 = c10.result;
@@ -287,7 +291,9 @@ float min_r_after_trigger(const CaptureResult& c, const Zero& z, float i_ref, fl
 void emit_curve_darken(const CaptureResult& c, const Zero& z, const Analysis& a, PointSink sink) {
   if (a.i_ref <= 0) return;
   PointGen pg{c, z, a.g_hl, a.k_rf};
-  float t_full = isnan(a.t3x) ? 3000.0f : 4.0f * a.t3x;
+  // full resolution over the transition; a filter that did not darken has none, so keep the curve short
+  const bool darkened = a.r_tail > 0 && a.r_tail < NOT_DARK_R;
+  float t_full = !darkened ? 300.0f : isnan(a.t3x) ? 3000.0f : 4.0f * a.t3x;
   if (t_full < 300.0f) t_full = 300.0f;
   if (t_full > 3000.0f) t_full = 3000.0f;
   Binner b{sink};

@@ -39,6 +39,7 @@ void progress(const char* what, int run, int of) {
 
 // Zero (LED off) for both ranges, then light state and range selection.
 bool prepare(Prep& p) {
+  abort_requested = false;
   ir_off();
   wled(false);
   delay(5);
@@ -55,7 +56,14 @@ bool prepare(Prep& p) {
   p.ntc = ntc_celsius();
 
   wled(true);
-  delay(30);
+  // The step of the white LED can trigger the filter when its sensors see the LED (on the bench). Steady light
+  // does not hold it dark, so it reopens after its delay setting (0.1-1 s): wait before measuring the light state.
+  const uint32_t t0 = millis();
+  while (millis() - t0 < 30u + cfg.settle_ms) {
+    poll_abort();
+    if (abort_requested) return false;
+    delay(10);
+  }
   bool lo = cfg.gain == GainMode::Lo;
   if (cfg.gain == GainMode::Auto) {
     gain_lo(false);
@@ -71,7 +79,8 @@ bool prepare(Prep& p) {
     return false;
   }
   if (p.code - p.z.lo[lo] < 30.0f) {
-    out::error("too_dark", "Premalo svetlobe: preveri belo LED ali povečaj njen tok (RV1).");
+    out::error("too_dark", "Premalo svetlobe: maska je morda še zatemnjena (podaljšaj čakanje po vklopu LED) "
+                           "ali bela LED premalo sveti (RV1).");
     return false;
   }
   p.level = level_from_codes(p.code, p.z, lo);
@@ -133,7 +142,7 @@ void poll_abort() {
   if (!proto_poll(doc)) return;
   const char* cmd = doc["cmd"] | "";
   if (!strcmp(cmd, "abort")) abort_requested = true;
-  else out::error("busy", "Meritev poteka.");
+  else if (strcmp(cmd, "status") && strcmp(cmd, "ping")) out::error("busy", "Meritev poteka.");  // periodic polls: no answer
 }
 
 void measure_light() {
@@ -224,9 +233,17 @@ void measure_darken() {
     done++;
   }
 
+  // runs where the filter did not darken have no times; they also stay out of the dark state (d_od)
+  int n_dark = 0;
+  for (int i = 0; i < done; i++)
+    if (isfinite(runs[i].t3x)) n_dark++;
+  if (done && !n_dark) out::error("no_dark", "Maska ni zatemnila: usmeri IR LED v njene senzorje ali povečaj tok IR.");
+  else if (n_dark < done) out::error("no_dark_some", "Maska ni zatemnila v vseh ponovitvah; upoštevane so tiste, kjer je.");
+
   // result
   out::begin("result");
   out::str("type", "darken");
+  out::num("n_dark", n_dark);
   send_prep(p);
   out::num("ir_ma", cfg.ir_ma);
   out::num("mod_hz", cfg.mod_hz);
@@ -242,7 +259,7 @@ void measure_darken() {
     s_t3.add(a.t3x);
     s_st.add(a.t_start);
     s_t10.add(a.t10);
-    s_od.add(d_od);
+    if (isfinite(a.t3x)) s_od.add(d_od);
     if (i) out::raw(",");
     out::raw("{");
     out::raw("\"run\":");
@@ -416,4 +433,121 @@ void measure_threshold() {
   out::str("note", note);
   out::end();
   cleanup();
+}
+
+// ---------------------------------------------------------------- live view
+namespace {
+constexpr uint32_t LIVE_PERIOD_MS = 50;
+constexpr uint32_t LIVE_TIMEOUT_MS = 60000;  // the web page renews it; a closed page must not leave the LED on
+constexpr float LIVE_SAT = 3900.0f;
+constexpr float VBIAS_NOM = 0.097f / afe::VREF * 4096.0f;  // ~132 codes, until it is measured
+
+struct Live {
+  bool on = false;
+  bool wled = false;
+  GainMode gain = GainMode::Auto;
+  bool lo = false;       // range in use: true = Rf 2.7k
+  bool flashed = false;  // an IR flash since the last report
+  uint32_t next = 0;
+  uint32_t alive = 0;
+  float vb = VBIAS_NOM;  // VBIAS in ADC codes
+  bool vb_ok = false;
+} lv;
+
+void live_range(bool lo) {
+  lv.lo = lo;
+  gain_lo(lo);
+}
+
+// One short IR burst with the measurement settings: enough to trigger the filter, shorter than a measurement.
+void live_flash() {
+  ir_set_ma(cfg.ir_ma);
+  delay(10);
+  ir_prepare(cfg.mod_hz, cfg.mod_duty);
+  ir_fire();
+  delay(20);
+  ir_off();
+  ir_set_ma(0);
+  lv.flashed = true;
+  lv.next = millis();  // report the darkened filter right away
+}
+}  // namespace
+
+bool live_active() { return lv.on; }
+
+void live_stop(const char* why) {
+  if (!lv.on) return;
+  lv.on = false;
+  ir_off();
+  ir_set_ma(0);
+  wled(false);
+  gain_lo(false);
+  out::begin("live_end");
+  out::str("why", why);
+  out::end();
+}
+
+void live_cmd(bool has_wled, bool wled_on, const char* gain, bool flash, bool stop) {
+  if (stop) return live_stop("stop");
+  if (!lv.on) {
+    lv = Live();
+    lv.on = true;
+    lv.next = millis();
+    wled(false);
+    live_range(false);
+  }
+  lv.alive = millis();
+  if (has_wled) {
+    lv.wled = wled_on;
+    wled(wled_on);
+  }
+  if (gain && *gain) {
+    lv.gain = !strcmp(gain, "hi") ? GainMode::Hi : !strcmp(gain, "lo") ? GainMode::Lo : GainMode::Auto;
+    if (lv.gain != GainMode::Auto) live_range(lv.gain == GainMode::Lo);
+  }
+  if (flash) live_flash();
+}
+
+void live_tick() {
+  if (!lv.on) return;
+  const uint32_t now = millis();
+  if (now - lv.alive > LIVE_TIMEOUT_MS) return live_stop("timeout");
+  if ((int32_t)(now - lv.next) < 0) return;
+  lv.next = now + LIVE_PERIOD_MS;
+  // 20 short averages spread over ~10 ms, one period of the 100 Hz flicker of room lights
+  float lo = 0, hi = 0;
+  for (int i = 0; i < 20; i++) {
+    lo += adc_avg(1, 8);
+    hi += adc_avg(2, 8);
+    delayMicroseconds(440);
+  }
+  lo /= 20.0f;
+  hi /= 20.0f;
+  const bool range_lo = lv.lo;
+  // Both channels sit on VBIAS: SIG_HI = VB + 101 (SIG_LO - VB). While SIG_HI is in range that gives
+  // VB = (101 SIG_LO - SIG_HI) / 100, tracked slowly; light does not change it.
+  if (lo > 60.0f && hi > 60.0f && hi < 3800.0f) {  // both off the rails (~20 codes at the bottom)
+    const float vb = (afe::G_HL * lo - hi) / (afe::G_HL - 1.0f);
+    lv.vb = lv.vb_ok ? lv.vb + 0.1f * (vb - lv.vb) : vb;
+    lv.vb_ok = true;
+  }
+  // in high-gain SIG_LO counts like the measurements; SIG_HI has 101x the resolution while it is in range.
+  // Ambient light and dark current stay in: the web page tares them.
+  const float v = (hi < LIVE_SAT ? (hi - lv.vb) / afe::G_HL : lo - lv.vb) * (range_lo ? afe::K_RF : 1.0f);
+  out::begin("live");
+  out::num("ms", (int32_t)now);
+  out::fnum("lo", lo, 1);
+  out::fnum("hi", hi, 1);
+  out::fnum("vb", lv.vb, 1);
+  out::str("range", range_lo ? "2k7" : "27k");
+  out::fnum("i_na", counts_to_na(v), 3);
+  out::boolean("sat", lo >= LIVE_SAT);
+  out::boolean("wled", lv.wled);
+  if (lv.flashed) out::boolean("flash", true);
+  out::end();
+  lv.flashed = false;
+  if (lv.gain == GainMode::Auto) {  // with hysteresis: 3500 in 27k is ~340 in 2.7k
+    if (!range_lo && lo > 3500.0f) live_range(true);
+    else if (range_lo && lo - lv.vb < 250.0f) live_range(false);
+  }
 }

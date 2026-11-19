@@ -4,7 +4,9 @@
 enum class GainMode : uint8_t { Auto = 0, Hi = 1, Lo = 2 };
 enum class BtnAction : uint8_t { Darken = 0, Open = 1, Threshold = 2 };
 
-struct Config {
+// The layout stored by firmware up to settle_ms. Never change it: settings_load() reads old flash with it.
+// New fields go into Config below.
+struct ConfigV1 {
   uint16_t ir_ma = 150;     // IR current during the flash, 0..300 mA
   uint16_t mod_hz = 1000;   // IR flicker frequency, 0 = steady (hardware cuts steady IR after ~15 ms)
   uint8_t mod_duty = 50;    // flicker duty, %
@@ -16,6 +18,11 @@ struct Config {
   uint16_t hold_ms = 300;   // opening test: time dark before IR off
   uint16_t open_ms = 1200;  // opening test: capture after IR off
   BtnAction btn = BtnAction::Darken;
+};
+
+struct Config : ConfigV1 {
+  // wait after the white LED turns on: its step can trigger the filter, which reopens after its delay (0.1-1 s)
+  uint16_t settle_ms = 1500;
 };
 
 struct Calib {
