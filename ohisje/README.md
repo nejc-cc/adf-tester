@@ -37,9 +37,9 @@ Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V sli
 | Vreteno | `vreteno.step` | pokonci, gumb na mizi, z robom (brim) | trapezni navoj TR16×4 **levi**, rukavec Ø10 spredaj, utor za zatič (sprednja stena pod 45°, da ni previsa), narebren gumb Ø30 |
 | Voziček | `vozicek.step` | sprednje čelo na mizi (navoj pokonci) | matica vretena, stolpič skozi polico z luknjo za vijak in utorom za matico s strani |
 | Zatič | `zatic.step` | ravno | ploščica 2 mm z ravnimi kraki (vilice), drži vreteno v bloku |
-| Ploščica LED | `ploscica_led.step` | obrni (zadnja stran na mizo), **brez podpor** (glej spodaj) | žep za belo LED, cevka, luknji za IR LED, 2 vložka za pokrovček zadaj (po diagonali), jeziček z vodoravnim vložkom za steber |
+| Ploščica LED | `ploscica_led.step` | obrni (zadnja stran na mizo), **brez podpor** (glej spodaj) | žep za belo LED, cevka, luknji za IR LED (spredaj posneti 3,5 mm za širši snop), 2 vložka za pokrovček zadaj (po diagonali), jeziček z vodoravnim vložkom za steber in rebrom, ki v reži stebra drži ploščico navpično |
 | Pokrovček LED | `pokrovcek_led.step` | ravno | 4 mm, nosi belo LED, 2 luknji po diagonali |
-| Stojalo LED | `stojalo_led.step` | pokonci, z robom (brim) | noga z rezama (±40 mm naprej-nazaj), steber z režo (±25 mm po višini) |
+| Stojalo LED | `stojalo_led.step` | pokonci, z robom (brim) | noga z rezama (±40 mm naprej-nazaj), steber z režo (±25 mm po višini; reža je 10 mm daljša na vsakem koncu, da v njej drsi rebro ploščice) |
 | Nextion spredaj | `nextion_spredaj.step` | obrni (čelo na mizo) | okno nad aktivnim poljem, 4 stebrički do stranskih sten s **kratkimi** vložki (3 mm) |
 | Nextion zadaj | `nextion_zadaj.step` | dno na mizi | 4 ugrezi za vijake, izrez za kabel na strani konektorja |
 | Nextion nogica | `nextion_nogica.step` | na bok, **natisni 2×** | poševna reža za spodnji rob ohišja |
@@ -154,7 +154,7 @@ ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
    - belo LED z obojestranskim trakom prilepi na pokrovček (zadnja stran LED na pokrovček, kabel navzdol);
    - pokrovček privij z 2 × M3 × 10, da LED sede v žep;
    - IR LED potisni od zadaj (prirobnica v ugrez);
-   - jeziček privij na steber z M3 × 20 in podložko skozi režo.
+   - jeziček prisloni na steber, da rebro sede v režo, in ga privij z M3 × 20 in podložko skozi režo.
 11. **Nextion:**
    - tiskanino položi v sprednji del;
    - kabel položi v izrez;
@@ -167,7 +167,8 @@ ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
 3. Gumb vrti v smeri urinega kazalca, dokler se pena nosu rahlo ne dotakne notranje leče.
    En obrat je 4 mm, sani ostanejo na mestu brez zaklepa.
 4. Stojalo pomakni proti maski, da se pena na cevki dotakne zunanje leče.
-   Višino in nagib ploščice nastaviš z vijakom na stebru.
+   Višino ploščice nastaviš z vijakom na stebru. Rebro na jezičku jo drži navpično (pravokotno na os BPW21),
+   zato je nagiba ni treba nastavljati.
 5. Nastavitev sani in stojala velja za to masko. Pri drugi maski jo ponovi.
 
 ### Plošča in vrtanje

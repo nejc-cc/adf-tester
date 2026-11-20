@@ -545,6 +545,8 @@ LED_Z = '(eye_z + led_dz)'               # LED axis
 X_TAB = '(-(lp_w/2 + 12 mm))'            # outer face of the mounting tab = inner face of the post
 X_POST = '(-(lp_w/2 + 12 mm + post_w/2))'
 Y_POST = '(-led_y - lp_t/2)'
+TAB_HZ = '10 mm'                         # half height of the mounting tab and of its key; the post slot is this much
+                                         # longer at both ends, so the key does not eat the +-post_adj range
 # white LED cover: two M3 x 10 on a diagonal (x, z from LED_Z in mm), clear of the LED pocket, the IR LEDs and the
 # cable channel; inserts in the back of the plate
 COVER_T = '4 mm'

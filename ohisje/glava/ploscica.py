@@ -1,13 +1,19 @@
 """LED plate in front of the helmet. The white LED board (13 x 14 mm) sits in a pocket at the back, its lens looks
 through a tube (Ø16, 25 mm) that ends with a foam ring on the outer ADF lens, so the white light reaches only the
 viewing window, not the arc sensors. The two IR LEDs (5 mm, 32.5 mm apart) go in from the back (flange in a
-counterbore) and point straight at the cassette, past the tube. The white LED cover is held by 2 x M3 x 10 on a
+counterbore) and point straight at the cassette, past the tube; their holes open in a 3.5 mm chamfer at the front
+for a wider beam. The white LED cover is held by 2 x M3 x 10 on a
 diagonal into heat-set inserts in the back of the plate. A tab on the left side takes the M3 x 20 through the slot
-of the stand post (height and tilt) into a horizontal insert.
+of the stand post (height) into a horizontal insert; a rib on the tab above and below the insert rides in the same
+slot and keeps the plate vertical (parallel to the post, square to the BPW21 axis).
 Printed with the back face on the bed and no supports: the ceiling of the LED pocket is a 45 deg cone into the
 tube bore (only its corners are short bridges), the cable channel has a 45 deg roof, the IR counterbores a 45 deg
 step and the tab insert hole is a teardrop."""
 import math
+
+RIB_H = 2.0    # key rib: how far it reaches into the post slot
+RIB_CL = 0.15  # key rib: play to each slot wall
+RIB_Z0 = 3.5   # key rib: starts this far above and below the insert axis (room for the insert)
 
 
 def build():
@@ -21,7 +27,7 @@ def build():
     body = extrude(comp, s.profiles(), NEW, 'lp_t', NEG, 'Ploscica').bodies.item(0)
     body.name = 'Ploscica LED'
     s = Sketch(comp, y_front, 'Jezicek')
-    s.rect({'x': X_TAB, 'z': LED_Z + ' - 10 mm'}, {'x': '-lp_w/2 + 1 mm', 'z': LED_Z + ' + 10 mm'})
+    s.rect({'x': X_TAB, 'z': '%s - %s' % (LED_Z, TAB_HZ)}, {'x': '-lp_w/2 + 1 mm', 'z': '%s + %s' % (LED_Z, TAB_HZ)})
     extrude(comp, s.profiles(), JOIN, 'lp_t', NEG, 'Jezicek', body)
     s = Sketch(comp, y_front, 'Cevka')
     s.circle({'x': '0 mm', 'z': LED_Z}, 'tube_od')
@@ -85,6 +91,19 @@ def build():
     s.poly([{'y': yp + c, 'z': z0 - c}, {'y': yp + r * math.sqrt(2), 'z': z0}, {'y': yp + c, 'z': z0 + c}])
     extrude(comp, s.profiles(), CUT, 'ins_l + 3 mm', POS, 'Vlozek za steber', body)
 
+    # key: a rib above and below the insert rides in the post slot, so the plate slides up and down but stays
+    # vertical (RIB_CL each side, about +-0.9 deg); its underside (towards the bed in print) is 1 mm flat, then 45 deg
+    xt, w = ev(X_TAB), ev('m3_d') / 2 - RIB_CL
+    sec = [(xt + 0.5, yp - w), (xt - RIB_H / 2, yp - w), (xt - RIB_H, yp - w + RIB_H / 2), (xt - RIB_H, yp + w),
+           (xt + 0.5, yp + w)]
+    zl = ev(TAB_HZ) - RIB_Z0
+    for sz, d in ((1, POS), (-1, NEG)):
+        s = Sketch(comp, plane(comp, 'xy', mm(z0 + sz * RIB_Z0), 'Rebro %s' % ('zgoraj' if sz > 0 else 'spodaj')),
+                   'Rebro %s' % ('zgoraj' if sz > 0 else 'spodaj'))
+        s.dims = False
+        s.poly([{'x': x, 'y': y} for x, y in sec])
+        extrude(comp, s.profiles(), JOIN, mm(zl), d, 'Rebro %s' % ('zgoraj' if sz > 0 else 'spodaj'), body)
+
     # 2.5 mm chamfer where the tube bore meets the ceiling of the LED pocket: the ceiling becomes a 45 deg cone up
     # to the pocket walls, so the pocket needs no bridge (the user's change, 2026-11-19)
     yc = ev(LED_Y) - ev('lp_t') + ev('wl_t') + 3.0
@@ -97,6 +116,20 @@ def build():
     ci = comp.features.chamferFeatures.createInput2()
     ci.chamferEdgeSets.addEqualDistanceChamferEdgeSet(coll, VI('2.5 mm'), True)
     comp.features.chamferFeatures.add(ci).name = 'Posnet strop zepa'
+
+    # 3.5 mm chamfer on the IR LED holes at the front face: a wider beam angle (the user's change, 2026-11-20)
+    yf = ev(LED_Y)
+    edges = [e for e in body.edges if e.geometry.curveType == adsk.core.Curve3DTypes.Circle3DCurveType
+             and abs(e.geometry.radius * 10 - ev('ir_d') / 2) < 1e-3 and abs(e.geometry.center.y * 10 - yf) < 1e-3
+             and abs(abs(e.geometry.center.x * 10) - ev('ir_dx') / 2) < 1e-3]
+    if len(edges) != 2:
+        raise RuntimeError('IR LED front edges: found %d' % len(edges))
+    coll = adsk.core.ObjectCollection.create()
+    for e in edges:
+        coll.add(e)
+    ci = comp.features.chamferFeatures.createInput2()
+    ci.chamferEdgeSets.addEqualDistanceChamferEdgeSet(coll, VI('3.5 mm'), True)
+    comp.features.chamferFeatures.add(ci).name = 'Posneti IR LED'
 
     for sk in comp.sketches:
         sk.isLightBulbOn = False
