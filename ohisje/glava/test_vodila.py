@@ -1,11 +1,11 @@
-"""Test print for the dovetail between the shelf rails and the sled (one component, two bodies, ~20 min): a plate
-with three 30 mm channels, rail_cl 0.20 / 0.25 / 0.30 mm (engraved in front of each), and a 30 mm piece of the sled
+"""Test print for the dovetail between the shelf rails and the sled (one component, two bodies, ~30 min): a plate
+with five 30 mm channels, rail_cl 0.10 / 0.15 / 0.20 / 0.25 / 0.30 mm (engraved in front of each), and a 30 mm piece of the sled
 floor that is slid into each channel. Same sections as the real parts (lib.dovetail_rail_uz / dovetail_sled_cut_uz),
 both printed as the real ones: plate flat with the rails up, the sled piece flat. Pick the channel that slides
 freely without rocking and set rail_cl to it before printing the shelf and the sled. Modelled beside the head
 (X around -200 mm), both bodies on Z = -3 mm."""
 
-CLS = (0.20, 0.25, 0.30)  # rail_cl of the three channels
+CLS = (0.10, 0.15, 0.20, 0.25, 0.30)  # rail_cl of the channels
 W = 20.0                  # width of the sled piece at the bottom
 L = 30.0                  # length of the rails and of the sled piece
 PT = 3.0                  # plate thickness
@@ -17,7 +17,7 @@ def build():
     comp, occ = component('Test vodil')
     t, w = ev('tray_t'), ev('rail_w')
     pitch = W + 2 * (max(CLS) + w) + 4.0
-    cxs = [X0 + (i - 1) * pitch for i in range(len(CLS))]
+    cxs = [X0 + (i - (len(CLS) - 1) / 2) * pitch for i in range(len(CLS))]
     xa = cxs[0] - W / 2 - max(CLS) - w - 2.0
     xb = cxs[-1] + W / 2 + max(CLS) + w + 2.0
 

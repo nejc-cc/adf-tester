@@ -43,7 +43,7 @@ Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V sli
 | Nextion spredaj | `nextion_spredaj.step` | obrni (čelo na mizo) | okno nad aktivnim poljem, 4 stebrički do stranskih sten s **kratkimi** vložki (3 mm) |
 | Nextion zadaj | `nextion_zadaj.step` | dno na mizi | 4 ugrezi za vijake, izrez za kabel na strani konektorja |
 | Nextion nogica | `nextion_nogica.step` | na bok, **natisni 2×** | poševna reža za spodnji rob ohišja |
-| Test vodil | `test_vodila.step` | ravno, **natisni najprej** | 3 kratki kanali vodil (zračnost 0,20 / 0,25 / 0,30 mm, vtisnjena spredaj) in 30 mm kos sani |
+| Test vodil | `test_vodila.step` | ravno, **natisni najprej** | 5 kratkih kanalov vodil (zračnost 0,10 / 0,15 / 0,20 / 0,25 / 0,30 mm, vtisnjena spredaj) in 30 mm kos sani |
 
 Material: PETG. **Nos, ploščico LED in pokrovček natisni v črni barvi**, da ne prepuščajo svetlobe. Črna je
 dobra izbira tudi za glavo.
@@ -75,8 +75,8 @@ ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
 - **Oblika:** rob dna sani je spodaj 1 mm navpičen (`rail_land`), nato gre pod 45° navznoter do vrha dna.
   Vodilo mu sledi z režo `rail_cl` pravokotno na ploskve. Sani se dvignejo za največ `rail_cl` × 1,41,
   vstran se premaknejo za `rail_cl` na vsako stran.
-- **Testni kos:** preden tiskaš polico in sani, natisni `test_vodila.step` (~20 min, v istem materialu).
-  Kos sani potisni v vse tri kanale. Izberi najožjega, v katerem drsi brez zatikanja, in nastavi `rail_cl`
+- **Testni kos:** preden tiskaš polico in sani, natisni `test_vodila.step` (~30 min, v istem materialu).
+  Kos sani potisni v vseh pet kanalov. Izberi najožjega, v katerem drsi brez zatikanja, in nastavi `rail_cl`
   (privzeto 0,25 mm). Nato znova zgradi polico in sani.
 
 **Vreteno** premika sani od zadaj:
