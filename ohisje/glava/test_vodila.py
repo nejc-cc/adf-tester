@@ -35,11 +35,13 @@ def build():
         dovetail_poly(s, uz, cx + W / 2, -1, 0.0)
     f = extrude(comp, s.profiles(), JOIN, mm(L), POS, 'Vodila', plate)
 
-    # clearance engraved in front of each channel
-    sk = comp.sketches.add(plane(comp, 'xy', '0 mm', 'Test zgoraj'))
-    sk.name = 'Napisi'
+    # clearance engraved in front of each channel; one sketch per label (with all texts in one sketch the extrude
+    # of '0.25' lost its reference)
+    top = plane(comp, 'xy', '0 mm', 'Test zgoraj')
     H_TXT = 5.0
     for cx, cl in zip(cxs, CLS):
+        sk = comp.sketches.add(top)
+        sk.name = 'Napis %.2f' % cl
         p1 = sk.modelToSketchSpace(wpt(cx - 9.0, -LABEL / 2 - H_TXT / 2 - 0.5, 0.0))
         p2 = sk.modelToSketchSpace(wpt(cx + 9.0, -LABEL / 2 + H_TXT / 2 + 0.5, 0.0))
         p1.z = p2.z = 0

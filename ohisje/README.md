@@ -71,14 +71,15 @@ ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
 
 **Vodila** držijo sani kot lastovičji rep:
 - **Zakaj:** pri polnem hodu je ~100 mm sani zunaj obraza in le ~65 mm med vodili (vodili segata 82 mm pred os
-  glave). Vodili sani držita navzdol po vsej dolžini, zato se nos povesi za največ ~0,6 mm. Voziček sani samo
+  glave). Vodili sani držita navzdol po vsej dolžini, zato se nos povesi za največ ~0,3 mm. Voziček sani samo
   potiska.
 - **Oblika:** rob dna sani je spodaj 1 mm navpičen (`rail_land`), nato gre pod 45° navznoter do vrha dna.
   Vodilo mu sledi z režo `rail_cl` pravokotno na ploskve. Sani se dvignejo za največ `rail_cl` × 1,41,
   vstran se premaknejo za `rail_cl` na vsako stran.
 - **Testni kos:** preden tiskaš polico in sani, natisni `test_vodila.step` (~30 min, v istem materialu).
   Kos sani potisni v vseh pet kanalov. Izberi najožjega, v katerem drsi brez zatikanja, in nastavi `rail_cl`
-  (privzeto 0,25 mm). Nato znova zgradi polico in sani.
+  (privzeto 0,25 mm). Nato znova zgradi polico in sani. Na X1-C je bil 20. 11. 2026 dober kanal 0,15 mm,
+  zato je `rail_cl` zdaj 0,15 mm.
 
 **Vreteno** premika sani od zadaj:
 - **Pogon:** vreteno teče pod polico po osi glave, v bloku zadaj in v ležaju v obrazu. Voziček na vretenu sega
@@ -89,14 +90,15 @@ ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
 - **Zatič:** vreteno drži v obeh smereh. Sprednja stena utora je pod 45°, da se vreteno natisne brez previsa.
   Zato ima zatič ravne krake (vilice): utor se jih dotakne samo ob straneh, v višini osi, in ga ne more
   izriniti navzgor. Zračnost je 0,2 mm v vsako smer.
-- **Zračnost:** matica vozička ima v navoju zračnost 0,25 mm (`thread_cl`), zato ima vreteno ~0,7 mm
-  mrtvega hoda (pri zamenjavi smeri ~60° gumba). Mrtvi hod tu ne moti, ker vrtiš, dokler nos ne nasede na
+- **Zračnost:** matica vozička ima v navoju zračnost 0,15 mm (`thread_cl`), zato ima vreteno ~0,5 mm
+  mrtvega hoda (pri zamenjavi smeri ~45° gumba). Mrtvi hod tu ne moti, ker vrtiš, dokler nos ne nasede na
   steklo, zato je bolje ohlapno kot tesno.
 - **Testni kos:** boki navoja so pri tisku pokonci le 15° od vodoravne in se malo povesijo. Koliko zračnosti
   to poje, je odvisno od tiskalnika in materiala, zato pred vretenom in vozičkom natisni `test_navoja.step`
   (v istem materialu, vseh 6 kosov naenkrat). Matice privij na kos vretena. Izberi najtesnejšo, ki gre z roko
   gladko čez ves navoj, prištej 0,05 mm (pravo vreteno je dolgo) in nastavi `thread_cl`. Nato znova zgradi
-  voziček. Mrtvi hod je pri 0,15 mm ~0,5 mm, pri 0,35 mm ~0,9 mm.
+  voziček. Mrtvi hod je pri 0,15 mm ~0,5 mm, pri 0,35 mm ~0,9 mm. Na X1-C je bila 20. 11. 2026 dobra
+  matica 0,15 mm, zato je `thread_cl` zdaj 0,15 mm.
 - **Tisk vretena:** ~205 mm visoko, zato uporabi rob (brim) in 3–4 stene. Tako bo tudi navoj poln.
 
 ### Material za sestavo
@@ -192,7 +194,7 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `eye_z` | 190 mm | višina oči (os BPW21) nad ploščo |
 | `band_dz`, `crown_h` | 35 / 85 mm | trak nad očmi, teme nad trakom |
 | `travel` | 100 mm | hod sani iz obraza |
-| `screw_dz`, `knob_d`, `thread_cl` | 16 / 30 / 0,25 mm | vreteno: os pod polico, premer gumba, zračnost navoja v vozičku (preizkusi s `test_navoja`) |
+| `screw_dz`, `knob_d`, `thread_cl` | 16 / 30 / 0,15 mm | vreteno: os pod polico, premer gumba, zračnost navoja v vozičku (preizkusi s `test_navoja`) |
 | `dome_lip` | 3 mm | višina robov na polici, ki zataknejo kupolo |
 | `sled_pos` | 0 mm | prikazan položaj sani (samo za ogled) |
 | `bpw_gap`, `bpw_len`, `bpw_z` | 5 / 3,7 / 0,25 mm | BPW21: od roba tiskanine do prirobnice, od zadnje strani prirobnice do čela okna, os nad tiskanino |
@@ -205,7 +207,7 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `led_y`, `led_dz` | 235 / 0 mm | prikazan položaj ploščice LED pred osjo glave in nad očmi |
 | `post_adj`, `sfoot_slot` | 25 / 80 mm | nastavitev stojala po višini (±) in dolžina rež v nogi |
 | `nx_tilt` | 65° | nagib Nextiona na nogicah |
-| `rail_cl`, `rail_land` | 0,25 / 1 mm | vodila: reža lastovičjega repa (pravokotno na ploskve) in navpični del spodaj |
+| `rail_cl`, `rail_land` | 0,15 / 1 mm | vodila: reža lastovičjega repa (pravokotno na ploskve) in navpični del spodaj |
 | `slide` | 0,4 mm | zračnost drsnih delov (voziček v reži, zatič) |
 | `ins_d`, `ins_l`, `ins_ls` | 4,0 / 6 / 3 mm | vložki M3: luknja, standardni (luknja `ins_l` + 1 mm), kratki |
 | `nut_s`, `nut_h` | 5,8 / 2,6 mm | utori in žepi za matice M3: širina in debelina |
