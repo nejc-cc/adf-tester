@@ -18,6 +18,7 @@ EXPORT = [
     ('Nextion zadaj', 'nextion_zadaj'),
     ('Nextion nogica', 'nextion_nogica'),
     ('Test vodil', 'test_vodila'),
+    ('Test navoja', 'test_navoja'),
 ]
 
 

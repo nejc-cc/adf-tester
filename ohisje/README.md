@@ -44,6 +44,7 @@ Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V sli
 | Nextion zadaj | `nextion_zadaj.step` | dno na mizi | 4 ugrezi za vijake, izrez za kabel na strani konektorja |
 | Nextion nogica | `nextion_nogica.step` | na bok, **natisni 2×** | poševna reža za spodnji rob ohišja |
 | Test vodil | `test_vodila.step` | ravno, **natisni najprej** | 5 kratkih kanalov vodil (zračnost 0,10 / 0,15 / 0,20 / 0,25 / 0,30 mm, vtisnjena spredaj) in 30 mm kos sani |
+| Test navoja | `test_navoja.step` | navoj pokonci, vse naenkrat, **natisni najprej** | 30 mm kos vretena (levi TR16×4) na šestrobem podstavku in 5 matic 12 mm (zračnost 0,15 / 0,20 / 0,25 / 0,30 / 0,35 mm, vtisnjena zgoraj) |
 
 Material: PETG. **Nos, ploščico LED in pokrovček natisni v črni barvi**, da ne prepuščajo svetlobe. Črna je
 dobra izbira tudi za glavo.
@@ -89,8 +90,13 @@ ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
   Zato ima zatič ravne krake (vilice): utor se jih dotakne samo ob straneh, v višini osi, in ga ne more
   izriniti navzgor. Zračnost je 0,2 mm v vsako smer.
 - **Zračnost:** matica vozička ima v navoju zračnost 0,25 mm (`thread_cl`), zato ima vreteno ~0,7 mm
-  mrtvega hoda (pri zamenjavi smeri ~60° gumba). Če se voziček po tisku vrti pretrdo, povečaj `thread_cl`
-  na 0,3–0,35 mm in znova natisni samo voziček. Če ima preveč zračnosti, jo zmanjšaj.
+  mrtvega hoda (pri zamenjavi smeri ~60° gumba). Mrtvi hod tu ne moti, ker vrtiš, dokler nos ne nasede na
+  steklo, zato je bolje ohlapno kot tesno.
+- **Testni kos:** boki navoja so pri tisku pokonci le 15° od vodoravne in se malo povesijo. Koliko zračnosti
+  to poje, je odvisno od tiskalnika in materiala, zato pred vretenom in vozičkom natisni `test_navoja.step`
+  (v istem materialu, vseh 6 kosov naenkrat). Matice privij na kos vretena. Izberi najtesnejšo, ki gre z roko
+  gladko čez ves navoj, prištej 0,05 mm (pravo vreteno je dolgo) in nastavi `thread_cl`. Nato znova zgradi
+  voziček. Mrtvi hod je pri 0,15 mm ~0,5 mm, pri 0,35 mm ~0,9 mm.
 - **Tisk vretena:** ~205 mm visoko, zato uporabi rob (brim) in 3–4 stene. Tako bo tudi navoj poln.
 
 ### Material za sestavo
@@ -185,7 +191,7 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `eye_z` | 190 mm | višina oči (os BPW21) nad ploščo |
 | `band_dz`, `crown_h` | 35 / 85 mm | trak nad očmi, teme nad trakom |
 | `travel` | 100 mm | hod sani iz obraza |
-| `screw_dz`, `knob_d`, `thread_cl` | 16 / 30 / 0,25 mm | vreteno: os pod polico, premer gumba, zračnost navoja v vozičku |
+| `screw_dz`, `knob_d`, `thread_cl` | 16 / 30 / 0,25 mm | vreteno: os pod polico, premer gumba, zračnost navoja v vozičku (preizkusi s `test_navoja`) |
 | `dome_lip` | 3 mm | višina robov na polici, ki zataknejo kupolo |
 | `sled_pos` | 0 mm | prikazan položaj sani (samo za ogled) |
 | `bpw_gap`, `bpw_len`, `bpw_z` | 5 / 3,7 / 0,25 mm | BPW21: od roba tiskanine do prirobnice, od zadnje strani prirobnice do čela okna, os nad tiskanino |
@@ -221,7 +227,7 @@ Mere Nextiona so iz `NX4832K035_dimension.pdf`:
 - `glava/lib.py` ima skupne funkcije, parametre, obliko glave (eliptični prerezi, loft) ter lego tiskanine in ploščice.
 - Vsak del ima svojo skripto (`glava_spodaj.py`, `polica.py`, `kupola.py`, `sani.py`, `nos.py`, `vreteno.py` (vreteno in zatič),
   `vozicek.py`, `ploscica.py`, `pokrovcek.py`, `stojalo.py`, `nextion_spredaj.py`, `nextion_zadaj.py`, `nextion_stojalo.py`,
-  `test_vodila.py`).
+  `test_vodila.py`, `test_navoja.py`).
 - `run_part.py` zgradi del, ki ga nastaviš v `PART`; stari del se pri tem izbriše. Vrednosti `PART`:
   - `vse`: vsi deli;
   - `tiskanina`: model tiskanine za preverjanje trkov, potrebuje `hardware/ADF_tester.step`, ki ni v gitu;

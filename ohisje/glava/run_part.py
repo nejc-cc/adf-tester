@@ -6,7 +6,7 @@ import os
 PART = 'vse'
 HERE = os.path.dirname(os.path.abspath(__file__)) if '__file__' in globals() else r'B:\Claude\ADF_tester\ohisje\glava'
 ALL = ['glava_spodaj', 'polica', 'kupola', 'sani', 'nos', 'vreteno', 'vozicek', 'ploscica', 'pokrovcek', 'stojalo',
-       'nextion_spredaj', 'nextion_zadaj', 'nextion_stojalo', 'test_vodila']
+       'nextion_spredaj', 'nextion_zadaj', 'nextion_stojalo', 'test_vodila', 'test_navoja']
 
 
 def run(_context: str):
