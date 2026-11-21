@@ -6,6 +6,7 @@ void measure_light();      // {"ev":"light"}
 void measure_calibrate();  // reference without a filter in the holder
 void measure_darken();     // darkening, cfg.reps repetitions
 void measure_open();       // opening after the IR stops
+void measure_cycle();      // darkening and opening in every repetition (curves of the opening: "part":"open")
 void measure_threshold();  // lowest IR current that still darkens the filter
 
 // Set by the command loop when {"cmd":"abort"} arrives; checked between steps.

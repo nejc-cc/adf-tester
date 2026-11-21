@@ -11,6 +11,10 @@ void ir_set_ma(float ma);
 float ir_get_ma();
 // Flicker: mod_hz = 0 -> steady, else PWM on IR_TRIG. Call before ir_fire().
 void ir_prepare(uint16_t mod_hz, uint8_t duty_pct);
+// The flicker ir_prepare() really set up (the PWM divider rounds): period and on-time from ir_fire(), us.
+// Steady IR: period 0, on-time = the time until the hardware cuts it (C12/R10, ~15-20 ms) as a safe 10 ms.
+float ir_period_us();
+float ir_on_us();
 
 namespace ir_detail {
 extern volatile bool mod;

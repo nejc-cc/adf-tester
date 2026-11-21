@@ -15,7 +15,9 @@
 
 namespace {
 const char* gain_name(GainMode g) { return g == GainMode::Hi ? "hi" : g == GainMode::Lo ? "lo" : "auto"; }
-const char* btn_name(BtnAction b) { return b == BtnAction::Open ? "open" : b == BtnAction::Threshold ? "threshold" : "darken"; }
+const char* btn_name(BtnAction b) {
+  return b == BtnAction::Open ? "open" : b == BtnAction::Threshold ? "threshold" : b == BtnAction::Cycle ? "cycle" : "darken";
+}
 
 void send_config() {
   out::begin("config");
@@ -41,6 +43,7 @@ void send_config() {
   out::rawi(cfg.open_ms);
   out::raw(",\"settle_ms\":");
   out::rawi(cfg.settle_ms);
+  out::raw(cfg.leds_off ? ",\"leds_off\":true" : ",\"leds_off\":false");
   out::raw(",\"btn\":\"");
   out::raw(btn_name(cfg.btn));
   out::raw("\"}");
@@ -58,13 +61,17 @@ void apply_config(JsonDocument& d) {
   if (d["hold_ms"].is<int>()) cfg.hold_ms = d["hold_ms"];
   if (d["open_ms"].is<int>()) cfg.open_ms = d["open_ms"];
   if (d["settle_ms"].is<int>()) cfg.settle_ms = d["settle_ms"];
+  if (d["leds_off"].is<bool>()) cfg.leds_off = d["leds_off"];
   if (d["gain"].is<const char*>()) {
     const char* g = d["gain"];
     cfg.gain = !strcmp(g, "hi") ? GainMode::Hi : !strcmp(g, "lo") ? GainMode::Lo : GainMode::Auto;
   }
   if (d["btn"].is<const char*>()) {
     const char* b = d["btn"];
-    cfg.btn = !strcmp(b, "open") ? BtnAction::Open : !strcmp(b, "threshold") ? BtnAction::Threshold : BtnAction::Darken;
+    cfg.btn = !strcmp(b, "open")        ? BtnAction::Open
+              : !strcmp(b, "threshold") ? BtnAction::Threshold
+              : !strcmp(b, "cycle")     ? BtnAction::Cycle
+                                        : BtnAction::Darken;
   }
   settings_clamp();
   settings_save();
@@ -96,11 +103,18 @@ void send_raw(uint32_t from, uint32_t n) {
   out::end();
 }
 
+// Measurements block loop(), so the heartbeat LED keeps whatever state it had; with leds_off it is dark.
+void sensor_busy() {
+  if (cfg.leds_off) status_led(false);
+  ready(false);
+}
+
 void run_action(BtnAction a) {
   live_stop("measure");  // also when START is pressed during the live view
-  ready(false);
+  sensor_busy();
   if (a == BtnAction::Open) measure_open();
   else if (a == BtnAction::Threshold) measure_threshold();
+  else if (a == BtnAction::Cycle) measure_cycle();
   else measure_darken();
   out::begin("done");
   out::end();
@@ -190,11 +204,11 @@ void handle(JsonDocument& d) {
   } else if (!strcmp(cmd, "live")) {
     live_cmd(d["wled"].is<bool>(), d["wled"] | false, d["gain"] | "", d["flash"] | false, d["stop"] | false);
   } else if (!strcmp(cmd, "light")) {
-    ready(false);
+    sensor_busy();
     measure_light();
     ready(true);
   } else if (!strcmp(cmd, "calibrate")) {
-    ready(false);
+    sensor_busy();
     measure_calibrate();
     ready(true);
   } else if (!strcmp(cmd, "darken")) {
@@ -203,6 +217,8 @@ void handle(JsonDocument& d) {
     run_action(BtnAction::Open);
   } else if (!strcmp(cmd, "threshold")) {
     run_action(BtnAction::Threshold);
+  } else if (!strcmp(cmd, "cycle")) {
+    run_action(BtnAction::Cycle);
   } else if (!strcmp(cmd, "abort")) {
     out::begin("done");
     out::end();
@@ -250,6 +266,6 @@ void loop() {
     pressed_since = 0;
   }
 
-  // heartbeat on the on-board LED
-  status_led((millis() & 1023) < 40);
+  // heartbeat on the on-board LED (dark during the live view with leds_off)
+  status_led(!(cfg.leds_off && live_active()) && (millis() & 1023) < 40);
 }

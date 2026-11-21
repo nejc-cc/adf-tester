@@ -226,6 +226,8 @@ void measure_darken() {
     gain_lo(p.lo_range);
 
     Analysis& a = runs[run];
+    a.ir_period_us = ir_period_us();
+    a.ir_on_us = ir_on_us();
     analyze_darken(res, p.z, a);
     curve_begin(run);
     emit_curve_darken(res, p.z, a, curve_point);
@@ -249,7 +251,7 @@ void measure_darken() {
   out::num("mod_hz", cfg.mod_hz);
   out::boolean("range_switch", range_switched);
   out::boolean("cal", cal.valid);
-  Stat s_ts, s_t3, s_st, s_t10, s_od;
+  Stat s_ts, s_t3, s_st, s_t10, s_od, s_ir;
   out::key("runs");
   out::raw("[");
   for (int i = 0; i < done; i++) {
@@ -259,6 +261,7 @@ void measure_darken() {
     s_t3.add(a.t3x);
     s_st.add(a.t_start);
     s_t10.add(a.t10);
+    s_ir.add(a.ir_add);
     if (isfinite(a.t3x)) s_od.add(d_od);
     if (i) out::raw(",");
     out::raw("{");
@@ -278,6 +281,8 @@ void measure_darken() {
     out::rawi(isfinite(a.r_tail) ? (int32_t)lroundf(a.r_tail * 1e9f) : 0);
     out::raw(",\"d_od\":");
     out::rawf(d_od, 3);
+    out::raw(",\"ir_add\":");
+    out::rawf(a.ir_add, 6);
     out::raw(",\"g_hl\":");
     out::rawf(a.g_hl, 2);
     out::raw(",\"k_rf\":");
@@ -294,6 +299,7 @@ void measure_darken() {
   s_st.print("t_start", 2);
   s_t10.print("t10", 2);
   s_od.print("d_od", 3);
+  s_ir.print("ir_add", 6);
   out::raw("}");
   if (cal.valid && p.level > 0) {
     const float din_l = 1.0f + 7.0f / 3.0f * log10f(cal.iopen_na / counts_to_na(p.level));
@@ -355,6 +361,216 @@ void measure_open() {
   out::fnum("t_open90", a.t_open90, 1);
   out::num("r_dark_ppb", isfinite(a.r_pre) ? (int32_t)lroundf(a.r_pre * 1e9f) : 0);
   out::fnum("r_end", a.r_tail, 4);
+  out::end();
+  cleanup();
+}
+
+// Darkening and opening in every repetition: IR on (darkening capture as measure_darken), the IR stays on until
+// hold_ms after it went on, IR off (opening capture as measure_open), then the next repetition once the filter is
+// clear again. Steady IR (mod_hz 0) is cut by hardware after ~15 ms, so this test flickers at 1 kHz then.
+void measure_cycle() {
+  abort_requested = false;
+  out::begin("busy");
+  out::str("what", "cycle");
+  out::end();
+  Prep p;
+  if (!prepare(p)) {
+    cleanup();
+    return;
+  }
+  ir_set_ma(cfg.ir_ma);
+  delay(10);
+  const uint16_t hz = cfg.mod_hz ? cfg.mod_hz : 1000;
+  constexpr uint32_t PRE_OPEN_MS = 100;  // lead-in of the opening capture, the filter still held dark
+  constexpr float OPENED_R = 0.3f;       // r above this while the IR holds the filter: it opened (as NOT_DARK_R)
+
+  const uint8_t reps = cfg.reps;
+  Analysis dk[MAX_RUNS], op[MAX_RUNS];
+  float phase_us[MAX_RUNS], hold_max[MAX_RUNS];
+  uint32_t hold_ms[MAX_RUNS];
+  bool range_switched = false;
+  int done = 0;
+  const float fsys = (float)clock_get_hz(clk_sys);
+  for (uint8_t run = 0; run < reps; run++) {
+    progress("cycle", run + 1, reps);
+    if (run > 0 && !wait_reopen(p, p.level, 5000)) {
+      if (!abort_requested) out::error("no_reopen", "Maska se ni odprla v 5 s (preveri nastavitev zakasnitve).");
+      break;
+    }
+    if (abort_requested) break;
+    gain_lo(p.lo_range);
+    delay(2);
+    ir_prepare(hz, cfg.mod_duty);
+
+    // darkening: the same capture as measure_darken, but the IR stays on afterwards
+    CaptureSpec spec;
+    spec.n = ((uint32_t)cfg.cap_ms * 500u) & ~1u;
+    if (spec.n > CAP_MAX) spec.n = CAP_MAX;
+    spec.sample_us = 2.0f;
+    spec.trig_idx = PRE_SAMPLES;
+    phase_us[run] = cfg.ets ? 4.0f * run / reps : 0.0f;
+    spec.trig_delay_cycles = (uint32_t)lroundf(phase_us[run] * fsys * 1e-6f);
+    spec.action = TrigAction::IrOn;
+    spec.irq_off_until_trigger = true;
+    if (p.lo_range && cfg.rf_sw_ms) {
+      const uint32_t idx = PRE_SAMPLES + (uint32_t)cfg.rf_sw_ms * 500u;
+      if (idx + 2000 < spec.n) spec.gain_hi_idx = idx & ~1u;
+    }
+    CaptureResult res;
+    const uint32_t t_on = millis();
+    if (!capture_run(spec, res)) {
+      ir_off();
+      out::error("capture", "Zajem ni uspel.");
+      break;
+    }
+    range_switched = range_switched || res.gain_hi_idx != 0;
+    gain_lo(p.lo_range);
+    Analysis& a = dk[run];
+    a.ir_period_us = ir_period_us();
+    a.ir_on_us = ir_on_us();
+    analyze_darken(res, p.z, a);
+    // opened again while the IR was still on: from 1 ms after 3x dark to the end of the capture
+    const float mx_dark = isfinite(a.t3x) ? max_r_window(res, p.z, a.i_ref, 1000.0f, a.t3x + 1000.0f, 1e9f) : NAN;
+    curve_begin(run);
+    emit_curve_darken(res, p.z, a, curve_point);
+    curve_end();
+
+    // hold: the IR keeps flickering until hold_ms after it went on (the opening capture's lead-in included)
+    while (millis() - t_on + PRE_OPEN_MS < cfg.hold_ms && !abort_requested) {
+      poll_abort();
+      delay(2);
+    }
+    if (abort_requested) {
+      ir_off();
+      break;
+    }
+
+    // opening: as measure_open, IR off at the trigger
+    CaptureSpec os;
+    os.n = CAP_MAX;
+    os.sample_us = (float)(PRE_OPEN_MS + cfg.open_ms) * 1000.0f / (float)CAP_MAX;
+    if (os.sample_us < 2.0f) os.sample_us = 2.0f;
+    os.trig_idx = ((uint32_t)(PRE_OPEN_MS * 1000.0f / os.sample_us)) & ~1u;
+    os.action = TrigAction::IrOff;
+    os.irq_off_until_trigger = false;
+    CaptureResult ores;
+    hold_ms[run] = millis() - t_on + PRE_OPEN_MS;
+    if (!capture_and_stop(os, ores)) {
+      out::error("capture", "Zajem ni uspel.");
+      break;
+    }
+    Analysis& o = op[run];
+    o.i_ref = a.i_ref > 0 ? a.i_ref : p.level;  // this repetition's light state
+    analyze_open(ores, p.z, o);
+    const float mx_hold = max_r_window(ores, p.z, o.i_ref, 1000.0f, -1e9f, -1000.0f);
+    hold_max[run] = fmaxf(isfinite(mx_dark) ? mx_dark : 0.0f, isfinite(mx_hold) ? mx_hold : 0.0f);
+    curve_begin(run, "open");
+    emit_curve_uniform(ores, p.z, o, 300, curve_point);
+    curve_end();
+    done++;
+  }
+  ir_off();
+
+  int n_dark = 0, n_opened = 0, n_open = 0;
+  for (int i = 0; i < done; i++) {
+    if (!isfinite(dk[i].t3x)) continue;
+    n_dark++;
+    if (hold_max[i] > OPENED_R) n_opened++;
+    if (isfinite(op[i].t_open90)) n_open++;
+  }
+  char msg[120];
+  if (done && !n_dark) out::error("no_dark", "Maska ni zatemnila: usmeri IR LED v njene senzorje ali povečaj tok IR.");
+  else if (n_dark < done) out::error("no_dark_some", "Maska ni zatemnila v vseh ponovitvah; upoštevane so tiste, kjer je.");
+  if (n_opened) {
+    snprintf(msg, sizeof msg, "Maska se je med držanjem odprla v %d od %d ponovitev.", n_opened, n_dark);
+    out::error("hold_open", msg);
+  }
+  if (n_dark && n_open < n_dark) {
+    snprintf(msg, sizeof msg, "Maska se ni odprla v času zajema v %d od %d ponovitev (podaljšaj zajem po izklopu IR).",
+             n_dark - n_open, n_dark);
+    out::error("no_open_some", msg);
+  }
+
+  out::begin("result");
+  out::str("type", "cycle");
+  out::num("n_dark", n_dark);
+  send_prep(p);
+  out::num("ir_ma", cfg.ir_ma);
+  out::num("mod_hz", hz);
+  out::num("open_ms", cfg.open_ms);
+  out::boolean("range_switch", range_switched);
+  out::boolean("cal", cal.valid);
+  Stat s_ts, s_t3, s_st, s_t10, s_od, s_os, s_o50, s_o90, s_hold, s_ir;
+  out::key("runs");
+  out::raw("[");
+  for (int i = 0; i < done; i++) {
+    const Analysis& a = dk[i];
+    const Analysis& o = op[i];
+    const bool dark = isfinite(a.t3x);
+    const float d_od = a.r_tail > 0 ? -log10f(a.r_tail) : NAN;
+    s_ts.add(a.ts);
+    s_t3.add(a.t3x);
+    s_st.add(a.t_start);
+    s_t10.add(a.t10);
+    s_hold.add((float)hold_ms[i]);
+    s_ir.add(a.ir_add);
+    if (dark) {
+      s_od.add(d_od);
+      s_os.add(o.t_open_start);
+      s_o50.add(o.t_open50);
+      s_o90.add(o.t_open90);
+    }
+    if (i) out::raw(",");
+    out::raw("{\"run\":");
+    out::rawi(i);
+    out::raw(",\"phase_us\":");
+    out::rawf(phase_us[i], 2);
+    out::raw(",\"t_start\":");
+    out::rawf(a.t_start, 2);
+    out::raw(",\"t10\":");
+    out::rawf(a.t10, 2);
+    out::raw(",\"t3x\":");
+    out::rawf(a.t3x, 2);
+    out::raw(",\"ts\":");
+    out::rawf(a.ts, 2);
+    out::raw(",\"d_od\":");
+    out::rawf(d_od, 3);
+    out::raw(",\"ir_add\":");
+    out::rawf(a.ir_add, 6);
+    out::raw(",\"hold_ms\":");
+    out::rawi((int32_t)hold_ms[i]);
+    out::raw(",\"r_hold_max\":");
+    out::rawf(dark ? hold_max[i] : NAN, 4);
+    out::raw(",\"t_open_start\":");
+    out::rawf(dark ? o.t_open_start : NAN, 1);
+    out::raw(",\"t_open50\":");
+    out::rawf(dark ? o.t_open50 : NAN, 1);
+    out::raw(",\"t_open90\":");
+    out::rawf(dark ? o.t_open90 : NAN, 1);
+    out::raw("}");
+  }
+  out::raw("]");
+  out::key("stats");
+  out::raw("{\"n\":");
+  out::rawi(done);
+  out::raw(",\"n_opened\":");
+  out::rawi(n_opened);
+  s_ts.print("ts", 2);
+  s_t3.print("t3x", 2);
+  s_st.print("t_start", 2);
+  s_t10.print("t10", 2);
+  s_od.print("d_od", 3);
+  s_os.print("t_open_start", 1);
+  s_o50.print("t_open50", 1);
+  s_o90.print("t_open90", 1);
+  s_hold.print("hold_ms", 0);
+  s_ir.print("ir_add", 6);
+  out::raw("}");
+  if (cal.valid && p.level > 0) {
+    const float din_l = 1.0f + 7.0f / 3.0f * log10f(cal.iopen_na / counts_to_na(p.level));
+    out::fnum("din_l", din_l, 2);
+    out::fnum("din_d", s_od.n ? din_l + 7.0f / 3.0f * (s_od.sum / s_od.n) : NAN, 2);
+  }
   out::end();
   cleanup();
 }

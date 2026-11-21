@@ -57,10 +57,12 @@ char cc[CHUNK + 1];
 int cn = 0;
 uint8_t c_run = 0;
 uint16_t c_seq = 0;
+const char* c_part = nullptr;
 
 void curve_flush(bool last) {
   out::begin("curve");
   out::num("run", c_run);
+  if (c_part) out::str("part", c_part);
   out::num("seq", c_seq++);
   out::boolean("last", last);
   out::key("t");
@@ -166,8 +168,9 @@ void error(const char* code, const char* msg) {
 }
 }  // namespace out
 
-void curve_begin(uint8_t run) {
+void curve_begin(uint8_t run, const char* part) {
   c_run = run;
+  c_part = part;
   c_seq = 0;
   cn = 0;
 }

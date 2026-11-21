@@ -13,7 +13,11 @@ namespace {
 uint level_slice = 0;
 uint level_wrap = 1249;
 float level_ma = 0;
+float mod_period_us = 0, mod_on_us = 10000.0f;
 }  // namespace
+
+float ir_period_us() { return mod_period_us; }
+float ir_on_us() { return mod_on_us; }
 
 void hw_init() {
   // outputs with safe defaults: IR off, white LED off, high gain, not ready
@@ -67,6 +71,8 @@ float ir_get_ma() { return level_ma; }
 void ir_prepare(uint16_t mod_hz, uint8_t duty_pct) {
   ir_off();
   ir_detail::mod = mod_hz > 0;
+  mod_period_us = 0;
+  mod_on_us = 10000.0f;
   if (!ir_detail::mod) return;
   const float fsys = (float)clock_get_hz(clk_sys);
   float div = fsys / ((float)mod_hz * 65536.0f);
@@ -74,12 +80,16 @@ void ir_prepare(uint16_t mod_hz, uint8_t duty_pct) {
   div = ceilf(div * 16.0f) / 16.0f;  // 8.4 fixed point
   uint32_t top = (uint32_t)lroundf(fsys / div / mod_hz) - 1;
   if (top > 65535) top = 65535;
+  const uint32_t level = (top + 1) * duty_pct / 100;
   pwm_config c = pwm_get_default_config();
   pwm_config_set_clkdiv(&c, div);
   pwm_config_set_wrap(&c, top);
   pwm_init(ir_detail::slice, &c, false);
-  pwm_set_chan_level(ir_detail::slice, pwm_gpio_to_channel(pin::IR_TRIG), (uint16_t)((top + 1) * duty_pct / 100));
+  pwm_set_chan_level(ir_detail::slice, pwm_gpio_to_channel(pin::IR_TRIG), (uint16_t)level);
   pwm_set_counter(ir_detail::slice, 0);
+  const float tick_us = div / fsys * 1e6f;
+  mod_period_us = (float)(top + 1) * tick_us;
+  mod_on_us = (float)level * tick_us;
 }
 
 void ir_off() {
