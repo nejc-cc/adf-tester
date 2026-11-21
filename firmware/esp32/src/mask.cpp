@@ -10,6 +10,7 @@ namespace mask {
 namespace {
 constexpr const char* CUR_FILE = "/cfg/mask.json";
 constexpr const char* PROF_FILE = "/cfg/profiles.json";
+constexpr const char* BUILTIN_FILE = "/cfg/builtin.json";  // built-in profiles already offered ("maker|model")
 constexpr size_t MAX_PROFILES = 60;
 
 std::mutex mtx;  // the web task writes, the main loop reads
@@ -71,6 +72,45 @@ void save(const char* path, JsonDocument& d) {
 }
 
 bool same(const char* a, const char* b) { return a && b && !strcasecmp(a, b); }
+
+String key_of(JsonVariantConst p) {
+  String k = String((const char*)(p["maker"] | "")) + "|" + (const char*)(p["model"] | "");
+  k.toLowerCase();
+  return k;
+}
+
+// Built-in profiles of this firmware that were never offered before are appended once; a profile the user
+// changed stays as it is, and one the user deleted does not come back. A device without builtin.json (first
+// start, or profiles saved by older firmware) counts every built-in profile as new.
+void add_builtin() {
+  JsonDocument d, seen;
+  deserializeJson(d, DEFAULT_PROFILES);
+  if (!load(BUILTIN_FILE, seen) || !seen.is<JsonArray>()) seen.to<JsonArray>();
+  JsonArray offered = seen.as<JsonArray>();
+  JsonArray a = profs.as<JsonArray>();
+  bool changed = false;
+  for (JsonVariantConst p : d.as<JsonArrayConst>()) {
+    const String k = key_of(p);
+    bool was_offered = false;
+    for (JsonVariantConst s : offered)
+      if (k == (const char*)(s | "")) was_offered = true;
+    if (was_offered) continue;
+    offered.add(k);
+    changed = true;
+    bool present = false;
+    for (JsonVariantConst q : a)
+      if (same(q["maker"], p["maker"]) && same(q["model"], p["model"])) present = true;
+    if (!present && a.size() < MAX_PROFILES) {
+      clean_profile(p, a.add<JsonObject>());
+      prof_dirty = true;
+    }
+  }
+  if (prof_dirty) {  // before builtin.json, so a restart in between cannot lose the new profiles
+    save(PROF_FILE, profs);
+    prof_dirty = false;
+  }
+  if (changed) save(BUILTIN_FILE, seen);
+}
 }  // namespace
 
 void sanitize(JsonVariantConst in, JsonDocument& out) {
@@ -92,12 +132,10 @@ void begin() {
   std::lock_guard<std::mutex> l(mtx);
   if (!load(CUR_FILE, cur) || !cur.is<JsonObject>()) cur.to<JsonObject>();
   if (!load(PROF_FILE, profs) || !profs.is<JsonArray>()) {
-    JsonDocument d;
-    deserializeJson(d, DEFAULT_PROFILES);
     profs.to<JsonArray>();
-    for (JsonVariantConst p : d.as<JsonArrayConst>()) clean_profile(p, profs.add<JsonObject>());
     prof_dirty = true;
   }
+  add_builtin();
 }
 
 void loop() {
@@ -184,7 +222,8 @@ void evaluate(JsonDocument& r, JsonVariantConst m, uint32_t ts_default) {
   r.remove("din_d_cal");
   r.remove("din_src");
   r.remove("eval");
-  if (strcmp(r["type"] | "", "darken")) return;
+  const char* type = r["type"] | "";
+  if (strcmp(type, "darken") && strcmp(type, "cycle")) return;  // the combined test has the darkening too
 
   const float d_od = r["stats"]["d_od"][0] | NAN;
   const float known = m["din_light"] | 0.0f;

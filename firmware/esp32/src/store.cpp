@@ -8,7 +8,7 @@
 Store store;
 
 namespace {
-constexpr size_t MIN_FREE = 200 * 1024;  // keep this much free for the next measurement
+constexpr size_t MIN_FREE = 200 * 1024;  // keep this much free for the next measurement (combined test: ~180 KB)
 constexpr size_t MAX_ENTRIES = 200;
 constexpr size_t MAX_BYTES = 512 * 1024;  // one measurement in RAM (PSRAM); 16 slow repetitions are ~300 KB
 
@@ -23,7 +23,12 @@ void fill_entry(JsonObject e, JsonVariantConst r, JsonVariantConst m) {
   if (m["sn"].is<const char*>()) e["sn"] = m["sn"];
   if (r.isNull()) return;
   const char* type = r["type"] | "";
-  if (!strcmp(type, "darken")) {
+  const bool cycle = !strcmp(type, "cycle");
+  if (!strcmp(type, "darken") || cycle) {
+    if (cycle) {
+      e["t_open50"] = r["stats"]["t_open50"][0];
+      e["t_open90"] = r["stats"]["t_open90"][0];
+    }
     e["ts"] = r["stats"]["ts"][0];
     e["t3x"] = r["stats"]["t3x"][0];
     e["n"] = r["stats"]["n"];
@@ -196,6 +201,7 @@ size_t Store::remove(const std::vector<uint32_t>& ids) {
 }
 
 void Store::add_curve(JsonVariantConst ev) {
+  if (!ev["part"].isNull()) return;  // the opening of a combined test: the Nextion graph shows the darkening
   JsonArrayConst t = ev["t"], r = ev["r"];
   const char* c = ev["c"] | "";
   const size_t n = min(t.size(), r.size());

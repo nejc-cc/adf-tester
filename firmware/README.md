@@ -58,6 +58,7 @@ Isti ukazi delujejo tudi na USB serijskem portu Pica (115200), kar olajša preiz
 | `calibrate` | – | referenca brez maske: `{"ev":"calibrated","iopen_na":...}` |
 | `darken` | – | meritev zatemnitve (tudi tipka START) |
 | `open` | – | meritev odpiranja |
+| `cycle` | – | zatemnitev in odpiranje v vsaki ponovitvi (glej spodaj) |
 | `threshold` | – | iskanje praga občutljivosti |
 | `abort` | – | prekine meritev |
 | `live` | `wled` (bool), `gain` (`"auto"`/`"hi"`/`"lo"`), `flash` (true = en IR blisk), `stop` (true) | živi pogled senzorja: `{"ev":"live",...}` vsakih 50 ms, glej spodaj |
@@ -86,6 +87,11 @@ Isti ukazi delujejo tudi na USB serijskem portu Pica (115200), kar olajša preiz
 - `{"ev":"curve","run":0,"seq":0,"last":false,"t":[...],"r":[...],"c":"LLHH..."}`: točke krivulje,
   `t` v desetinkah µs od proženja, `r` relativni fototok (svetlo stanje = 1), `c` kanal (L = SIG_LO, H = SIG_HI).
 - `{"ev":"result","type":"darken","runs":[{...}],"stats":{...}}`: meritve, glej spodaj.
+- Skupna meritev (`cycle`) pošlje za vsako ponovitev krivuljo zatemnitve (kot `darken`) in krivuljo odpiranja z
+  `"part":"open"` (`t` od izklopa IR, 300 točk). V rezultatu (`"type":"cycle"`) ima vsaka ponovitev polja zatemnitve,
+  `t_open_start`, `t_open50`, `t_open90`, `hold_ms` (dejanski čas od vklopa do izklopa IR) in `r_hold_max` (največji r,
+  povprečen čez 1 ms, ko IR drži masko temno). `stats` ima še `t_open*`, `hold_ms` in `n_opened`. Napaki `hold_open`
+  (r_hold_max > 0,3: maska se je med držanjem odprla) in `no_open_some` (ni dosegla 90 % v `open_ms`).
 - `{"ev":"error","code":"...","msg":"..."}`: sporočilo je v slovenščini in gre lahko neposredno na zaslon.
 - `{"ev":"button"}`: pritisnjena tipka START (Pico sam začne meritev `btn`).
 - `{"ev":"live","ms":...,"lo":...,"hi":...,"vb":...,"range":"27k","i_na":...,"sat":false,"wled":true,"flash":true}`:
@@ -109,7 +115,8 @@ Vsi časi so od trenutka vklopa IR (t = 0). `r(t)` = fototok / fototok svetlega 
 | `t10` | r pade pod 0,1 |
 | `t3x` | r pade na 3 × temno stanje (konec preklopa po EN 379) |
 | `ts` | preklopni čas po EN 379: ∫ r(t) dt od 0 do `t3x` |
-| `r_dark` | temno stanje (povprečje zadnje četrtine zajema) |
+| `r_dark` | temno stanje (povprečje zadnje četrtine zajema; pri utripajočem IR samo faze brez IR, 30 µs po vsakem robu izpuščenih) |
+| `ir_add` | IR svetloba, ki mimo maske pride do senzorja, relativno na svetlo stanje: v zadnji četrtini razlika med fazama z IR in brez (pri trajnem IR: temno stanje od 2 ms do strojnega izklopa minus rep). Analiza in krivulja jo odštejeta povsod, kjer IR sveti. |
 | `d_od` | sprememba optične gostote = log10(1 / r_dark); ΔDIN = 7/3 × `d_od` |
 | `din_l`, `din_d` | absolutna stopnja svetlega in temnega stanja (le po kalibraciji brez maske) |
 | `t_open_start`, `t_open50`, `t_open90` | meritev odpiranja: r preseže 3 × temno, 0,5 in 0,9 (od izklopa IR) |
@@ -234,7 +241,8 @@ Zavihek **Nastavitve → Posodobitve** v spletnem vmesniku:
 
 - **ESP32**: `firmware/esp32/.pio/build/esp32s3zero/firmware.bin` gre neposredno v neaktivno particijo (dve po 1,44 MB,
   `esp32/partitions.csv`), nato se ESP32 ponovno zažene. Spletni vmesnik je del tega firmwara.
-- **Pico**: `firmware/pico/.pio/build/pico/firmware.bin` (ali stisnjen z `gzip -9`) se shrani na ESP32 in prek UART
+- **Pico**: `firmware/pico/.pio/build/pico/firmware.bin` (ali stisnjen z `gzip -9`) se shrani v PSRAM ESP32 (datotečni sistem je
+  zaradi meritev skoraj poln, zato tja ne gre) in prek UART
   v blokih po 256 B (base64) prenese na Pico. Pico ga zapiše na svoj LittleFS (512 KB), preveri MD5 in se ponovno zažene;
   zagonski nalagalnik jedra arduino-pico ga namesti. ESP32 Pico pred prenosom resetira.
 - **Zaslon**: `.tft` iz Nextion Editorja. Brskalnik ga pošilja v blokih po 4096 B, ESP32 jih posreduje zaslonu
@@ -249,9 +257,15 @@ Prvo nalaganje po spremembi particij (`partitions.csv`) mora biti prek USB, ker 
 Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu dostopne točke je to `http://192.168.4.1`.
 
 - **Meritev**: podatki o maski, zagon meritev, sprotni graf (DIN ali optična gostota, prehod ali cel zajem) in povzetek.
+  **Zatemnitev + odpiranje** v vsaki ponovitvi izmeri oboje (IR vklop, držanje, IR izklop). Graf ima še pogled
+  »Odpiranje«, tabela **Ponovitve** (tudi pri zatemnitvi) pokaže vsako ponovitev, vrstica »Odstopanja« pa našteje
+  ponovitve, ki se ločijo od ostalih (več kot 4 robustne standardne odklone od mediane in vsaj 10 %, temno stanje
+  0,15 OD), ki niso zatemnile, so se med držanjem odprle ali se niso odprle. Držanje traja najmanj ~0,9 s, ker Pico
+  vmes obdela zajem zatemnitve. Na Nextionu je to četrti način (gumb Način).
 - **Jezik**: SL / EN desno zgoraj (zapomni si ga brskalnik). Velja tudi za izvoze; v angleščini je CSV z vejico in
   decimalno piko.
-- **Izvoz**: CSV (podpičje, decimalna vejica), XLSX (povzetek in krivulja) in PDF (A4 z grafom).
+- **Izvoz**: CSV (podpičje, decimalna vejica), XLSX (povzetek s tabelo ponovitev, krivulja, pri skupni meritvi še
+  odpiranje) in PDF (A4 z grafom; pri skupni meritvi z grafoma zatemnitve in odpiranja).
   **Zapisnik maske (PDF)** združi zadnjo zatemnitev, odpiranje in prag iste maske (ista serijska številka, brez nje isti
   model) z oceno. Obseg TIA je samo v CSV/XLSX (surovi podatki), v PDF in zapisniku ga ni. Vse nastane v brskalniku,
   zato internet ni potreben.

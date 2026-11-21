@@ -11,10 +11,16 @@ const EN = {
   // tabs, header
   'povezujem …': 'connecting …', 'Meritev': 'Measurement', 'Zgodovina': 'History', 'Nastavitve': 'Settings',
   'ni povezave, ponovno povezujem …': 'no connection, reconnecting …', 'Pico se ne odziva': 'Pico not responding',
-  'okolica': 'ambient',
+  'okolica': 'ambient', 'Svetla tema': 'Light theme', 'Temna tema': 'Dark theme',
+  'Samodejno (po sistemu)': 'Automatic (system)',
   // measurement tab
   'Maska': 'Helmet', 'ni vpisana': 'not entered', 'Shrani kot profil': 'Save as profile', 'Izbriši profil': 'Delete profile',
   'Zatemnitev': 'Darkening', 'Odpiranje': 'Opening', 'Prag občutljivosti': 'Sensitivity threshold', 'Prekini': 'Abort',
+  'Zatemnitev + odpiranje': 'Darkening + opening', 'zatemnitev + odpiranje': 'darkening + opening',
+  'Odstopanja': 'Deviations', 'začetek': 'start', 'DIN temno': 'shade dark', 'opomba': 'note', 'do 10 %': 'to 10 %',
+  'držanje': 'hold', 'najvišji r med držanjem': 'highest r while held', 't od vklopa IR (µs)': 't from IR on (µs)',
+  't od izklopa IR (µs)': 't from IR off (µs)', 'Svetloba IR na senzorju (odšteta)': 'IR light at the sensor (taken off)',
+  'svetloba IR (%)': 'IR light (%)',
   'Pripravljen': 'Ready', 'Ni meritve': 'No measurement', 'Optična gostota': 'Optical density', 'Prehod': 'Transition',
   'Celoten zajem': 'Full capture', 'oznake': 'marks', 'Izvoz:': 'Export:', 'Zapisnik maske (PDF)': 'Helmet report (PDF)',
   'Popravi podatke o maski': 'Correct helmet data', 'Podatki o maski te meritve': 'Helmet data of this measurement',
@@ -31,6 +37,8 @@ const EN = {
   'Zatemnjeno pred izklopom IR (ms)': 'Dark before IR off (ms)', 'Zajem po izklopu IR (ms)': 'Capture after IR off (ms)',
   'Tipka START sproži': 'START button runs', 'zatemnitev': 'darkening', 'odpiranje': 'opening',
   'prag občutljivosti': 'sensitivity threshold', 'Shrani nastavitve': 'Save settings',
+  'Statusne LED': 'Status LEDs', 'LED na modulih': 'Module LEDs',
+  'Ugasni LED na ESP32 in Picu med meritvami in v živem pogledu': 'Turn the ESP32 and Pico LEDs off during tests and the live view',
   'Svetloba in kalibracija': 'Light and calibration',
   'Kalibracija izmeri belo LED brez maske v nosilcu. Brez nje so časi pravilni, stopnja DIN pa je le relativna.':
     'Calibration measures the white LED without a helmet in the holder. Without it the times are correct, the shade number is only relative.',
@@ -105,6 +113,8 @@ const ERR_EN = {
   no_dark: 'The helmet did not darken: aim the IR LEDs at its sensors or raise the IR current.',
   no_dark_some: 'The helmet did not darken in every repetition; the ones where it did are used.',
   no_reopen: 'The helmet did not open within 5 s (check its delay setting).',
+  hold_open: 'The helmet opened while the IR held it dark in some repetitions (see Repetitions).',
+  no_open_some: 'The helmet did not open within the capture in some repetitions (longer capture after IR off).',
   capture: 'Capture failed.', busy: 'A test is running.', cmd: 'Unknown command.',
 };
 const NOTE_EN = {  // threshold notes from the Pico
@@ -146,6 +156,7 @@ function i18nApply() {
   }
   for (const el of document.querySelectorAll('[data-lang]')) el.hidden = el.dataset.lang !== lang;
   for (const el of document.querySelectorAll('.help')) el.setAttribute('aria-label', T('Pomoč'));
+  for (const b of document.querySelectorAll('#theme button')) b.title = b.getAttribute('aria-label');
   document.documentElement.lang = lang;
   for (const b of document.querySelectorAll('#lang button')) b.setAttribute('aria-pressed', String(b.dataset.l === lang));
 }

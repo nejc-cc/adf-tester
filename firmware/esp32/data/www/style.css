@@ -6,14 +6,22 @@
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   color-scheme: light;
 }
+/* dark: by the system unless light is picked (data-theme on <html>, set in the head of index.html) */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0f0f0e; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #8f8d86;
     --grid: #2c2c2a; --axis: #3d3d3a; --hair: rgba(255,255,255,.12);
     --accent: #a8a1f2; --accent-ink: #15142b; --lo: #3987e5; --hi: #d95926; --mk: #199e70;
     --warn: #f3c46b; --warn-bg: #2e2412; --ok: #3ccf5a;
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #0f0f0e; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #8f8d86;
+  --grid: #2c2c2a; --axis: #3d3d3a; --hair: rgba(255,255,255,.12);
+  --accent: #a8a1f2; --accent-ink: #15142b; --lo: #3987e5; --hi: #d95926; --mk: #199e70;
+  --warn: #f3c46b; --warn-bg: #2e2412; --ok: #3ccf5a;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 /* the hidden attribute must win over display: grid/flex below (tabs, tooltip, progress) */
@@ -45,6 +53,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 4px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; padding: 5px 10px; font-size: 13px; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.seg.icons button { padding: 5px 8px; line-height: 0; }
+.seg.icons svg { width: 16px; height: 16px; margin: 1px 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.seg.icons svg .fill { fill: currentColor; stroke: none; }
 .legend { display: flex; gap: 12px; font-size: 12px; color: var(--ink2); }
 .legend span { display: inline-flex; gap: 6px; align-items: center; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }

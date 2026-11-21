@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ADF tester</title>
 <link rel="stylesheet" href="style.css">
+<script>try { const t = localStorage.getItem('adf-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* no storage */ }</script>
 </head>
 <body>
 <header class="top">
   <h1>ADF tester</h1>
   <div class="topright">
     <div class="conn" id="conn" aria-live="polite">povezujem …</div>
+    <div class="seg icons" id="theme">
+      <button type="button" data-t="light" aria-pressed="false" aria-label="Svetla tema"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4"/></svg></button><button type="button" data-t="dark" aria-pressed="false" aria-label="Temna tema"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.5 5.5 0 0 1 6.4 2.5a5.5 5.5 0 1 0 7.1 7.1z"/></svg></button><button type="button" data-t="auto" aria-pressed="true" aria-label="Samodejno (po sistemu)"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path class="fill" d="M8 2.5a5.5 5.5 0 0 1 0 11z"/></svg></button>
+    </div>
     <div class="seg" id="lang"><button type="button" data-l="sl" aria-pressed="true">SL</button><button type="button" data-l="en" aria-pressed="false">EN</button></div>
   </div>
 </header>
@@ -33,6 +37,7 @@
     <div class="actions">
       <button class="primary" data-cmd="darken">Zatemnitev</button>
       <button data-cmd="open">Odpiranje</button>
+      <button data-cmd="cycle">Zatemnitev + odpiranje</button>
       <button data-cmd="threshold">Prag občutljivosti</button>
       <button class="ghost" data-cmd="abort">Prekini</button>
       <span class="state" id="state">Pripravljen</span>
@@ -47,6 +52,7 @@
       <div class="seg" id="xzoom">
         <button data-x="trans" aria-pressed="true">Prehod</button>
         <button data-x="all" aria-pressed="false">Celoten zajem</button>
+        <button data-x="open" aria-pressed="false" hidden>Odpiranje</button>
       </div>
       <div class="legend"><span><i class="dot lo"></i>SIG_LO</span><span><i class="dot hi"></i>SIG_HI</span><span><i class="bar mk"></i>oznake</span></div>
     </div>
@@ -66,6 +72,10 @@
         <button type="button" class="primary" id="e_save">Shrani popravek</button>
         <span class="note" id="e_state"></span>
       </div>
+    </details>
+    <details class="points" id="runbox" hidden>
+      <summary>Ponovitve</summary>
+      <div class="scroll"><table id="rtable"></table></div>
     </details>
     <details class="points">
       <summary>Tabela točk</summary>
@@ -96,6 +106,12 @@
       <p>Opening measures the time from IR off to 3 × the dark state, 50 % and 90 % of the light state; it depends on the
         delay set on the helmet. The sensitivity threshold is the lowest IR current at which the helmet still darkens
         (transmittance below 30 %).</p>
+      <h3>Darkening + opening</h3>
+      <p>Every repetition darkens the helmet, keeps it dark with the IR until "Dark before IR off" and measures the opening
+        after IR off. The Repetitions table shows all of them; a repetition is marked when one of its values is far from
+        the others (more than 4 robust standard deviations and at least 10 %), when the helmet did not darken, opened while
+        it was held dark or did not open within the capture. Such a single slow or missed switch can point to a weak
+        battery, a dirty or partly covered sensor or a failing cassette.</p>
       </div>
       <div data-lang="sl">
       <h3>Preklopni čas t_s (EN 379)</h3>
@@ -118,6 +134,11 @@
       <h3>Odpiranje in prag</h3>
       <p>Odpiranje meri čas od izklopa IR do 3 × temnega stanja, 50 % in 90 % svetlega stanja; odvisen je od zakasnitve,
         nastavljene na maski. Prag občutljivosti je najmanjši tok IR, pri katerem maska še zatemni (prepustnost pod 30 %).</p>
+      <h3>Zatemnitev + odpiranje</h3>
+      <p>Vsaka ponovitev masko zatemni, jo z IR drži temno do »Zatemnjeno pred izklopom« in po izklopu IR izmeri odpiranje.
+        Tabela Ponovitve pokaže vse; ponovitev je označena, če je katera njena vrednost daleč od ostalih (več kot 4 robustne
+        standardne odklone in vsaj 10 %), če maska ni zatemnila, se je med držanjem odprla ali se ni odprla v času zajema.
+        Posamezen počasen ali izpuščen preklop lahko pomeni šibko baterijo, umazan ali delno zakrit senzor ali okvaro kasete.</p>
       </div>
     </details>
   </section>
@@ -153,7 +174,11 @@
         <legend>Odpiranje in tipka</legend>
         <label>Zatemnjeno pred izklopom IR (ms)<input type="number" id="hold_ms" min="50" max="5000" step="10"></label>
         <label>Zajem po izklopu IR (ms)<input type="number" id="open_ms" min="100" max="3000" step="10"></label>
-        <label>Tipka START sproži<select id="btn"><option value="darken">zatemnitev</option><option value="open">odpiranje</option><option value="threshold">prag občutljivosti</option></select></label>
+        <label>Tipka START sproži<select id="btn"><option value="darken">zatemnitev</option><option value="open">odpiranje</option><option value="cycle">zatemnitev + odpiranje</option><option value="threshold">prag občutljivosti</option></select></label>
+      </fieldset>
+      <fieldset>
+        <legend>Statusne LED</legend>
+        <label class="chk"><input type="checkbox" id="leds_off"> Ugasni LED na ESP32 in Picu med meritvami in v živem pogledu</label>
       </fieldset>
       <div class="row"><button class="primary" type="submit">Shrani nastavitve</button><span class="note" id="cfgnote"></span></div>
     </form>

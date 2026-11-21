@@ -4,6 +4,7 @@
 #include <MD5Builder.h>
 #include <Update.h>
 #include <mbedtls/base64.h>
+#include <algorithm>
 #include <deque>
 #include <mutex>
 #include <vector>
@@ -20,26 +21,37 @@ uint32_t restart_at = 0;
 void event(const String& json) { web::broadcast(json.c_str()); }
 
 // ---------------------------------------------------------------- Pico
-constexpr const char* PICO_FILE = "/pico.bin";
+constexpr const char* PICO_FILE = "/pico.bin";  // where older firmware kept the image; removed at start
 constexpr size_t PICO_CHUNK = 256;  // 344 base64 characters: fits the Pico's 512-byte line buffer
+constexpr size_t PICO_MAX = 1024 * 1024;
 
 enum class PicoState { Idle, Reset, Begin, Data, End, Reboot };
 PicoState pstate = PicoState::Idle;
 bool pico_pending = false;
-File pfile;
+// The uploaded image stays in PSRAM: the file system is kept nearly full by the measurements
+// (store.cpp frees only what the next measurement needs), so a 110 KB image often did not fit there.
+uint8_t* pbuf = nullptr;
+size_t pbuf_cap = 0, pbuf_len = 0;
+bool pupload_bad = false;
 uint32_t psize = 0, poff = 0, pdeadline = 0;
 String pmd5;
 
+void pico_free() {
+  free(pbuf);
+  pbuf = nullptr;
+  pbuf_cap = pbuf_len = 0;
+}
+
 void pico_fail(const String& why) {
-  if (pfile) pfile.close();
+  pico_free();
   pstate = PicoState::Idle;
   event("{\"ev\":\"pico_up\",\"error\":\"" + why + "\"}");
 }
 
 void pico_send_chunk() {
   uint8_t raw[PICO_CHUNK];
-  pfile.seek(poff);
-  const size_t n = pfile.read(raw, sizeof raw);
+  const size_t n = poff < psize ? std::min(sizeof raw, (size_t)(psize - poff)) : 0;
+  memcpy(raw, pbuf + poff, n);
   unsigned char b64[PICO_CHUNK / 3 * 4 + 8];
   size_t olen = 0;
   mbedtls_base64_encode(b64, sizeof b64 - 1, &olen, raw, n);
@@ -51,12 +63,11 @@ void pico_send_chunk() {
 
 void pico_start() {
   if (pico.busy()) return pico_fail("Pico meri, poskusi pozneje");
-  pfile = LittleFS.open(PICO_FILE, "r");
-  if (!pfile || !pfile.size()) return pico_fail("datoteka ni prispela");
-  psize = pfile.size();
+  if (!pbuf || !pbuf_len) return pico_fail("datoteka ni prispela");
+  psize = pbuf_len;
   MD5Builder md5;
   md5.begin();
-  md5.addStream(pfile, psize);
+  md5.add(pbuf, psize);
   md5.calculate();
   pmd5 = md5.toString();
   poff = 0;
@@ -160,7 +171,6 @@ bool on_pico_event(JsonDocument& ev) {
       pdeadline = millis() + 5000;
     } else if (pstate == PicoState::Reboot) {
       pstate = PicoState::Idle;
-      LittleFS.remove(PICO_FILE);
       event("{\"ev\":\"pico_up\",\"done\":true,\"fw\":\"" + String((const char*)(ev["fw"] | "")) + "\"}");
     }
     return false;
@@ -171,7 +181,7 @@ bool on_pico_event(JsonDocument& ev) {
     return true;
   }
   if (ev["done"] | false) {  // the Pico restarts now; its OTA bootloader installs the new firmware
-    if (pfile) pfile.close();
+    pico_free();
     pstate = PicoState::Reboot;
     pdeadline = millis() + 20000;
     return true;
@@ -219,19 +229,35 @@ void routes(AsyncWebServer& server) {
         if (final && !Update.hasError()) Update.end(true);
       });
 
-  // Pico: store the file, the main loop sends it on
+  // Pico: keep the image in PSRAM, the main loop sends it on
+  if (LittleFS.exists(PICO_FILE)) LittleFS.remove(PICO_FILE);
   server.on(
       "/api/ota/pico", HTTP_POST,
       [](AsyncWebServerRequest* r) {
         if (pstate != PicoState::Idle) return r->send(409, "application/json", "{\"error\":\"busy\"}");
+        if (pupload_bad || !pbuf_len) {
+          pico_free();
+          return r->send(400, "application/json", "{\"error\":\"upload\"}");
+        }
         pico_pending = true;
         r->send(202, "application/json", "{}");
       },
-      [](AsyncWebServerRequest*, const String&, size_t index, uint8_t* data, size_t len, bool final) {
-        static File f;
-        if (!index) f = LittleFS.open(PICO_FILE, "w");
-        if (f && len) f.write(data, len);
-        if (final && f) f.close();
+      [](AsyncWebServerRequest* r, const String&, size_t index, uint8_t* data, size_t len, bool final) {
+        if (!index) {
+          pupload_bad = pstate != PicoState::Idle;  // a transfer is running: leave its image alone
+          if (pupload_bad) return;
+          pico_free();
+          pbuf_cap = r->contentLength();  // multipart body: a little more than the file
+          pupload_bad = !pbuf_cap || pbuf_cap > PICO_MAX || !(pbuf = (uint8_t*)ps_malloc(pbuf_cap));
+          if (pupload_bad) Serial.printf("OTA Pico: no buffer for %u B\n", (unsigned)pbuf_cap);
+        }
+        if (pupload_bad || !pbuf) return;
+        if (index + len > pbuf_cap) {
+          pupload_bad = true;
+          return;
+        }
+        memcpy(pbuf + index, data, len);
+        if (final) pbuf_len = index + len;
       });
 
   // Nextion: begin, then one block per request; the answer comes over the web socket

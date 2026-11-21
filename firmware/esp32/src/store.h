@@ -27,7 +27,7 @@ class Store {
   size_t remove(const std::vector<uint32_t>& ids);  // several at once, one index rewrite; returns how many were found
   // new mask data for a stored measurement: rewrites its meta line, re-evaluates its result and the index entry
   bool update_mask(uint32_t id, JsonVariantConst mask, uint32_t ts_default);
-  void add_curve(JsonVariantConst ev);               // points of one "curve" event into `curve`
+  void add_curve(JsonVariantConst ev);               // points of one "curve" event into `curve` (darkening only)
   bool load(uint32_t id, JsonDocument& result);      // stored measurement back into `curve`, its result line
 
   // last measurement kept in RAM for the Nextion graph

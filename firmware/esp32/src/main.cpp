@@ -23,7 +23,32 @@ JsonDocument last_result;
 bool have_result = false;
 uint32_t next_status = 0;
 
-void led(uint8_t r, uint8_t g, uint8_t b) { rgbLedWrite(pin::RGB_LED, r, g, b); }
+// RGB LED: the status colour, or dark while the Pico uses the sensor and its setting leds_off is on
+// (a test whether the LEDs disturb the reading)
+uint8_t led_rgb[3] = {0, 0, 0};
+bool led_dark = false;
+bool leds_off = false;  // from the Pico config
+bool live_on = false;   // the Pico streams the live sensor view
+
+// READY low covers everything that uses the sensor (also light and calibrate), busy and live the rest
+bool sensor_in_use() { return live_on || pico.busy() || !pico.ready(); }
+
+void led_show() {
+  if (led_dark) rgbLedWrite(pin::RGB_LED, 0, 0, 0);
+  else rgbLedWrite(pin::RGB_LED, led_rgb[0], led_rgb[1], led_rgb[2]);
+}
+void led(uint8_t r, uint8_t g, uint8_t b) {
+  led_rgb[0] = r;
+  led_rgb[1] = g;
+  led_rgb[2] = b;
+  led_show();
+}
+void led_quiet(bool dark) {
+  if (dark == led_dark) return;
+  led_dark = dark;
+  led_show();
+}
+void led_update() { led_quiet(leds_off && sensor_in_use()); }
 
 String meta_json(const char* type) {
   JsonDocument d;
@@ -50,6 +75,10 @@ String meta_json(const char* type) {
 void on_pico_event(const char* line, JsonDocument& ev) {
   if (ota::on_pico_event(ev)) return;  // Pico firmware transfer, not for the UI
   const char* e = ev["ev"] | "";
+  if (!strcmp(e, "config")) leds_off = ev["cfg"]["leds_off"] | false;
+  else if (!strcmp(e, "live")) live_on = true;
+  else if (!strcmp(e, "live_end") || !strcmp(e, "hello")) live_on = false;
+  if (leds_off && sensor_in_use()) led_quiet(true);  // before a colour change, so it does not flash
   if (!strcmp(e, "busy")) {
     const char* what = ev["what"] | "darken";
     store.start(what, meta_json(what));
@@ -83,6 +112,7 @@ void on_pico_event(const char* line, JsonDocument& ev) {
     }
     led(0, 20, 0);
   }
+  led_update();
   web::broadcast(line);
   ui::on_pico_event(ev);
 }
@@ -113,6 +143,7 @@ void setup() {
 void loop() {
   bootlog::loop();
   pico.loop();
+  led_update();
   ui::loop();
   ambient.loop();
   net::loop();

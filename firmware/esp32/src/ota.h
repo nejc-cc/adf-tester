@@ -4,7 +4,7 @@
 
 // Updates over WiFi from the web UI (firmware/README.md, "Posodobitve"):
 // - ESP32: firmware.bin straight into the other OTA partition, then restart;
-// - Pico: the file is stored on LittleFS and sent over the UART link in base64 chunks;
+// - Pico: the file is kept in PSRAM and sent over the UART link in base64 chunks;
 //   the Pico's Updater checks MD5 and its OTA bootloader installs it on the next start;
 // - Nextion: the browser sends the .tft in 4096-byte blocks, the ESP32 passes them to the display
 //   (upload protocol v1.2; the display may answer 0x08 + offset to skip data it already has).

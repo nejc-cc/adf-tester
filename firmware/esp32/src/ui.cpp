@@ -14,12 +14,13 @@ namespace ui {
 namespace {
 // LIVE is not a measurement: Meri starts the live sensor view (and then fires an IR flash), touching the graph
 // switches the white LED, changing the mode stops it.
-enum Mode : uint8_t { DARKEN, OPEN, THRESH, LIVE, N_MODES };
-const char* const MODE_NAME[] = {"Zatemnitev", "Odpiranje", "Prag občutljivosti", "Senzor v živo"};
-const char* const MODE_CMD[] = {"darken", "open", "threshold", "live"};
+enum Mode : uint8_t { DARKEN, OPEN, CYCLE, THRESH, LIVE, N_MODES };
+const char* const MODE_NAME[] = {"Zatemnitev", "Odpiranje", "Zatemnitev + odpiranje", "Prag občutljivosti",
+                                 "Senzor v živo"};
+const char* const MODE_CMD[] = {"darken", "open", "cycle", "threshold", "live"};
 
 // pages and pictures as in firmware/nextion/komponente.md
-enum Page : uint8_t { P_MAIN = 0, P_SETTINGS = 1, P_NUMPAD = 2, P_WIFI = 3, P_HISTORY = 4, P_MASK = 5 };
+enum Page : uint8_t { P_MAIN = 0, P_SETTINGS = 1, P_NUMPAD = 2, P_WIFI = 3, P_HISTORY = 4, P_MASK = 5, P_PROFILES = 6 };
 enum Pic : uint8_t { IC_WIFI = 10, IC_AP, IC_WIFIOFF, IC_PICO, IC_PICOOFF, IC_OK, IC_FAIL };
 constexpr int HISTORY_ROWS = 5;
 
@@ -72,6 +73,8 @@ const char* short_error(const char* code) {
       {"no_dark", "Maska ni zatemnila: preveri IR."},
       {"no_dark_some", "Maska ni zatemnila v vseh ponovitvah."},
       {"no_reopen", "Maska se ni odprla v 5 s: zakasnitev?"},
+      {"hold_open", "Maska se je med držanjem odprla."},
+      {"no_open_some", "Maska se ni odprla v času zajema."},
   };
   for (const auto& t : T)
     if (!strcmp(code, t.code)) return t.text;
@@ -85,7 +88,23 @@ void xstr(int x, int y, int w, const String& s, uint16_t col, int align = 1) {
           ",1,3,\"" + s + "\"");
 }
 
-void clear_graph() { nex.cmd("fill 0,120,480,200,0"); }
+// the selected mask (for the next test) in the graph header, between "DIN" and "prehod"; not in the live view
+uint32_t mask_head_shown = 0;  // mask::version() the main page shows
+void draw_mask_head() {
+  mask_head_shown = mask::version();
+  if (mode == LIVE) return;
+  JsonDocument m;
+  mask::current(m);
+  String name = String((const char*)(m["maker"] | "")) + " " + (const char*)(m["model"] | "");
+  name.trim();
+  nex.cmd("fill 64,120,286,20,0");
+  xstr(64, 122, 286, name.length() ? name : String("brez maske"), name.length() ? 63423 : nexcol::GRAY, 1);
+}
+
+void clear_graph() {
+  nex.cmd("fill 0,120,480,200,0");
+  draw_mask_head();
+}
 
 // Plot optical density log10(1/r) of the stored curve; DIN axis when calibrated.
 void draw_graph(float t_min, float t_max, float din_l, const float* marks, int n_marks, bool ms_axis) {
@@ -164,7 +183,7 @@ bool curve_span(float& t0, float& t1) {
 void draw_result_graph(JsonDocument& r) {
   const char* type = r["type"] | "";
   float t0, t1;
-  if (!strcmp(type, "darken")) {
+  if (!strcmp(type, "darken") || !strcmp(type, "cycle")) {  // the combined test: its darkening
     const float t3 = r["stats"]["t3x"][0] | NAN;
     const float marks[] = {0.0f, t3};
     if (full_view && curve_span(t0, t1)) {
@@ -194,7 +213,8 @@ String fmt_shade(float s) { return fmt(s, fmodf(s, 1.0f) != 0.0f ? 1 : 0); }
 void show_verdict(JsonDocument& r) {
   JsonVariantConst ev = r["eval"];
   const bool has_ts = !ev["ts_ok"].isNull(), has_shade = !ev["shade_ok"].isNull();
-  if (strcmp(r["type"] | "", "darken") || (!has_ts && !has_shade)) {
+  const char* type = r["type"] | "";
+  if ((strcmp(type, "darken") && strcmp(type, "cycle")) || (!has_ts && !has_shade)) {
     nex.cmd("vis pVerdict,0");
     idle_text = "Pripravljen";
     return;
@@ -291,10 +311,14 @@ void live_show(JsonDocument& ev) {
 
 void show_result(JsonDocument& r) {
   const char* type = r["type"] | "";
-  if (!strcmp(type, "darken")) {
+  const bool cycle = !strcmp(type, "cycle");
+  if (!strcmp(type, "darken") || cycle) {
     JsonVariantConst st = r["stats"];
     nex.text("tTs", "t_s " + fmt_pm(st["ts"], 1, " µs"));
-    nex.text("t3x", "3× temno " + fmt_pm(st["t3x"], 1, " µs"));
+    if (cycle)  // the combined test: opening instead of 3x dark on the second line
+      nex.text("t3x", "odpiranje 90 % po " + fmt((float)(st["t_open90"][0] | NAN) / 1000.0f, 0, " ms") + " · " +
+                          String((int)(st["n"] | 0)) + "×");
+    else nex.text("t3x", "3× temno " + fmt_pm(st["t3x"], 1, " µs"));
     const float din_l = r["din_l"] | NAN, din_d = r["din_d"] | NAN;
     const float set = r["eval"]["shade_set"] | 0.0f;
     // * = light state entered (mask profile), not measured against a calibration
@@ -335,6 +359,7 @@ void show_main() {
   else if (have_last) show_result(last);
   else nex.cmd("vis pVerdict,0");
   if (mode != LIVE) status(pico.busy() ? String("Merim ...") : idle_text);
+  draw_mask_head();
   update_icons();
   next_temp = 0;
 }
@@ -400,13 +425,15 @@ String when(uint32_t t, uint32_t id) {
 }
 
 const char* mode_name(const char* type) {
-  for (int i = 0; i < 3; i++)
+  for (int i = 0; i < LIVE; i++)
     if (!strcmp(type, MODE_CMD[i])) return MODE_NAME[i];
   return type;
 }
 
 String summary(JsonObjectConst e) {
   const char* type = e["type"] | "";
+  if (!strcmp(type, "cycle"))
+    return "t_s " + fmt(e["ts"] | NAN, 1, " µs") + " · 90 % po " + fmt((float)(e["t_open90"] | NAN) / 1000.0f, 0, " ms");
   if (!strcmp(type, "darken")) {
     String s = "t_s " + fmt(e["ts"] | NAN, 1, " µs");
     const float din_l = e["din_l"] | NAN;
@@ -490,7 +517,7 @@ void fill_mask_page() {
   } else if (name.length()) {
     info = "ni profila (vpisano v spletnem vmesniku)";
   } else {
-    info = "Puščici izbereta profil.";
+    info = "Dotik odpre seznam profilov.";
   }
   nex.text("tInfo", info);
   const float light = m["din_light"] | 0.0f, shade = m["shade_set"] | 0.0f;
@@ -504,6 +531,85 @@ void mask_changed(JsonDocument& m) {
   fill_mask_page();
 }
 
+// profile i (-1 = none) replaces maker, model, article, light state and t_s limit; serial number, note and the
+// shade set on the filter stay
+void apply_profile(JsonDocument& m, JsonArrayConst profs, int i) {
+  for (const char* k : {"maker", "model", "art", "din_light", "ts_max_us"}) m.remove(k);
+  if (i < 0 || i >= (int)profs.size()) return;
+  for (const char* k : {"maker", "model", "art", "din_light", "ts_max_us"})
+    if (!profs[i][k].isNull()) m[k] = profs[i][k];
+}
+
+// --- profile list (page 6): "brez profila" and the stored profiles, PROF_ROWS per screen -----------------------
+constexpr int PROF_ROWS = 6;
+constexpr uint16_t COL_TEXT = 63423, COL_ACCENT = 64832;  // komponente.md palette
+int prof_page = 0;
+uint32_t prof_shown = 0;  // mask::version() the list shows
+
+// list entry of the current mask: 0 = none, i + 1 = profile i, -1 = a mask that is not in the profiles
+int list_entry(JsonArrayConst profs, JsonVariantConst m) {
+  const int i = profile_index(profs, m);
+  if (i >= 0) return i + 1;
+  return strlen(m["maker"] | "") || strlen(m["model"] | "") ? -1 : 0;
+}
+
+void fill_profiles() {
+  prof_shown = mask::version();
+  JsonDocument m, p;
+  mask::current(m);
+  mask::profiles(p);
+  JsonArrayConst profs = p.as<JsonArrayConst>();
+  const int n = (int)profs.size() + 1;
+  const int pages = (n + PROF_ROWS - 1) / PROF_ROWS;
+  prof_page = constrain(prof_page, 0, pages - 1);
+  const int cur = list_entry(profs, m.as<JsonVariantConst>());
+  for (int r = 0; r < PROF_ROWS; r++) {
+    const int e = prof_page * PROF_ROWS + r;
+    String t;
+    if (e == 0) t = "brez profila";
+    else if (e < n) t = String((const char*)(profs[e - 1]["maker"] | "")) + " " + (const char*)(profs[e - 1]["model"] | "");
+    t.trim();
+    const String obj = "r" + String(r);
+    nex.text(obj.c_str(), t.length() ? "   " + t : String());  // the button has no padding: three spaces
+    const uint16_t col = e == cur ? COL_ACCENT : COL_TEXT;
+    nex.cmd(obj + ".pco=" + String(col));
+    nex.cmd(obj + ".pco2=" + String(col));
+  }
+  nex.text("tPage", String(prof_page + 1) + " / " + String(pages));
+}
+
+void open_profiles() {
+  JsonDocument m, p;
+  mask::current(m);
+  mask::profiles(p);
+  const int cur = list_entry(p.as<JsonArrayConst>(), m.as<JsonVariantConst>());
+  prof_page = (cur > 0 ? cur : 0) / PROF_ROWS;  // the screen with the current mask
+  nex.page(P_PROFILES);
+  fill_profiles();
+}
+
+void profiles_touch(uint8_t id) {
+  if (id == 1) {  // back without a change
+    nex.page(P_MASK);
+    fill_mask_page();
+  } else if (id == 2 || id == 3) {  // previous / next screen
+    prof_page += id == 3 ? 1 : -1;
+    fill_profiles();
+  } else if (id >= 5 && id < 5 + PROF_ROWS) {  // rows r0..r5
+    JsonDocument m, p;
+    mask::current(m);
+    mask::profiles(p);
+    JsonArrayConst profs = p.as<JsonArrayConst>();
+    const int e = prof_page * PROF_ROWS + (id - 5);
+    if (e > (int)profs.size()) return;  // empty row on the last screen
+    apply_profile(m, profs, e - 1);
+    mask::set_current(m.as<JsonVariantConst>());
+    web::broadcast("{\"ev\":\"mask_changed\"}");
+    nex.page(P_MASK);
+    fill_mask_page();
+  }
+}
+
 void mask_touch(uint8_t id) {
   JsonDocument m, p;
   mask::current(m);
@@ -513,11 +619,10 @@ void mask_touch(uint8_t id) {
     const int n = (int)profs.size();
     int i = profile_index(profs, m.as<JsonVariantConst>());
     i = id == 3 ? (i + 2) % (n + 1) - 1 : (i + n + 1) % (n + 1) - 1;
-    for (const char* k : {"maker", "model", "art", "din_light", "ts_max_us"}) m.remove(k);
-    if (i >= 0) {
-      for (const char* k : {"maker", "model", "art", "din_light", "ts_max_us"})
-        if (!profs[i][k].isNull()) m[k] = profs[i][k];
-    }
+    apply_profile(m, profs, i);
+  } else if (id == 13) {  // hList over the profile box
+    open_profiles();
+    return;
   } else if (id == 6 || id == 8) {  // light state down / up through LIGHT_STEPS
     const float v = m["din_light"] | 0.0f;
     const int n = sizeof LIGHT_STEPS / sizeof LIGHT_STEPS[0];
@@ -653,6 +758,8 @@ void on_touch(uint8_t page, uint8_t id) {
     } else {
       mask_touch(id);
     }
+  } else if (page == P_PROFILES) {
+    profiles_touch(id);
   } else if (page == P_WIFI) {
     if (id == 1) {  // back: the numbers on settings are global, only the WiFi line changes
       nex.page(P_SETTINGS);
@@ -688,6 +795,8 @@ void loop() {
     next_second = millis() + 1000;
     if (nex.current_page() == P_WIFI) fill_wifi();
     if (nex.current_page() == P_MASK && mask::version() != mask_shown) fill_mask_page();  // changed on the web page
+    if (nex.current_page() == P_MAIN && mask::version() != mask_head_shown) draw_mask_head();
+    if (nex.current_page() == P_PROFILES && mask::version() != prof_shown) fill_profiles();
     update_icons();
   }
   if (live_on && (int32_t)(millis() - live_keep_at) >= 0) live_send(false);

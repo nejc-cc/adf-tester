@@ -62,7 +62,7 @@ String status_json() {
 }
 
 bool allowed(const char* cmd) {
-  static const char* const ok[] = {"darken", "open", "threshold", "light", "calibrate", "abort",
+  static const char* const ok[] = {"darken", "open", "cycle", "threshold", "light", "calibrate", "abort",
                                    "status", "ping", "get_config", "bootsel", "live"};
   for (auto c : ok)
     if (!strcmp(cmd, c)) return true;

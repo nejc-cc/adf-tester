@@ -3,7 +3,7 @@
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const TYPE = { darken: 'Zatemnitev', open: 'Odpiranje', threshold: 'Prag občutljivosti' };
+const TYPE = { darken: 'Zatemnitev', open: 'Odpiranje', cycle: 'Zatemnitev + odpiranje', threshold: 'Prag občutljivosti' };
 
 let cfg = null;
 let devStatus = null;
@@ -30,22 +30,74 @@ const maskName = (m) => [m && m.maker, m && m.model].filter(Boolean).join(' ');
 const postJson = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // ---------------------------------------------------------------- measurement model
+// runs: darkening curves per repetition (t = 0 at IR on); openRuns: the opening of a combined test (t = 0 at IR off)
 function newMeas(meta) {
-  return { meta: meta || {}, runs: new Map(), result: null, steps: [], errors: [], id: meta && meta.id };
+  return { meta: meta || {}, runs: new Map(), openRuns: new Map(), result: null, steps: [], errors: [], id: meta && meta.id };
 }
 
 function addCurve(m, ev) {
   if (!m) return;
-  let a = m.runs.get(ev.run);
-  if (!a) m.runs.set(ev.run, (a = []));
+  const map = ev.part === 'open' ? m.openRuns : m.runs;
+  let a = map.get(ev.run);
+  if (!a) map.set(ev.run, (a = []));
   for (let i = 0; i < ev.t.length; i++) a.push({ t: ev.t[i] / 10, r: ev.r[i] / 1e9, c: ev.c[i] || 'L', run: ev.run });
 }
 
-function points(m) {
+function points(m, open = false) {
   const all = [];
-  for (const a of m.runs.values()) all.push(...a);
+  for (const a of (open ? m.openRuns : m.runs).values()) all.push(...a);
   all.sort((p, q) => p.t - q.t);
   return all;
+}
+
+const hasRuns = (type) => type === 'darken' || type === 'cycle';  // results with per-repetition values
+const msPm = (a) => (a ? [a[0] / 1000, a[1] / 1000, a[2]] : a);    // [mean, sd, n] in us -> ms
+const usMs = (v) => (fin(v) ? v / 1000 : NaN);                       // missing stays missing (null / 1000 is 0)
+
+// --- repetitions that stand out: a value far from the median of the others, or a flag from the Pico.
+// The tolerance is 4 robust standard deviations (1.4826 MAD), at least 10 % (0.15 OD for the dark state).
+const RUN_KEYS = [['ts', 't_s'], ['t3x', '3×'], ['d_od', 'temno'], ['t_open50', '50 %'], ['t_open90', '90 %']];
+const OPENED_R = 0.3;  // as the Pico: r above this while the IR holds the filter dark
+
+function median(v) {
+  const s = [...v].sort((a, b) => a - b);
+  const h = s.length >> 1;
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+}
+
+// Map run index -> [{key, label, rel}] (rel = relative deviation, NaN for a flag)
+function runFindings(r) {
+  const runs = (r && r.runs) || [];
+  const out = new Map();
+  const add = (i, key, label, rel) => { if (!out.has(i)) out.set(i, []); out.get(i).push({ key, label, rel }); };
+  const darkened = (x) => fin(x.t3x);  // values are compared only among repetitions where the filter darkened
+  for (const [k, lab] of RUN_KEYS) {
+    const v = runs.filter(darkened).map((x) => x[k]).filter(fin);
+    if (v.length < 4) continue;
+    const med = median(v);
+    const mad = median(v.map((x) => Math.abs(x - med)));
+    const tol = Math.max(4 * 1.4826 * mad, k === 'd_od' ? 0.15 : 0.1 * Math.abs(med));
+    runs.forEach((x, i) => {
+      if (darkened(x) && fin(x[k]) && Math.abs(x[k] - med) > tol) add(i, k, lab, k === 'd_od' ? x[k] - med : (x[k] - med) / med);
+    });
+  }
+  const cycle = r && r.type === 'cycle';
+  runs.forEach((x, i) => {
+    if (!fin(x.t3x)) add(i, 't3x', L('ni zatemnila', 'did not darken'), NaN);
+    else if (cycle && fin(x.r_hold_max) && x.r_hold_max > OPENED_R) add(i, 'hold', L('odprla med držanjem', 'opened while held'), NaN);
+    if (cycle && fin(x.t3x) && !fin(x.t_open90)) add(i, 't_open90', L('ni se odprla', 'did not open'), NaN);
+  });
+  return out;
+}
+
+function findingsText(r) {
+  const runs = (r && r.runs) || [];
+  if (runs.length && !runs.some((x) => fin(x.t3x))) return L('nobena ponovitev ni zatemnila', 'no repetition darkened');
+  const f = runFindings(r);
+  if (!f.size) return L('ni', 'none');
+  return [...f.entries()].sort((a, b) => a[0] - b[0]).map(([i, list]) => `${L('pon.', 'rep.')} ${i + 1}: ` + list.map((d) =>
+    !fin(d.rel) ? d.label : d.key === 'd_od' ? `${d.label} ${d.rel > 0 ? '+' : ''}${fmt((7 / 3) * d.rel, 1)} DIN`
+      : `${d.label} ${d.rel > 0 ? '+' : ''}${fmt(d.rel * 100, 0)} %`).join(', ')).join('; ');
 }
 
 async function fetchMeas(id) {
@@ -90,7 +142,7 @@ function summaryRows(m, pdf = false) {
     rows.push(['Maska', (maskName(mk) || '–') + (mk.art ? ` (${mk.art})` : '')]);
     if (mk.sn) rows.push(['Serijska številka', mk.sn]);
   }
-  if (type === 'darken') {
+  if (type === 'darken' || type === 'cycle') {
     const st = r.stats || {};
     const ev = r.eval || {};
     rows.push(['Preklopni čas t_s (EN 379)', fmtPm(st.ts, 1, ' µs')]);
@@ -106,7 +158,18 @@ function summaryRows(m, pdf = false) {
       rows.push(['Sprememba stopnje', 'ΔDIN ' + fmt((7 / 3) * st.d_od[0], 2) + ` (${T('brez kalibracije')})`]);
     }
     if (ev.shade_set) rows.push(['Nastavljena stopnja', `DIN ${fmtShade(ev.shade_set)} ± ${fmt(0.5, 1)} → ${verdictText(ev.shade_ok)}`]);
+    if (type === 'cycle') {
+      rows.push(['Začetek odpiranja', fmtPm(msPm(st.t_open_start), 1, ' ms')]);
+      rows.push(['Do 50 % svetlobe', fmtPm(msPm(st.t_open50), 1, ' ms')]);
+      rows.push(['Do 90 % svetlobe', fmtPm(msPm(st.t_open90), 1, ' ms')]);
+      rows.push(['Zatemnjeno pred izklopom', fmt(st.hold_ms && st.hold_ms[0], 0, ' ms')]);
+    }
     rows.push(['Ponovitve', String(st.n ?? '–')]);
+    if ((r.runs || []).length > 1) rows.push(['Odstopanja', findingsText(r)]);
+    if (st.ir_add && fin(st.ir_add[0])) {
+      rows.push(['Svetloba IR na senzorju (odšteta)', `${fmt(st.ir_add[0] * 100, 3)} %` +
+        (fin(r.i_l_na) ? ` (${fmt(st.ir_add[0] * r.i_l_na, 1)} nA)` : '')]);
+    }
     rows.push(['Tok IR / utripanje', `${fmt(r.ir_ma, 0)} mA / ${r.mod_hz ? r.mod_hz + ' Hz' : T('trajno')}`]);
     if (!pdf) rows.push(['Obseg TIA', (r.range === '2k7' ? fmt(2.7, 1, ' kΩ') : '27 kΩ') + (r.range_switch ? ' → 27 kΩ' : '')]);
   } else if (type === 'open') {
@@ -125,6 +188,7 @@ function summaryRows(m, pdf = false) {
   rows.push(['Temperatura kasete', fmt(r.ntc_c, 1, ' °C')]);
   if (fin(meta.amb_c)) rows.push(['Okolica', fmt(meta.amb_c, 1, ' °C') + (fin(meta.amb_rh) ? `, ${fmt(meta.amb_rh, 0)} %` : '')]);
   if (fin(r.i_l_na)) rows.push(['Fototok svetlo', fmt(r.i_l_na / 1000, 2, ' µA')]);
+  if (!pdf && meta.cfg && meta.cfg.leds_off) rows.push(['LED na modulih', L('ugasnjene', 'off')]);
   if (mk.note) rows.push(['Opomba o maski', mk.note]);
   for (const e of m.errors) rows.push(['Napaka', errText(e)]);
   return rows;
@@ -148,8 +212,47 @@ function render() {
     .join('');
   $('#editmask').hidden = !m.id;
   if (!m.id) $('#editbox').hidden = true;
+  setOpenView(type === 'cycle');
   drawChart();
   renderPoints();
+  renderRuns();
+}
+
+// the "Odpiranje" view of the chart exists only for the combined test
+function setOpenView(allowed) {
+  const b = $('#xzoom [data-x="open"]');
+  b.hidden = !allowed;
+  if (!allowed && xMode === 'open') {
+    xMode = 'trans';
+    $$('#xzoom button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.x === 'trans')));
+  }
+}
+
+// one row per repetition (darkening, combined test); values that stand out are marked
+function renderRuns() {
+  const box = $('#runbox'), tbl = $('#rtable');
+  const r = cur && cur.result;
+  const runs = (r && r.runs) || [];
+  if (!r || !hasRuns(r.type) || !runs.length) { box.hidden = true; tbl.innerHTML = ''; return; }
+  box.hidden = false;
+  const cycle = r.type === 'cycle';
+  const f = runFindings(r);
+  const din = (x) => (fin(r.din_l) ? fmt(r.din_l + (7 / 3) * x.d_od, 2) : fmt((7 / 3) * x.d_od, 2));
+  const cols = [['ts', 't_s (µs)', (x) => fmt(x.ts, 1)], ['t3x', T('3× temno') + ' (µs)', (x) => fmt(x.t3x, 1)],
+    ['t_start', T('začetek') + ' (µs)', (x) => fmt(x.t_start, 1)],
+    ['d_od', fin(r.din_l) ? T('DIN temno') : 'ΔDIN', din]];
+  if (cycle) cols.push(['t_open_start', T('odpiranje') + ' (ms)', (x) => fmt(usMs(x.t_open_start), 1)],
+    ['t_open50', '50 % (ms)', (x) => fmt(usMs(x.t_open50), 1)], ['t_open90', '90 % (ms)', (x) => fmt(usMs(x.t_open90), 1)]);
+  const head = `<thead><tr><th>${T('ponovitev')}</th>${cols.map((c) => `<th>${c[1]}</th>`).join('')}<th>${T('opomba')}</th></tr></thead>`;
+  const body = runs.map((x, i) => {
+    const list = f.get(i) || [];
+    const bad = new Set(list.map((d) => d.key));
+    const note = list.map((d) => d.label).join(', ');
+    return `<tr${list.length ? ' class="sel"' : ''}><td>${i + 1}</td>` +
+      cols.map(([k, , v]) => `<td${bad.has(k) ? ' class="bad"' : ''}>${v(x)}</td>`).join('') +
+      `<td>${escapeHtml(note)}</td></tr>`;
+  }).join('');
+  tbl.innerHTML = head + `<tbody>${body}</tbody>`;
 }
 
 function scheduleRender() {
@@ -168,7 +271,8 @@ function chartModel(m) {
   if (!m) return null;
   const r = m.result || {};
   const type = r.type || m.meta.type;
-  const pts = points(m);
+  const openView = type === 'cycle' && xMode === 'open';  // the combined test: its opening curves
+  const pts = points(m, openView);
   if (type === 'threshold') {
     if (!m.steps.length) return null;
     const ys = m.steps.map((s) => s.ma);
@@ -190,13 +294,19 @@ function chartModel(m) {
   let x0 = pts[0].t, x1 = pts[pts.length - 1].t;
   const marks = [];
   let ms = false;
-  if (type === 'darken') {
+  if ((type === 'darken' || type === 'cycle') && !openView) {
     const t3 = st.t3x ? st.t3x[0] : NaN;
     if (xMode === 'trans' && fin(t3)) {
       x1 = Math.max(60, 3 * t3);
       x0 = -0.1 * x1;
     }
     marks.push([0, T('IR vklop')], [st.t_start && st.t_start[0], 't_start'], [t3, T('3× temno')]);
+  } else if (openView) {
+    ms = true;
+    const m50 = st.t_open50 && st.t_open50[0], m90 = st.t_open90 && st.t_open90[0];
+    if (fin(m90) && m90 > 0) x1 = Math.min(x1, 1.5 * m90);  // up to the opening, not the whole capture
+    x0 = Math.max(x0, -0.1 * x1);
+    marks.push([0, T('IR izklop')], [m50, '50 %'], [m90, '90 %']);
   } else {
     ms = true;
     marks.push([0, T('IR izklop')], [r.t_open50, '50 %'], [r.t_open90, '90 %']);
@@ -355,13 +465,30 @@ function baseName(m) {
   return `adf_${m.id || 'nova'}_${type}`;
 }
 
-function curveRows(m) {
+function curveRows(m, open = false) {
   const r = m.result || {};
   const cal = fin(r.din_l);
-  return points(m).map((p) => {
+  return points(m, open).map((p) => {
     const o = od(p.r);
     return { t: p.t, run: p.run + 1, ch: p.c === 'H' ? 'SIG_HI' : 'SIG_LO', r: p.r, od: o, din: cal ? r.din_l + (7 / 3) * o : NaN };
   });
+}
+
+// per repetition, for the exports: header and rows of numbers (us for the darkening, ms for the opening)
+function runRows(m) {
+  const r = m.result || {};
+  if (!hasRuns(r.type) || !(r.runs || []).length) return null;
+  const cycle = r.type === 'cycle';
+  const f = runFindings(r);
+  const head = [T('ponovitev'), 't_s (µs)', T('3× temno') + ' (µs)', T('začetek') + ' (µs)', T('do 10 %') + ' (µs)', 'ΔOD',
+    ...(fin(r.din_l) ? [T('DIN temno')] : []), T('svetloba IR (%)'),
+    ...(cycle ? [T('odpiranje') + ' (ms)', '50 % (ms)', '90 % (ms)', T('držanje') + ' (ms)', T('najvišji r med držanjem')] : []),
+    T('opomba')];
+  const rows = r.runs.map((x, i) => [i + 1, x.ts, x.t3x, x.t_start, x.t10, x.d_od,
+    ...(fin(r.din_l) ? [fin(x.d_od) ? r.din_l + (7 / 3) * x.d_od : NaN] : []), fin(x.ir_add) ? x.ir_add * 100 : NaN,
+    ...(cycle ? [usMs(x.t_open_start), usMs(x.t_open50), usMs(x.t_open90), x.hold_ms, x.r_hold_max] : []),
+    (f.get(i) || []).map((d) => d.label).join(', ')]);
+  return { head, rows };
 }
 
 // Slovenian Excel: ";" and decimal comma; English: "," and decimal point
@@ -377,8 +504,18 @@ function csvText(m) {
   const { sep, num, q } = csvFmt();
   const lines = [[q('ADF tester'), q(baseName(m))].join(sep), [q(T('Čas')), q(tdate(m.meta.time))].join(sep)];
   for (const [k, v] of summaryRows(m)) lines.push([q(T(k)), q(v)].join(sep));
-  lines.push('', ['t (µs)', T('ponovitev'), T('kanal'), 'r', T('optična gostota'), 'DIN'].map(q).join(sep));
+  const rr = runRows(m);
+  if (rr) {
+    lines.push('', rr.head.map(q).join(sep));
+    for (const row of rr.rows) lines.push(row.map((v) => (typeof v !== 'number' ? q(v) : Number.isInteger(v) ? String(v) : num(v, 3))).join(sep));
+  }
+  const cycle = (m.result && m.result.type) === 'cycle';
+  lines.push('', [cycle ? T('t od vklopa IR (µs)') : 't (µs)', T('ponovitev'), T('kanal'), 'r', T('optična gostota'), 'DIN'].map(q).join(sep));
   for (const p of curveRows(m)) lines.push([num(p.t, 2), p.run, p.ch, num(p.r, 9), num(p.od, 4), num(p.din, 3)].join(sep));
+  if (cycle) {
+    lines.push('', [T('t od izklopa IR (µs)'), T('ponovitev'), T('kanal'), 'r', T('optična gostota'), 'DIN'].map(q).join(sep));
+    for (const p of curveRows(m, true)) lines.push([num(p.t, 1), p.run, p.ch, num(p.r, 9), num(p.od, 4), num(p.din, 3)].join(sep));
+  }
   if (m.steps.length) {
     lines.push('', [T('korak'), T('tok IR (mA)'), T('zatemni'), 'r min'].map(q).join(sep));
     for (const st of m.steps) lines.push([st.n, num(st.ma, 2), T(st.dark ? 'da' : 'ne'), num(st.rmin, 4)].join(sep));
@@ -447,21 +584,26 @@ function sheetXml(rows) {
 function exportXlsx() {
   if (!cur) return;
   const sum = [['ADF tester', baseName(cur)], [T('Čas'), tdate(cur.meta.time)], ...summaryRows(cur).map(([k, v]) => [T(k), v])];
-  const curve = [['t (µs)', T('ponovitev'), T('kanal'), 'r', T('optična gostota'), 'DIN'],
-    ...curveRows(cur).map((p) => [p.t, p.run, p.ch, p.r, p.od, p.din])];
+  const curveHead = (t) => [t, T('ponovitev'), T('kanal'), 'r', T('optična gostota'), 'DIN'];
+  const cycle = (cur.result && cur.result.type) === 'cycle';
+  const sheets = [{ name: T('Povzetek'), rows: sum },
+    { name: T('Krivulja'), rows: [curveHead(cycle ? T('t od vklopa IR (µs)') : 't (µs)'), ...curveRows(cur).map((p) => [p.t, p.run, p.ch, p.r, p.od, p.din])] }];
+  if (cycle) sheets.push({ name: T('Odpiranje'), rows: [curveHead(T('t od izklopa IR (µs)')), ...curveRows(cur, true).map((p) => [p.t, p.run, p.ch, p.r, p.od, p.din])] });
+  const rr = runRows(cur);
+  if (rr) sum.push([], rr.head, ...rr.rows);
   if (cur.steps.length) {
     sum.push([], [T('korak'), T('tok IR (mA)'), T('zatemni'), 'r min']);
     for (const s of cur.steps) sum.push([s.n, s.ma, T(s.dark ? 'da' : 'ne'), s.rmin]);
   }
   const ct = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const n = sheets.map((_, i) => i + 1);
   download(zipStore([
-    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${ct}.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="${ct}.worksheet+xml"/></Types>` },
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${ct}.sheet.main+xml"/>${n.map((i) => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="${ct}.worksheet+xml"/>`).join('')}</Types>` },
     { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${rel}"><sheets><sheet name="${T('Povzetek')}" sheetId="1" r:id="rId1"/><sheet name="${T('Krivulja')}" sheetId="2" r:id="rId2"/></sheets></workbook>` },
-    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/worksheet" Target="worksheets/sheet2.xml"/></Relationships>` },
-    { name: 'xl/worksheets/sheet1.xml', data: sheetXml(sum) },
-    { name: 'xl/worksheets/sheet2.xml', data: sheetXml(curve) },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${rel}"><sheets>${sheets.map((s, i) => `<sheet name="${xmlEsc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${n.map((i) => `<Relationship Id="rId${i}" Type="${rel}/worksheet" Target="worksheets/sheet${i}.xml"/>`).join('')}</Relationships>` },
+    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s.rows) })),
   ]), baseName(cur) + '.xlsx');
 }
 
@@ -561,8 +703,21 @@ function exportPdf() {
     pg.text(250, y, 10, String(v));
     y -= 15;
   }
-  const M = chartModel(cur);
-  if (M) pdfChart(pg, M, 70, 90, 555, Math.min(y - 25, 420));
+  const top = Math.min(y - 25, 420);
+  if (type === 'cycle') {  // both: the darkening and the opening
+    const keep = xMode;
+    xMode = 'trans';
+    const Md = chartModel(cur);
+    xMode = 'open';
+    const Mo = chartModel(cur);
+    xMode = keep;
+    const mid = 90 + (top - 90) / 2;
+    if (Md) pdfChart(pg, Md, 70, mid + 22, 555, top);
+    if (Mo) pdfChart(pg, Mo, 70, 90, 555, mid - 22);
+  } else {
+    const M = chartModel(cur);
+    if (M) pdfChart(pg, M, 70, 90, 555, top);
+  }
   pg.text(40, 40, 8, T(TS_NOTE));
   pdfSave([pg], baseName(cur) + '.pdf');
 }
@@ -577,7 +732,7 @@ async function exportReport() {
   try { list = await (await fetch('/api/list')).json(); } catch { /* only the shown one */ }
   const same = mk.sn ? list.filter((e) => e.sn === mk.sn) : name ? list.filter((e) => e.mask === name && !e.sn) : [];
   const ids = {};
-  for (const t of ['darken', 'open', 'threshold']) {
+  for (const t of ['darken', 'cycle', 'open', 'threshold']) {
     const c = same.filter((e) => e.type === t).sort((a, b) => b.id - a.id);
     if (c.length) ids[t] = c[0].id;
   }
@@ -606,21 +761,23 @@ async function exportReport() {
   if (fin(mk.ts_max_us)) line('Meja preklopnega časa', `${mk.ts_max_us} µs (23 °C)`);
   if (prof && prof.en379) line('Razred EN 379', prof.en379);
   if (mk.note) line('Opomba', mk.note);
-  const dk = meas.darken && meas.darken.result ? meas.darken.result.eval || {} : {};
+  // the verdict from the newer of the darkening and the combined test (both measure t_s and the dark state)
+  const dkm = [meas.darken, meas.cycle].filter((m) => m && m.result).sort((a, b) => (b.id || 1e9) - (a.id || 1e9))[0];
+  const dk = dkm ? dkm.result.eval || {} : {};
   const verdicts = [dk.ts_ok, dk.shade_ok].filter((v) => v === true || v === false);
   y -= 6;
   need(20);
   pg.text(40, y, 12, T('Skupna ocena: ') + T(!verdicts.length ? 'brez ocene (ni meje t_s ne nastavljene stopnje)'
     : verdicts.every(Boolean) ? 'USTREZA' : 'NE USTREZA'), true);
   y -= 22;
-  for (const t of ['darken', 'open', 'threshold']) {
+  for (const t of ['darken', 'cycle', 'open', 'threshold']) {
     const m = meas[t];
     if (!m) continue;
     need(40);
     pg.text(40, y, 11, `${typeName(t)} · ${T('meritev')} #${m.id || '–'} · ${tdate(m.meta.time)}`, true);
     y -= 15;
     for (const [k, v] of summaryRows(m, true)) if (!MASK_ROWS.includes(k)) line(k, v);
-    if (t === 'darken') {
+    if (t === 'darken' || t === 'cycle') {
       const keep = [yMode, xMode];
       yMode = 'din';
       xMode = 'trans';
@@ -697,7 +854,7 @@ function historyCsv(list) {
     const src = e.din_src === 'known' ? T('vpisano') : e.din_src === 'cal' ? T('kalibracija') : '';
     lines.push([e.id, q(tdate(e.time)), q(typeName(e.type)), q(e.mask || ''), q(e.sn || ''), num(e.ts, 1), num(e.t3x, 1),
       num(e.din_l, 2), q(src), num(e.din_d, 2), num(fin(e.d_od) ? (7 / 3) * e.d_od : NaN, 2), num(e.shade_set, 1),
-      q(ok(e.shade_ok)), q(ok(e.ts_ok)), num(e.thr_ma, 2), num(e.t_open50 / 1000, 2), num(e.t_open90 / 1000, 2),
+      q(ok(e.shade_ok)), q(ok(e.ts_ok)), num(e.thr_ma, 2), num(usMs(e.t_open50), 2), num(usMs(e.t_open90), 2),
       num(e.ntc_c, 1)].join(sep));
   }
   return '\ufeff' + lines.join('\r\n');
@@ -750,7 +907,8 @@ function renderHistory() {
   const q = $('#hfilter').value.trim().toLowerCase();
   const list = q ? histList.filter((e) => `${e.mask || ''} ${e.sn || ''} ${TYPE[e.type] || e.type} ${typeName(e.type)}`.toLowerCase().includes(q)) : histList;
   const res = (e) => e.type === 'darken' ? `t_s ${fmt(e.ts, 1)} µs · 3× ${fmt(e.t3x, 1)} µs`
-    : e.type === 'open' ? `50 % ${fmt(e.t_open50 / 1000, 1)} ms · 90 % ${fmt(e.t_open90 / 1000, 1)} ms`
+    : e.type === 'cycle' ? `t_s ${fmt(e.ts, 1)} µs · 90 % ${fmt(usMs(e.t_open90), 0)} ms`
+    : e.type === 'open' ? `50 % ${fmt(usMs(e.t_open50), 1)} ms · 90 % ${fmt(usMs(e.t_open90), 1)} ms`
     : e.type === 'threshold' ? `${T('prag')} ${fmt(e.thr_ma, 2)} mA` : '';
   const din = (e) => fin(e.din_l) ? `${fmt(e.din_l, 1)}${e.din_src === 'known' ? '*' : ''} → ${fmt(e.din_d, 1)}`
     : fin(e.d_od) ? `Δ ${fmt((7 / 3) * e.d_od, 1)}` : '–';
@@ -790,6 +948,7 @@ function fillSettings() {
   if (cfg) {
     for (const k of CFG_NUM) if (cfg[k] !== undefined) $('#' + k).value = cfg[k];
     $('#ets').checked = !!cfg.ets;
+    $('#leds_off').checked = !!cfg.leds_off;
     $('#gain').value = cfg.gain || 'auto';
     $('#btn').value = cfg.btn || 'darken';
   }
@@ -837,7 +996,7 @@ function bootText(b, i) {
 
 $('#cfgform').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const body = { ets: $('#ets').checked, gain: $('#gain').value, btn: $('#btn').value };
+  const body = { ets: $('#ets').checked, leds_off: $('#leds_off').checked, gain: $('#gain').value, btn: $('#btn').value };
   for (const k of CFG_NUM) body[k] = Number($('#' + k).value);
   const r = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   $('#cfgnote').textContent = T(r.ok ? 'Poslano Picu …' : 'Shranjevanje ni uspelo.');
@@ -1303,9 +1462,13 @@ const HELP = {
   hold_ms: 'Odpiranje: toliko časa IR drži masko temno, preden ga tester izklopi in meri odpiranje.',
   open_ms: 'Odpiranje: dolžina zajema po izklopu IR. Mora biti daljša od zakasnitve, nastavljene na maski.',
   btn: 'Katero meritev sproži tipka START na ohišju.',
+  leds_off: 'Za preizkus, ali statusni LED (RGB na ESP32, utripanje na Picu) vplivata na meritev: ugasneta pri vseh meritvah, merjenju svetlobe, kalibraciji in v živem pogledu. Nastavitev se shrani k vsaki meritvi; meritve z ugasnjenimi LED imajo v povzetku in izvozu vrstico »LED na modulih: ugasnjene«.',
   open: 'Odpiranje (temno → svetlo), merjeno od izklopa IR: začetek (3 × temno stanje), 50 % in 90 % svetlega stanja. Odvisno od zakasnitve, nastavljene na maski.',
   threshold: 'Prag občutljivosti: najmanjši tok IR, pri katerem maska še zatemni (prepustnost pod 30 %). Iskanje z razpolavljanjem.',
   darken: 'Zatemnitev (svetlo → temno): preklopni čas t_s po EN 379, časi do 90 % in 10 %, temno stanje in ΔDIN.',
+  cycle: 'Zatemnitev in odpiranje v vsaki ponovitvi: IR vklop (zatemnitev kot pri meritvi Zatemnitev), IR drži masko temno do »Zatemnjeno pred izklopom«, IR izklop (odpiranje), nato naslednja ponovitev, ko se maska odpre. Tabela Ponovitve pokaže vse ponovitve in označi tiste, ki odstopajo. Trajni IR tu utripa s 1 kHz. Držanje traja najmanj ~0,9 s, ker Pico med tem obdela zajem zatemnitve; dejanski čas je v povzetku.',
+  ir_add: 'IR svetloba, ki mimo maske pride do senzorja, v % svetlega stanja. Tester jo izmeri v vsaki ponovitvi (IR utripa, maska ostane temna: razlika med fazama z IR in brez) in jo odšteje, ko IR sveti; temno stanje je iz faz brez IR. Pri trajnem IR primerja temno stanje pred strojnim izklopom IR in po njem. Manjša je boljša: ostanek, ki ga ni mogoče odšteti, je majhen sij IR LED tudi v fazah brez IR.',
+  outliers: 'Ponovitve, ki odstopajo od ostalih: vrednost je od mediane oddaljena več kot 4 robustne standardne odklone in vsaj 10 % (temno stanje: 0,35 DIN). Ali maska ni zatemnila, se je med držanjem odprla ali se ni odprla v času zajema.',
   ntc: 'Temperatura kasete (NTC ob maski). Preklopni čas je odvisen od temperature; podatki proizvajalcev so pri 23 °C in 55 °C.',
   i_l: 'Fototok BPW21 v svetlem stanju (skozi odprto masko).',
   cal: 'Kalibracija izmeri belo LED brez maske (τ = 1) za absolutni DIN. Velja, dokler se LED in senzor ne premakneta; z vpisanim svetlim stanjem v profilu je ne potrebuješ.',
@@ -1342,9 +1505,13 @@ const HELP_EN = {
   hold_ms: 'Opening: the IR keeps the helmet dark this long before the tester switches it off and measures the opening.',
   open_ms: 'Opening: capture length after IR off. Must be longer than the delay set on the helmet.',
   btn: 'Which test the START button on the enclosure runs.',
+  leds_off: 'A test whether the status LEDs (RGB on the ESP32, the Pico blink) affect the reading: they go dark in every test, light measurement, calibration and the live view. The setting is stored with every measurement; tests with the LEDs off have a "Module LEDs: off" row in the summary and the exports.',
   open: 'Opening (dark → light), from IR off: start (3 × dark state), 50 % and 90 % of the light state. Depends on the delay set on the helmet.',
   threshold: 'Sensitivity threshold: the lowest IR current at which the helmet still darkens (transmittance below 30 %). Found by bisection.',
   darken: 'Darkening (light → dark): switching time t_s per EN 379, times to 90 % and 10 %, dark state and ΔDIN.',
+  cycle: 'Darkening and opening in every repetition: IR on (darkening as in the Darkening test), the IR holds the helmet dark until "Dark before IR off", IR off (opening), then the next repetition once the helmet is open. The Repetitions table lists every repetition and marks those that stand out. Steady IR flickers at 1 kHz here. The hold lasts at least ~0.9 s because the Pico processes the darkening capture meanwhile; the summary shows the actual time.',
+  ir_add: 'IR light that gets past the helmet to the sensor, in % of the light state. The tester measures it in every repetition (the IR flickers, the helmet stays dark: the difference between the phases with and without IR) and takes it off while the IR is on; the dark state comes from the phases without IR. With steady IR it compares the dark state before and after the hardware cuts the IR. Smaller is better: what cannot be taken off is a faint glow of the IR LEDs in the phases without IR.',
+  outliers: 'Repetitions that differ from the others: a value more than 4 robust standard deviations and at least 10 % from the median (dark state: 0.35 shade). Or the helmet did not darken, opened while held dark, or did not open within the capture.',
   ntc: 'Cassette temperature (NTC next to the helmet). The switching time depends on temperature; manufacturer data is at 23 °C and 55 °C.',
   i_l: 'BPW21 photocurrent in the light state (through the open helmet).',
   cal: 'Calibration measures the white LED without a helmet (τ = 1) for an absolute shade. Valid as long as LED and sensor do not move; not needed with a known light state in the profile.',
@@ -1362,6 +1529,7 @@ const ROW_HELP = {
   'Nastavljena stopnja': 'shade_set', 'Ponovitve': 'reps', 'Tok IR / utripanje': 'ir', 'Obseg TIA': 'range',
   'Začetek odpiranja': 'open', 'Do 50 % svetlobe': 'open', 'Do 90 % svetlobe': 'open', 'Temno stanje (ΔDIN)': 'ddin',
   'Zatemnjeno pred izklopom': 'hold_ms', 'Prag občutljivosti': 'threshold', 'Temperatura kasete': 'ntc', 'Fototok svetlo': 'i_l',
+  'Odstopanja': 'outliers', 'Svetloba IR na senzorju (odšteta)': 'ir_add',
 };
 // i18nApply() also relabels the icons already on the page
 const helpIcon = (key) => (HELP[key] ? `<span class="help" data-help="${key}" tabindex="0" role="button" aria-label="${T('Pomoč')}">?</span>` : '');
@@ -1384,10 +1552,11 @@ function addHelp(sel, key) {
     el.insertAdjacentHTML('beforeend', helpIcon(key));
   }
 }
-for (const k of ['ir_ma', 'mod_hz', 'mod_duty', 'reps', 'ets', 'cap_ms', 'rf_sw_ms', 'settle_ms', 'gain', 'hold_ms', 'open_ms', 'btn']) addHelp('#' + k, k);
+for (const k of ['ir_ma', 'mod_hz', 'mod_duty', 'reps', 'ets', 'cap_ms', 'rf_sw_ms', 'settle_ms', 'gain', 'hold_ms', 'open_ms', 'btn', 'leds_off']) addHelp('#' + k, k);
 for (const px of ['m', 'e']) for (const k of ['prof', 'din_light', 'shade_set', 'ts_max_us']) addHelp(`#${px}_${k}`, k === 'ts_max_us' ? 'ts_max' : k);
 addHelp('[data-cmd="darken"]', 'darken');
 addHelp('[data-cmd="open"]', 'open');
+addHelp('[data-cmd="cycle"]', 'cycle');
 addHelp('[data-cmd="threshold"]', 'threshold');
 addHelp('#yaxis', 'od');
 addHelp('#xzoom', 'xzoom');
@@ -1594,6 +1763,25 @@ $('#lang').addEventListener('click', (ev) => {
   try { localStorage.setItem('adf-lang', lang); } catch { /* no storage */ }
   relang();
 });
+
+// ---------------------------------------------------------------- theme (light / dark / by the system)
+// index.html sets data-theme in its head before the first paint; style.css reads it.
+function themeButtons() {
+  const t = document.documentElement.dataset.theme || 'auto';
+  for (const b of document.querySelectorAll('#theme button')) b.setAttribute('aria-pressed', String(b.dataset.t === t));
+}
+$('#theme').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  const t = b.dataset.t;
+  if (t === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+  try { if (t === 'auto') localStorage.removeItem('adf-theme'); else localStorage.setItem('adf-theme', t); } catch { /* no storage */ }
+  themeButtons();
+  drawChart();
+  drawLive();
+});
+themeButtons();
 
 fetch('/api/time', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ epoch: Math.floor(Date.now() / 1000) }) });
 i18nApply();  // after the mask forms and help icons exist, so their text is collected in Slovenian
