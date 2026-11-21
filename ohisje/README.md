@@ -90,15 +90,16 @@ ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
 - **Zatič:** vreteno drži v obeh smereh. Sprednja stena utora je pod 45°, da se vreteno natisne brez previsa.
   Zato ima zatič ravne krake (vilice): utor se jih dotakne samo ob straneh, v višini osi, in ga ne more
   izriniti navzgor. Zračnost je 0,2 mm v vsako smer.
-- **Zračnost:** matica vozička ima v navoju zračnost 0,15 mm (`thread_cl`), zato ima vreteno ~0,5 mm
-  mrtvega hoda (pri zamenjavi smeri ~45° gumba). Mrtvi hod tu ne moti, ker vrtiš, dokler nos ne nasede na
+- **Zračnost:** matica vozička ima v navoju zračnost 0,25 mm (`thread_cl`), zato ima vreteno ~0,7 mm
+  mrtvega hoda (pri zamenjavi smeri ~60° gumba). Mrtvi hod tu ne moti, ker vrtiš, dokler nos ne nasede na
   steklo, zato je bolje ohlapno kot tesno.
 - **Testni kos:** boki navoja so pri tisku pokonci le 15° od vodoravne in se malo povesijo. Koliko zračnosti
   to poje, je odvisno od tiskalnika in materiala, zato pred vretenom in vozičkom natisni `test_navoja.step`
   (v istem materialu, vseh 6 kosov naenkrat). Matice privij na kos vretena. Izberi najtesnejšo, ki gre z roko
-  gladko čez ves navoj, prištej 0,05 mm (pravo vreteno je dolgo) in nastavi `thread_cl`. Nato znova zgradi
-  voziček. Mrtvi hod je pri 0,15 mm ~0,5 mm, pri 0,35 mm ~0,9 mm. Na X1-C je bila 20. 11. 2026 dobra
-  matica 0,15 mm, zato je `thread_cl` zdaj 0,15 mm.
+  gladko čez ves navoj, prištej 0,10 mm (voziček je 18 mm dolg, testna matica 12 mm, pravo vreteno je dolgo)
+  in nastavi `thread_cl`. Nato znova zgradi voziček. Mrtvi hod je pri 0,15 mm ~0,5 mm, pri 0,35 mm ~0,9 mm.
+  Na X1-C je bila 20. 11. 2026 testna matica 0,15 mm dobra, voziček s 0,15 mm pa se je na pravem vretenu
+  zatikal, zato je `thread_cl` zdaj 0,25 mm.
 - **Tisk vretena:** ~205 mm visoko, zato uporabi rob (brim) in 3–4 stene. Tako bo tudi navoj poln.
 
 ### Material za sestavo
@@ -194,7 +195,7 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `eye_z` | 190 mm | višina oči (os BPW21) nad ploščo |
 | `band_dz`, `crown_h` | 35 / 85 mm | trak nad očmi, teme nad trakom |
 | `travel` | 100 mm | hod sani iz obraza |
-| `screw_dz`, `knob_d`, `thread_cl` | 16 / 30 / 0,15 mm | vreteno: os pod polico, premer gumba, zračnost navoja v vozičku (preizkusi s `test_navoja`) |
+| `screw_dz`, `knob_d`, `thread_cl` | 16 / 30 / 0,25 mm | vreteno: os pod polico, premer gumba, zračnost navoja v vozičku (preizkusi s `test_navoja`) |
 | `dome_lip` | 3 mm | višina robov na polici, ki zataknejo kupolo |
 | `sled_pos` | 0 mm | prikazan položaj sani (samo za ogled) |
 | `bpw_gap`, `bpw_len`, `bpw_z` | 5 / 3,7 / 0,25 mm | BPW21: od roba tiskanine do prirobnice, od zadnje strani prirobnice do čela okna, os nad tiskanino |

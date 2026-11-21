@@ -69,7 +69,7 @@ PARAMS = [
     ('clamp_y', '72 mm', 'Sani: zacetek kanala za vijak vozicka pred osjo glave'),
     ('screw_dz', '16 mm', 'Vreteno: os pod spodnjo stranjo police'),
     ('knob_d', '30 mm', 'Vreteno: premer gumba zadaj'),
-    ('thread_cl', '0.15 mm', 'Vreteno: zracnost navoja v matici vozicka (tisk; test_navoja: 0.15 ok)'),
+    ('thread_cl', '0.25 mm', 'Vreteno: zracnost navoja v matici vozicka (tisk; test 0.15 ok, vozicek 18 mm pri 0.15 zatika)'),
     ('slide', '0.4 mm', 'Zracnost drsnih delov'),
     ('nose_w', '28 mm', 'Nos: sirina'),
     ('nose_up', '11 mm', 'Nos: visina pokrovcka nad osjo'),
