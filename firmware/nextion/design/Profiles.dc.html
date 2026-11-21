@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>ADF tester – profil maske</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 480px; height: 320px; overflow: hidden; background: #101418; font-family: 'Inter', sans-serif; color: #F0F4F8">
+<button type="button" aria-label="Nazaj" style="position: absolute; left: 8px; top: 4px; width: 56px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"></path></svg></button>
+<h1 style="position: absolute; left: 76px; top: 14px; width: 160px; height: 24px; margin: 0; font-size: 20px; line-height: 24px; font-weight: 600; color: #F0F4F8">Profil maske</h1>
+<sc-if value="{{preview}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 240px; top: 16px; width: 104px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 400; text-align: right; color: #A0A8B0">2 / 6</div></sc-if>
+<button type="button" aria-label="Prejšnja stran" style="position: absolute; left: 352px; top: 4px; width: 56px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.41,15.41L12,10.83L16.59,15.41L18,14L12,8L6,14L7.41,15.41Z"></path></svg></button>
+<button type="button" aria-label="Naslednja stran" style="position: absolute; left: 416px; top: 4px; width: 56px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z"></path></svg></button>
+<div style="position: absolute; left: 0px; top: 52px; width: 480px; height: 1px; background: #384450"></div>
+
+<!-- six rows: the Nextion buttons r0..r5 draw the profile name (font 1, three leading spaces) over these cards -->
+<div style="position: absolute; left: 8px; top: 57px; width: 464px; height: 40px; border-radius: 6px; background: {{rowBg}}"><sc-if value="{{preview}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 12px; top: 10px; width: 440px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap">optrel helix quattro</div></sc-if></div>
+<div style="position: absolute; left: 8px; top: 100px; width: 464px; height: 40px; border-radius: 6px; background: {{rowBg}}"><sc-if value="{{preview}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 12px; top: 10px; width: 440px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap">optrel helix CLT</div></sc-if></div>
+<div style="position: absolute; left: 8px; top: 143px; width: 464px; height: 40px; border-radius: 6px; background: {{rowBg}}"><sc-if value="{{preview}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 12px; top: 10px; width: 440px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F8A800; white-space: nowrap">iWeld FALCON 5.6</div></sc-if></div>
+<div style="position: absolute; left: 8px; top: 186px; width: 464px; height: 40px; border-radius: 6px; background: {{rowBg}}"><sc-if value="{{preview}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 12px; top: 10px; width: 440px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap">iWeld FANTOLIGHT DIGITAL 5.3</div></sc-if></div>
+<div style="position: absolute; left: 8px; top: 229px; width: 464px; height: 40px; border-radius: 6px; background: {{rowBg}}"><sc-if value="{{preview}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 12px; top: 10px; width: 440px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap">iWeld FANTOM 4.6+ DIGITAL</div></sc-if></div>
+<div style="position: absolute; left: 8px; top: 272px; width: 464px; height: 40px; border-radius: 6px; background: {{rowBg}}"><sc-if value="{{preview}}" hint-placeholder-val="{{true}}"><div style="position: absolute; left: 12px; top: 10px; width: 440px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap">iWeld FANTOMAT 5.3</div></sc-if></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["preview","normal","pressed"],"default":"preview"},"$preview":{"width":480,"height":320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.variant ?? 'preview';
+    return {
+      preview: v === 'preview',
+      btnBg: v === 'pressed' ? '#404C58' : '#283038',
+      rowBg: v === 'pressed' ? '#283038' : '#182028'
+    };
+  }
+}
+</script>
+</body>
+</html>

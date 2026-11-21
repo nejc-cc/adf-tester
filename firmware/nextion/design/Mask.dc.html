@@ -20,11 +20,13 @@ body{margin:0}
 
 <!-- profile: previous / name + data / next -->
 <button type="button" aria-label="Prejšnji profil" style="position: absolute; left: 8px; top: 60px; width: 56px; height: 72px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"></path></svg></button>
+<!-- the whole box is a hotspot (hList): a touch opens the profile list -->
 <div style="position: absolute; left: 72px; top: 58px; width: 336px; height: 76px; border-radius: 6px; background: #182028">
-<div style="position: absolute; left: 8px; top: 4px; width: 320px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">Profil</div>
+<div style="position: absolute; left: 8px; top: 4px; width: 296px; height: 14px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">Profil</div>
+<svg style="position: absolute; left: 308px; top: 28px" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#A0A8B0" d="M7,5H21V7H7V5M7,13V11H21V13H7M4,4.5A1.5,1.5 0 0,1 5.5,6A1.5,1.5 0 0,1 4,7.5A1.5,1.5 0 0,1 2.5,6A1.5,1.5 0 0,1 4,4.5M4,10.5A1.5,1.5 0 0,1 5.5,12A1.5,1.5 0 0,1 4,13.5A1.5,1.5 0 0,1 2.5,12A1.5,1.5 0 0,1 4,10.5M7,19V17H21V19H7M4,16.5A1.5,1.5 0 0,1 5.5,18A1.5,1.5 0 0,1 4,19.5A1.5,1.5 0 0,1 2.5,18A1.5,1.5 0 0,1 4,16.5Z"></path></svg>
 <sc-if value="{{preview}}" hint-placeholder-val="{{true}}">
-<div style="position: absolute; left: 8px; top: 20px; width: 320px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">optrel sphereX CLT</div>
-<div style="position: absolute; left: 8px; top: 42px; width: 320px; height: 28px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">ročno 4–12 · samodejno 5–12 · t_s ≤ 100 µs</div>
+<div style="position: absolute; left: 8px; top: 20px; width: 296px; height: 20px; font-size: 16px; line-height: 20px; font-weight: 500; color: #F0F4F8; white-space: nowrap; overflow: hidden">optrel sphereX CLT</div>
+<div style="position: absolute; left: 8px; top: 42px; width: 296px; height: 28px; font-size: 12px; line-height: 14px; font-weight: 500; color: #A0A8B0">ročno 4–12 · samodejno 5–12 · t_s ≤ 100 µs</div>
 </sc-if>
 </div>
 <button type="button" aria-label="Naslednji profil" style="position: absolute; left: 416px; top: 60px; width: 56px; height: 72px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: {{btnBg}}; color: #F0F4F8; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"></path></svg></button>

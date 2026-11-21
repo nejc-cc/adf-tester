@@ -38,6 +38,7 @@ Strani morajo biti v tem vrstnem redu, ker ESP32 uporablja njihove številke.
 | 3 | `wifi` | 6 `img/wifi_0.png` | 7 `img/wifi_1.png` | stanje WiFi in QR kodi (dostopna točka v `_1` vklopljena) |
 | 4 | `history` | 8 `img/history_0.png` | 9 `img/history_1.png` | zadnjih 5 meritev |
 | 5 | `mask` | 17 `img/mask_0.png` | 18 `img/mask_1.png` | profil maske, znano svetlo stanje, nastavljena stopnja |
+| 6 | `profiles` | 19 `img/profiles_0.png` | 20 `img/profiles_1.png` | seznam profilov mask, 6 na zaslon |
 
 Male slike (komponente Picture na strani `main`; ESP32 jim menja `pic`):
 
@@ -51,9 +52,11 @@ Male slike (komponente Picture na strani `main`; ESP32 jim menja `pic`):
 | 15 | `img/ic_ok.png` | t_s ustreza meji |
 | 16 | `img/ic_fail.png` | t_s ne ustreza meji |
 
-Slike uvozi v vrstnem redu ID 0–18 (ozadji strani `mask` sta za ikonami, da se ID-ji ostalih ne premaknejo).
+Slike uvozi v vrstnem redu ID 0–20 (ozadja strani `mask` in `profiles` so za ikonami, da se ID-ji ostalih ne
+premaknejo).
 Vsaka stran ima `sta = image` in `pic` iz tabele.
-Gumbi imajo `sta = crop image`, `picc` = ozadje strani, `picc2` = pritisnjeno, `txt` prazen.
+Gumbi imajo `sta = crop image`, `picc` = ozadje strani, `picc2` = pritisnjeno, `txt` prazen (razen vrstic
+`r0`–`r5` na strani `profiles`, kjer ESP32 piše ime profila).
 Preklopniki (dual-state) imajo `picc0` = ozadje, `picc1` = pritisnjeno.
 
 ## Pisave
@@ -317,8 +320,8 @@ spremembe veljajo takoj za naslednje meritve.
 | Button | 1 | `bBack` | local | crop image | – | 17 / 18 | – | – | – | – | – | – | 8 | 4 | 56 | 44 | ✓ |
 | Button | 2 | `bPrev` | local | crop image | – | 17 / 18 | – | – | – | – | – | – | 8 | 60 | 56 | 72 | ✓ |
 | Button | 3 | `bNext` | local | crop image | – | 17 / 18 | – | – | – | – | – | – | 416 | 60 | 56 | 72 | ✓ |
-| Text | 4 | `tProf` | local | solid color | 1 | – | 6405 | 63423 | Left | Center | 48 | False | 80 | 78 | 320 | 20 | – |
-| Text | 5 | `tInfo` | local | solid color | 2 | – | 6405 | 42326 | Left | Up | 80 | True | 80 | 100 | 320 | 28 | – |
+| Text | 4 | `tProf` | local | solid color | 1 | – | 6405 | 63423 | Left | Center | 48 | False | 80 | 78 | 296 | 20 | – |
+| Text | 5 | `tInfo` | local | solid color | 2 | – | 6405 | 42326 | Left | Up | 80 | True | 80 | 100 | 296 | 28 | – |
 | Button | 6 | `bLightDn` | local | crop image | – | 17 / 18 | – | – | – | – | – | – | 296 | 146 | 48 | 44 | ✓ |
 | Text | 7 | `tLight` | local | solid color | 0 | – | 8518 | 63423 | Center | Center | 8 | False | 354 | 152 | 60 | 32 | – |
 | Button | 8 | `bLightUp` | local | crop image | – | 17 / 18 | – | – | – | – | – | – | 420 | 146 | 48 | 44 | ✓ |
@@ -326,11 +329,30 @@ spremembe veljajo takoj za naslednje meritve.
 | Text | 10 | `tShade` | local | solid color | 0 | – | 8518 | 63423 | Center | Center | 8 | False | 354 | 210 | 60 | 32 | – |
 | Button | 11 | `bShadeUp` | local | crop image | – | 17 / 18 | – | – | – | – | – | – | 420 | 204 | 48 | 44 | ✓ |
 | Button | 12 | `bClear` | local | crop image | – | 17 / 18 | – | – | – | – | – | – | 8 | 270 | 228 | 44 | ✓ |
+| Hotspot | 13 | `hList` | local | – | – | – | – | – | – | – | – | – | 72 | 58 | 336 | 76 | ✓ |
 
+- `hList` (cel okvir s profilom, ikona seznama desno) odpre stran `profiles`. Je zadnja komponenta, da leži nad
+  `tProf` in `tInfo`.
 - `bPrev` / `bNext` krožita po shranjenih profilih in »brez profila«; profil prepiše proizvajalca, model, artikel,
   svetlo stanje in mejo t_s, serijska številka in opomba ostaneta.
 - Svetlo stanje: –, 1,5, 1,7, 2,0, 2,5 … 5,0 (– = iz kalibracije). Nastavljena stopnja: –, 3 … 14 po 0,5.
 - `bClear` pobriše vse podatke o maski.
+
+## Stran 6 `profiles`
+
+Odpre jo `hList` na strani `mask`. Prvi vnos je »brez profila«, nato shranjeni profili v vrstnem redu iz
+`/cfg/profiles.json`; zaslon se odpre na strani, kjer je trenutna maska, njeno vrstico ESP32 obarva s poudarkom.
+
+| Tip | ID | objname | vscope | sta | font | picc | bco | pco | xcen | ycen | txt_maxl | isbr | x | y | w | h | Send ID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Button | 1 | `bBack` | local | crop image | – | 19 / 20 | – | – | – | – | – | – | 8 | 4 | 56 | 44 | ✓ |
+| Button | 2 | `bUp` | local | crop image | – | 19 / 20 | – | – | – | – | – | – | 352 | 4 | 56 | 44 | ✓ |
+| Button | 3 | `bDn` | local | crop image | – | 19 / 20 | – | – | – | – | – | – | 416 | 4 | 56 | 44 | ✓ |
+| Text | 4 | `tPage` | local | solid color | 2 | – | 4259 | 42326 | Right | Center | 12 | False | 240 | 16 | 104 | 20 | – |
+| Button | 5–10 | `r0`–`r5` | local | crop image | 1 | 19 / 20 | – | 63423 | Left | Center | 60 | False | 8 | 57 + 43·i | 464 | 40 | ✓ |
+
+- Vrstica izbere profil (kot `bPrev`/`bNext`) in se vrne na stran `mask`; `bBack` se vrne brez spremembe.
+- Gumb nima odmika besedila, zato ESP32 pred ime doda tri presledke. Prazne vrstice na zadnjem zaslonu ne naredijo nič.
 
 ## Paleta
 

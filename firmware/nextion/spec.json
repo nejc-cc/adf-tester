@@ -6,7 +6,7 @@
     "img/main_0.png", "img/main_1.png", "img/settings_0.png", "img/settings_1.png", "img/numpad_0.png", "img/numpad_1.png",
     "img/wifi_0.png", "img/wifi_1.png", "img/history_0.png", "img/history_1.png",
     "img/ic_wifi.png", "img/ic_ap.png", "img/ic_wifioff.png", "img/ic_pico.png", "img/ic_picooff.png", "img/ic_ok.png", "img/ic_fail.png",
-    "img/mask_0.png", "img/mask_1.png"
+    "img/mask_0.png", "img/mask_1.png", "img/profiles_0.png", "img/profiles_1.png"
   ],
   "fonts": ["inter_medium_24.zi", "inter_medium_16.zi", "inter_16.zi", "inter_40_stevilke.zi"],
   "program_s": [
@@ -145,15 +145,31 @@
         {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
         {"type": "button", "name": "bPrev", "x": 8, "y": 60, "w": 56, "h": 72, "picc": 17, "picc2": 18, "send_id": "release"},
         {"type": "button", "name": "bNext", "x": 416, "y": 60, "w": 56, "h": 72, "picc": 17, "picc2": 18, "send_id": "release"},
-        {"type": "text", "name": "tProf", "x": 80, "y": 78, "w": 320, "h": 20, "bco": 6405, "txt_maxl": 48},
-        {"type": "text", "name": "tInfo", "x": 80, "y": 100, "w": 320, "h": 28, "font": 2, "bco": 6405, "pco": 42326, "ycen": "up", "isbr": true, "txt_maxl": 80},
+        {"type": "text", "name": "tProf", "x": 80, "y": 78, "w": 296, "h": 20, "bco": 6405, "txt_maxl": 48},
+        {"type": "text", "name": "tInfo", "x": 80, "y": 100, "w": 296, "h": 28, "font": 2, "bco": 6405, "pco": 42326, "ycen": "up", "isbr": true, "txt_maxl": 80},
         {"type": "button", "name": "bLightDn", "x": 296, "y": 146, "w": 48, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
         {"type": "text", "name": "tLight", "x": 354, "y": 152, "w": 60, "h": 32, "font": 0, "bco": 8518, "xcen": "center", "txt_maxl": 8},
         {"type": "button", "name": "bLightUp", "x": 420, "y": 146, "w": 48, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
         {"type": "button", "name": "bShadeDn", "x": 296, "y": 204, "w": 48, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
         {"type": "text", "name": "tShade", "x": 354, "y": 210, "w": 60, "h": 32, "font": 0, "bco": 8518, "xcen": "center", "txt_maxl": 8},
         {"type": "button", "name": "bShadeUp", "x": 420, "y": 204, "w": 48, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
-        {"type": "button", "name": "bClear", "x": 8, "y": 270, "w": 228, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"}
+        {"type": "button", "name": "bClear", "x": 8, "y": 270, "w": 228, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
+        {"type": "hotspot", "name": "hList", "x": 72, "y": 58, "w": 336, "h": 76, "send_id": "release"}
+      ]
+    },
+    {
+      "name": "profiles", "atts": {"pic": 19},
+      "components": [
+        {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 19, "picc2": 20, "send_id": "release"},
+        {"type": "button", "name": "bUp", "x": 352, "y": 4, "w": 56, "h": 44, "picc": 19, "picc2": 20, "send_id": "release"},
+        {"type": "button", "name": "bDn", "x": 416, "y": 4, "w": 56, "h": 44, "picc": 19, "picc2": 20, "send_id": "release"},
+        {"type": "text", "name": "tPage", "x": 240, "y": 16, "w": 104, "h": 20, "font": 2, "pco": 42326, "xcen": "right", "txt_maxl": 12},
+        {"type": "button", "name": "r0", "x": 8, "y": 57, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"},
+        {"type": "button", "name": "r1", "x": 8, "y": 100, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"},
+        {"type": "button", "name": "r2", "x": 8, "y": 143, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"},
+        {"type": "button", "name": "r3", "x": 8, "y": 186, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"},
+        {"type": "button", "name": "r4", "x": 8, "y": 229, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"},
+        {"type": "button", "name": "r5", "x": 8, "y": 272, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"}
       ]
     }
   ]
