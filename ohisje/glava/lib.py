@@ -98,7 +98,7 @@ PARAMS = [
     ('wl_b', '14 mm', 'Bela LED: ploscica (visina)'),
     ('wl_t', '1.6 mm', 'Bela LED: debelina ploscice'),
     ('wl_body', '9 mm', 'Bela LED: premer lece'),
-    ('tube_l', '25 mm', 'Bela LED: dolzina cevke pred ploscico'),
+    ('tube_l', '45 mm', 'Bela LED: dolzina cevke pred ploscico (globoke maske, npr. Optrel Panoramaxx)'),
     ('tube_od', '16 mm', 'Bela LED: zunanji premer cevke'),
     ('tube_id', '10.5 mm', 'Bela LED: notranji premer cevke'),
     ('ir_dx', '32.5 mm', 'IR LED: razmik'),

@@ -1,11 +1,13 @@
 """LED plate in front of the helmet. The white LED board (13 x 14 mm) sits in a pocket at the back, its lens looks
-through a tube (Ø16, 25 mm) that ends with a foam ring on the outer ADF lens, so the white light reaches only the
-viewing window, not the arc sensors. The two IR LEDs (5 mm, 32.5 mm apart) go in from the back (flange in a
-counterbore) and point straight at the cassette, past the tube; their holes open in a 3.5 mm chamfer at the front
-for a wider beam. The white LED cover is held by 2 x M3 x 10 on a
-diagonal into heat-set inserts in the back of the plate. A tab on the left side takes the M3 x 20 through the slot
-of the stand post (height) into a horizontal insert; a rib on the tab above and below the insert rides in the same
-slot and keeps the plate vertical (parallel to the post, square to the BPW21 axis).
+through a tube (Ø16, 45 mm) that ends with a foam ring on the outer ADF lens, so the white light reaches only the
+viewing window, not the arc sensors. The tube is long so that the plate stays in front of the shell even on helmets
+whose lens sits deep in the shell (the Optrel Panoramaxx needed 15 mm more than the first 25 mm tube). The two IR
+LEDs (5 mm, 32.5 mm apart) go in from the back (flange in a counterbore) and point straight at the cassette, past
+the tube; their holes open in a 3.5 mm chamfer at the front for a wider beam. The white LED cover is held by
+2 x M3 x 10 on a diagonal into heat-set inserts in the back of the plate. The two free corners are rounded R20.
+A tab on the left side takes the M3 x 20 through the slot of the stand post (height) into a horizontal insert; a rib
+on the tab above and below the insert rides in the same slot and keeps the plate vertical (parallel to the post,
+square to the BPW21 axis).
 Printed with the back face on the bed and no supports: the ceiling of the LED pocket is a 45 deg cone into the
 tube bore (only its corners are short bridges), the cable channel has a 45 deg roof, the IR counterbores a 45 deg
 step and the tab insert hole is a teardrop."""
@@ -130,6 +132,18 @@ def build():
     ci = comp.features.chamferFeatures.createInput2()
     ci.chamferEdgeSets.addEqualDistanceChamferEdgeSet(coll, VI('3.5 mm'), True)
     comp.features.chamferFeatures.add(ci).name = 'Posneti IR LED'
+
+    # R20 on the two free corners of the plate (right, away from the post), so they are not sharp (the user's change,
+    # 2026-11-22); clear of the cover inserts, the cover and the IR LED flange
+    xr, zt, zb = ev('lp_w') / 2, z0 + ev('lp_h') / 2, z0 - ev('lp_h') / 2
+    edges = [e for e in body.edges if e.geometry.curveType == adsk.core.Curve3DTypes.Line3DCurveType
+             and abs(e.startVertex.geometry.x - e.endVertex.geometry.x) < 1e-6
+             and abs(e.startVertex.geometry.z - e.endVertex.geometry.z) < 1e-6
+             and abs(e.startVertex.geometry.x * 10 - xr) < 1e-3
+             and min(abs(e.startVertex.geometry.z * 10 - zt), abs(e.startVertex.geometry.z * 10 - zb)) < 1e-3]
+    if len(edges) != 2:
+        raise RuntimeError('plate corner edges: found %d' % len(edges))
+    fillet_edges(comp, edges, '20 mm', 'Zaobljena vogala')
 
     for sk in comp.sketches:
         sk.isLightBulbOn = False

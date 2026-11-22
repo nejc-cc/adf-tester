@@ -14,7 +14,8 @@ na višini oči, pred masko pa stoji stojalo s ploščico LED. Prejšnja različ
   na glavi, zato ga dosežeš tudi z nataknjeno masko.
 - **Ploščica LED** stoji pred masko na **stojalu**:
   - bela LED sveti skozi cevko (Ø16 mm), ki se s peno dotakne zunanje leče, zato pride svetloba samo skozi
-    vidno okno, ne na senzorje ADF;
+    vidno okno, ne na senzorje ADF. Cevka je dolga 45 mm, da ploščica ostane pred lupino tudi pri maskah, kjer
+    je leča globoko v lupini (Optrel Panoramaxx);
   - IR LED (32,5 mm narazen) svetita naravnost v kaseto mimo cevke.
 - Ker sta obe strani okna zatesnjeni, škatla ni potrebna. Če firmware javi svetlobo okolice, zatesni utora
   nožic BPW21 (glej Sestava, korak 6) ali čez vse pokrij črno krpo.
@@ -37,7 +38,7 @@ Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V sli
 | Vreteno | `vreteno.step` | pokonci, gumb na mizi, z robom (brim) | trapezni navoj TR16×4 **levi**, rukavec Ø10 spredaj, utor za zatič (sprednja stena pod 45°, da ni previsa), narebren gumb Ø30 |
 | Voziček | `vozicek.step` | sprednje čelo na mizi (navoj pokonci) | matica vretena, stolpič skozi polico z luknjo za vijak in utorom za matico s strani |
 | Zatič | `zatic.step` | ravno | ploščica 2 mm z ravnimi kraki (vilice), drži vreteno v bloku |
-| Ploščica LED | `ploscica_led.step` | obrni (zadnja stran na mizo), **brez podpor** (glej spodaj) | žep za belo LED, cevka, luknji za IR LED (spredaj posneti 3,5 mm za širši snop), 2 vložka za pokrovček zadaj (po diagonali), jeziček z vodoravnim vložkom za steber in rebrom, ki v reži stebra drži ploščico navpično |
+| Ploščica LED | `ploscica_led.step` | obrni (zadnja stran na mizo), **brez podpor** (glej spodaj) | zaobljena prosta vogala (R20), žep za belo LED, cevka (45 mm), luknji za IR LED (spredaj posneti 3,5 mm za širši snop), 2 vložka za pokrovček zadaj (po diagonali), jeziček z vodoravnim vložkom za steber in rebrom, ki v reži stebra drži ploščico navpično |
 | Pokrovček LED | `pokrovcek_led.step` | ravno | 4 mm, nosi belo LED, 2 luknji po diagonali |
 | Stojalo LED | `stojalo_led.step` | pokonci, z robom (brim) | noga z rezama (±40 mm naprej-nazaj), steber z režo (±25 mm po višini; reža je 10 mm daljša na vsakem koncu, da v njej drsi rebro ploščice) |
 | Nextion spredaj | `nextion_spredaj.step` | obrni (čelo na mizo) | okno nad aktivnim poljem, 4 stebrički do stranskih sten s **kratkimi** vložki (3 mm) |
@@ -203,7 +204,7 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `notch_up`, `notch_ch` | 28 / 10 mm | izrez v obrazu nad očmi (za kable na konektorjih) in posneta zgornja vogala |
 | `ring_t`, `ring_up` | 3 / 18 mm | obroč v kupoli: odebelitev stene in koliko sega nad trak |
 | `crown_z0`, `crown_slope` | 20 mm / 35° | streha pod polnim temenom: začetek nad trakom in nagib od vodoravne |
-| `tube_l`, `tube_od`, `tube_id` | 25 / 16 / 10,5 mm | cevka bele LED |
+| `tube_l`, `tube_od`, `tube_id` | 45 / 16 / 10,5 mm | cevka bele LED (25 mm je bilo za Panoramaxx 15 mm prekratko) |
 | `ir_dx` | 32,5 mm | razmik IR LED |
 | `led_y`, `led_dz` | 235 / 0 mm | prikazan položaj ploščice LED pred osjo glave in nad očmi |
 | `post_adj`, `sfoot_slot` | 25 / 80 mm | nastavitev stojala po višini (±) in dolžina rež v nogi |
