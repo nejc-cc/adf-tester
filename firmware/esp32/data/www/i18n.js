@@ -10,6 +10,7 @@ try { lang = localStorage.getItem('adf-lang') === 'en' ? 'en' : 'sl'; } catch { 
 const EN = {
   // tabs, header
   'povezujem …': 'connecting …', 'Meritev': 'Measurement', 'Zgodovina': 'History', 'Nastavitve': 'Settings',
+  'Navodila': 'Instructions', 'Postavitev, pogled od zgoraj': 'Set-up, seen from above',
   'ni povezave, ponovno povezujem …': 'no connection, reconnecting …', 'Pico se ne odziva': 'Pico not responding',
   'okolica': 'ambient', 'Svetla tema': 'Light theme', 'Temna tema': 'Dark theme',
   'Samodejno (po sistemu)': 'Automatic (system)',
@@ -44,8 +45,8 @@ const EN = {
   'Statusne LED': 'Status LEDs', 'LED na modulih': 'Module LEDs',
   'Ugasni LED na ESP32 in Picu med meritvami in v živem pogledu': 'Turn the ESP32 and Pico LEDs off during tests and the live view',
   'Svetloba in kalibracija': 'Light and calibration',
-  'Kalibracija izmeri belo LED brez maske v nosilcu. Brez nje so časi pravilni, stopnja DIN pa je le relativna.':
-    'Calibration measures the white LED without a helmet in the holder. Without it the times are correct, the shade number is only relative.',
+  'Kalibracija izmeri belo LED brez maske. Potrebna je samo za absolutno svetlo stanje; časi in temno stanje maske z vpisanim svetlim stanjem so pravilni tudi brez nje. Postopek je v Navodilih.':
+    'Calibration measures the white LED without a helmet. It is needed only for the absolute light state; the times and the dark state of a helmet with a known light state are right without it. See Instructions for the procedure.',
   'Izmeri svetlobo': 'Measure light', 'Kalibriraj (brez maske)': 'Calibrate (no helmet)', 'Senzor v živo': 'Live sensor',
   'Začni': 'Start', 'Ustavi': 'Stop', 'Bela LED': 'White LED', 'Obseg': 'Range', 'Ničla': 'Zero', 'Referenca': 'Reference',
   'Log. os': 'Log axis', 'Ime omrežja': 'Network name', 'Geslo': 'Password', 'Pokaži geslo': 'Show password',
@@ -111,7 +112,7 @@ const EN = {
 
 // Pico error codes; the Pico's own message (Slovenian) stays for unknown codes
 const ERR_EN = {
-  ambient: 'Ambient light reaches the sensor: close the holder.',
+  ambient: 'Ambient light reaches the sensor: rest the nose and the tube on the helmet lenses or cover with a black cloth.',
   too_bright: 'Too much light: lower the white LED current (RV1).',
   too_dark: 'Too little light: the helmet may still be dark (longer wait after the LED turns on) or the white LED is too weak (RV1).',
   no_dark: 'The helmet did not darken: aim the IR LEDs at its sensors or raise the IR current.',

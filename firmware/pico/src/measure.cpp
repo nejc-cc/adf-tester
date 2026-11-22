@@ -50,7 +50,7 @@ bool prepare(Prep& p) {
     p.z.hi[g] = adc_avg(2, 128);
   }
   if (p.z.hi[0] > 3000.0f) {
-    out::error("ambient", "Svetloba okolice doseže senzor: zapri nosilec.");
+    out::error("ambient", "Svetloba okolice doseže senzor: nos in cevko prisloni na leči maske ali pokrij s črno krpo.");
     return false;
   }
   p.ntc = ntc_celsius();

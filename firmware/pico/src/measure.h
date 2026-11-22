@@ -3,7 +3,7 @@
 
 // All sequences report through proto (events) and leave IR off, white LED off.
 void measure_light();      // {"ev":"light"}
-void measure_calibrate();  // reference without a filter in the holder
+void measure_calibrate();  // reference without a helmet, sensor at the distance it has with the helmet
 void measure_darken();     // darkening, cfg.reps repetitions
 void measure_open();       // opening after the IR stops
 void measure_cycle();      // darkening and opening in every repetition (curves of the opening: "part":"open")

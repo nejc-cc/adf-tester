@@ -13,10 +13,11 @@ Ukaze za Pico pošiljaš v USB terminalu (115200), npr. `pio device monitor -d f
 - `{"cmd":"status"}`: brez NTC je `ntc_c` `null`, z NTC sobna temperatura.
 
 ## 3. Svetloba in obseg TIA
-- Bela LED priklopljena, maske še ni v nosilcu.
+- Bela LED priklopljena, maske še ni na glavi.
 - `{"cmd":"light"}` vrne fototok in obseg. TP1 (TIA) pri tem kaže 0,1–2,8 V.
 - Če je fototok izven 30–1000 µA, nastavi RV1 (pri `too_bright` zmanjšaj tok, pri `too_dark` ga povečaj).
-- `{"cmd":"calibrate"}` shrani referenco brez maske (potrebna za absolutni DIN).
+- `{"cmd":"calibrate"}` shrani referenco brez maske (potrebna samo za absolutno svetlo stanje in maske brez vpisanega
+  svetlega stanja; razdalja mora biti enaka kot z masko, glej zavihek Navodila v spletnem vmesniku).
 - Spletni vmesnik, **Nastavitve → Senzor v živo**: ko vklopiš belo LED, mora vrednost narasti (SIG_LO nad VBIAS).
   Če oba kanala padeta na ~20 kod, je BPW21 obrnjena (pri BPW21-O je jeziček anoda, katoda gre v pad `K`).
 
@@ -26,7 +27,7 @@ Ukaze za Pico pošiljaš v USB terminalu (115200), npr. `pio device monitor -d f
 - `{"cmd":"config","mod_hz":1000}`: med zajemom pravokotni signal 1 kHz.
 
 ## 5. Maska
-- Maska v nosilcu, IR proti njenim senzorjem.
+- Maska na glavi, pena nosu na notranji leči, pena cevke na zunanji leči (IR LED tako svetita v njene senzorje).
 - `{"cmd":"darken"}` vrne `curve` vrstice in `result` z `t3x`, `ts`, `d_od`.
 - Če maska zatemni že ob vklopu bele LED (njeni senzorji vidijo LED), mora biti čakanje po vklopu (`settle_ms`,
   privzeto 1500 ms) daljše od zakasnitve maske, sicer meritev javi `too_dark`. V živem pogledu se vidi, koliko časa

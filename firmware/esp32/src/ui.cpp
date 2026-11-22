@@ -67,7 +67,7 @@ void show_mode() { nex.text("tMode", MODE_NAME[mode]); }
 // Pico errors whose message is wider than tStat (292 px, font 1); the web page shows the full message
 const char* short_error(const char* code) {
   static const struct { const char* code; const char* text; } T[] = {
-      {"ambient", "Svetloba okolice: zapri nosilec."},
+      {"ambient", "Svetloba okolice: pokrij s krpo."},
       {"too_bright", "Preveč svetlobe: zmanjšaj tok (RV1)."},
       {"too_dark", "Premalo svetlobe: maska temna ali LED?"},
       {"no_dark", "Maska ni zatemnila: preveri IR."},

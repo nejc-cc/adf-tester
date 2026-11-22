@@ -33,7 +33,7 @@ struct Config : ConfigV2 {
 
 struct Calib {
   bool valid = false;
-  float iopen_na = 0;  // photocurrent with the white LED and no filter in the holder
+  float iopen_na = 0;  // photocurrent with the white LED and no helmet on the head
 };
 
 extern Config cfg;

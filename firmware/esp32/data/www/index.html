@@ -22,6 +22,7 @@
   <button role="tab" data-tab="meas" aria-selected="true">Meritev</button>
   <button role="tab" data-tab="hist" aria-selected="false">Zgodovina</button>
   <button role="tab" data-tab="set" aria-selected="false">Nastavitve</button>
+  <button role="tab" data-tab="guide" aria-selected="false">Navodila</button>
 </nav>
 <main>
   <section id="tab-meas">
@@ -101,7 +102,7 @@
       <p>τ is the luminous transmittance (V(λ) weighted; the BPW21 has such a filter). One shade is a factor of ~2.7 in
         transmittance, three shades a factor of 10. ΔDIN between the light and dark state is 7/3 · log10(τ₁/τ₂) and does not
         depend on the distance between LED and sensor. An absolute shade needs a reference: the helmet's known light state
-        (profile, marked *) or a calibration without the helmet in an unchanged set-up.</p>
+        (profile, marked *) or a calibration without the helmet at the same distance as with it (see Instructions).</p>
       <h3>Verdict</h3>
       <p>t_s passes when it is below the manufacturer's limit (helmet profile) or the limit set on the display. The shade
         passes when the measured dark state is within ±0.5 of the shade set on the helmet (transmittance limits of
@@ -130,7 +131,7 @@
       <p>τ je svetlobna prepustnost (utežena z V(λ), BPW21 ima tak filter). Ena stopnja je faktor ~2,7 v prepustnosti,
         tri stopnje faktor 10. ΔDIN med svetlim in temnim stanjem je 7/3 · log10(τ₁/τ₂) in ni odvisen od razdalje med LED in
         senzorjem. Absolutni DIN potrebuje izhodišče: vpisano svetlo stanje maske (profil, oznaka *) ali kalibracijo brez
-        maske pri nespremenjeni postavitvi.</p>
+        maske na isti razdalji kot z masko (glej Navodila).</p>
       <h3>Ocena</h3>
       <p>t_s ustreza, če je pod mejo proizvajalca (profil maske) ali mejo z zaslona. Stopnja ustreza, če je izmerjeno temno
         stanje v pasu ±0,5 DIN okoli stopnje, nastavljene na maski (meje prepustnosti po EN 169 / EN 379). Pri tem mora biti
@@ -190,7 +191,7 @@
     <div class="form">
       <fieldset>
         <legend>Svetloba in kalibracija</legend>
-        <p class="note">Kalibracija izmeri belo LED brez maske v nosilcu. Brez nje so časi pravilni, stopnja DIN pa je le relativna.</p>
+        <p class="note">Kalibracija izmeri belo LED brez maske. Potrebna je samo za absolutno svetlo stanje; časi in temno stanje maske z vpisanim svetlim stanjem so pravilni tudi brez nje. Postopek je v Navodilih.</p>
         <div class="row">
           <button data-cmd="light">Izmeri svetlobo</button>
           <button data-cmd="calibrate">Kalibriraj (brez maske)</button>
@@ -254,6 +255,261 @@
         <progress id="fwprog" max="1" value="0" hidden></progress>
         <p class="note" id="fwstate" role="status"></p>
       </fieldset>
+    </div>
+  </section>
+
+  <section id="tab-guide" hidden>
+    <div class="guide">
+      <div data-lang="sl"><h3>1. Postavitev maske</h3></div>
+      <div data-lang="en" hidden><h3>1. Setting up the helmet</h3></div>
+      <figure class="setup">
+        <svg viewBox="0 0 372 146" role="img" aria-label="Postavitev, pogled od zgoraj">
+          <ellipse class="su-head" cx="255" cy="80" rx="95" ry="62"/>
+          <line class="su-hid" x1="164" y1="80" x2="352" y2="80"/>
+          <rect class="su-glass" x="160" y="72" width="90" height="16"/>
+          <rect class="su-part" x="352" y="62" width="10" height="36" rx="2"/>
+          <rect class="su-part" x="132" y="66" width="28" height="28" rx="2"/>
+          <rect class="su-foam" x="127" y="68" width="5" height="24"/>
+          <rect class="su-sens" x="132" y="75" width="4" height="10"/>
+          <rect class="su-glass" x="91" y="22" width="3" height="116"/>
+          <rect class="su-dark" x="100" y="30" width="18" height="100"/>
+          <rect class="su-sens" x="97" y="41" width="3" height="8"/>
+          <rect class="su-sens" x="97" y="111" width="3" height="8"/>
+          <rect class="su-glass" x="124" y="22" width="3" height="116"/>
+          <rect class="su-part" x="14" y="24" width="10" height="112"/>
+          <rect class="su-glass" x="24" y="69" width="62" height="22"/>
+          <rect class="su-bore" x="24" y="74" width="62" height="12"/>
+          <rect class="su-foam" x="86" y="69" width="5" height="22"/>
+          <rect class="su-part" x="16" y="74" width="6" height="12"/>
+          <rect class="su-ir" x="24" y="41" width="6" height="8"/>
+          <rect class="su-ir" x="24" y="111" width="6" height="8"/>
+          <path class="su-irb" d="M30 45H97M30 115H97"/>
+          <path class="su-wl" d="M22 80H132"/>
+          <path class="su-lead" d="M19 18V24M88 18V69M109 18V30M146 18V66M205 18V72M357 18V62"/>
+          <g class="su-num">
+            <circle cx="19" cy="10" r="8"/><text x="19" y="10">1</text>
+            <circle cx="88" cy="10" r="8"/><text x="88" y="10">2</text>
+            <circle cx="109" cy="10" r="8"/><text x="109" y="10">3</text>
+            <circle cx="146" cy="10" r="8"/><text x="146" y="10">4</text>
+            <circle cx="205" cy="10" r="8"/><text x="205" y="10">5</text>
+            <circle cx="357" cy="10" r="8"/><text x="357" y="10">6</text>
+          </g>
+        </svg>
+      </figure>
+
+      <div data-lang="sl">
+        <ol class="parts">
+          <li>Ploščica LED na stojalu. Bela LED sveti skozi cevko (polna črta), IR LED v senzorje maske (črtkani črti).</li>
+          <li>Pena na koncu cevke se dotika zunanje leče.</li>
+          <li>Okno maske: zunanja leča, kaseta ADF s senzorji, notranja leča.</li>
+          <li>Nos s senzorjem BPW21; njegova pena se rahlo dotika notranje leče.</li>
+          <li>Sani s tiskanino, premika jih vreteno pod polico.</li>
+          <li>Gumb vretena zadaj na glavi.</li>
+        </ol>
+        <p class="lead">Postopek</p>
+        <ol>
+          <li>Gumb zadaj vrti v nasprotni smeri urinega kazalca (gledano od zadaj), da umakneš nos.</li>
+          <li>Masko z dvignjenim vizirjem natakni na glavo, zategni trak in spusti vizir.</li>
+          <li>Gumb vrti v smeri urinega kazalca, dokler se pena nosu rahlo ne dotakne notranje leče. En obrat je 4 mm,
+            sani ostanejo na mestu brez zaklepa.</li>
+          <li>Stojalo potisni k maski, da se pena na cevki dotakne zunanje leče. Ploščica naj bo pravokotna na os, cevka
+            pa na višini senzorja.</li>
+          <li>Med meritvijo se stojala in maske ne dotikaj.</li>
+        </ol>
+        <p>Zakaj cevka na leči: IR LED so tako pri vsaki maski enako daleč od njenih senzorjev, bela svetloba gre samo skozi
+          okno, svetloba iz prostora pa ne pride do senzorja. Če stojalo stoji odmaknjeno, je IR na senzorjih maske šibkejši:
+          prag pride višji, lahko se podaljša tudi t_s.</p>
+
+        <h3>2. Na maski</h3>
+        <ul>
+          <li>Način varjenja (ne brušenje), maska vklopljena.</li>
+          <li>Samodejna stopnja (ShadeTronic, »auto«) izklopljena. Ročno nastavljeno stopnjo vpiši pri podatkih o maski.</li>
+          <li>Občutljivost in zakasnitev odpiranja vplivata na prag in odpiranje: zapiši ju v opombo, da bodo meritve
+            primerljive.</li>
+          <li>Meja t_s proizvajalca velja pri 23 °C. Hladna maska preklaplja počasneje, zato naj ima pred meritvijo sobno
+            temperaturo.</li>
+        </ul>
+
+        <h3>3. Podatki o maski (zavihek Meritev, okvir Maska)</h3>
+        <ul>
+          <li>Izberi profil: izpolni proizvajalca, model, številko artikla, svetlo stanje in mejo t_s. Profil lahko izbereš
+            tudi na zaslonu.</li>
+          <li>Vpiši serijsko številko (po njej Zapisnik maske združi meritve iste maske) in nastavljeno stopnjo (brez nje
+            temno stanje ni ocenjeno).</li>
+          <li>Maska brez profila: svetlo stanje je prva številka oznake na kaseti (npr. 4 pri 4/9-13), mejo t_s vzemi iz
+            podatkov proizvajalca. Brez svetlega stanja je temno stanje ocenjeno iz kalibracije. S »Shrani kot profil« jo
+            shraniš za naslednjič.</li>
+          <li>Podatki se shranijo sami in veljajo za naslednje meritve. Pod obrazcem so podatki profila in opozorila (npr.
+            stopnja zunaj ročnega območja).</li>
+        </ul>
+
+        <h3>4. Meritev</h3>
+        <ul>
+          <li><b>Zatemnitev</b>: t_s, začetek zatemnitve in temno stanje. Število ponovitev nastaviš v Nastavitvah (1–16);
+            več ponovitev da povprečje in raztros.</li>
+          <li><b>Zatemnitev + odpiranje</b>: v vsaki ponovitvi zatemnitev in odpiranje. Za pregled maske je najboljša, ker
+            pokaže tudi posamezen počasen ali izpuščen preklop.</li>
+          <li><b>Odpiranje</b>: čas od izklopa IR do odprtja; odvisen je od zakasnitve na maski. »Zajem po izklopu IR« naj
+            bo daljši od te zakasnitve.</li>
+          <li><b>Prag občutljivosti</b>: najmanjši tok IR, pri katerem maska še zatemni. Primerjaj ga samo pri enaki
+            postavitvi stojala in enaki občutljivosti na maski.</li>
+        </ul>
+        <p>Meritev začneš z gumbi na zavihku Meritev, na zaslonu ali s tipko START na testerju (kaj sproži, izbereš v
+          Nastavitvah). Tester najprej prižge belo LED in počaka (privzeto 1,5 s), ker lahko vklop LED masko sproži; med
+          ponovitvami počaka, da se maska spet odpre. »Prekini« meritev ustavi.</p>
+
+        <h3>5. Rezultati</h3>
+        <ul>
+          <li>Povzetek in <b>Primerjava z zahtevami</b>: skupna ocena šteje t_s in temno stanje, svetlo stanje in
+            zakasnitev odpiranja sta samo informativna.</li>
+          <li>Graf (DIN ali optična gostota), tabela <b>Ponovitve</b> in vrstica <b>Odstopanja</b>.</li>
+          <li>Izvoz v CSV, XLSX ali PDF; <b>Zapisnik maske</b> združi zadnjo zatemnitev, odpiranje in prag iste maske.</li>
+          <li>Napačne podatke o maski popraviš s <b>Popravi podatke o maski</b>; meritev se ponovno oceni.</li>
+        </ul>
+
+        <h3>6. Kalibracija (samo za absolutno svetlo stanje)</h3>
+        <p>Za t_s, temno stanje in odpiranje kalibracija ni potrebna, če ima maska vpisano svetlo stanje (vsi profili ga
+          imajo). To so razmerja znotraj iste meritve, zato razdalja med LED in senzorjem nanje ne vpliva.</p>
+        <p>Potrebna je, ko želiš izmeriti svetlo stanje ali meriš masko brez znanega svetlega stanja. Takrat mora biti
+          razdalja med cevko in nosom enaka kot z masko: 1 mm razlike je ~0,04 DIN.</p>
+        <ol>
+          <li>Masko postavi kot zgoraj. Lego noge stojala označi.</li>
+          <li>Gumb zavrti nazaj za celo število obratov (npr. 5) in snemi masko. Stojala ne premikaj.</li>
+          <li>Gumb zavrti naprej za enako število obratov; vrtenje končaj v smeri urinega kazalca (tako se izniči mrtvi
+            hod).</li>
+          <li>Režo med cevko in nosom pokrij s črno krpo in v Nastavitvah klikni »Kalibriraj (brez maske)«.</li>
+          <li>Gumb zavrti nazaj za isto število obratov, natakni masko in ga zavrti naprej, da se nos spet dotakne leče.
+            Nato meri.</li>
+        </ol>
+        <p>Kalibracija ostane shranjena, velja pa samo za to masko, ker je debelina stekel pri vsaki drugačna. »Izmeri
+          svetlobo« pokaže prepustnost svetlega stanja brez meritve. Izmerjeno svetlo stanje je običajno ~0,2 DIN temnejše
+          od kataloškega, ker vsebuje še obe prozorni zaščitni stekli.</p>
+
+        <h3>Težave</h3>
+        <ul>
+          <li><b>Svetloba okolice doseže senzor</b>: nos ni na leči ali svetloba pride mimo; masko in glavo pokrij s črno
+            krpo.</li>
+          <li><b>Premalo svetlobe</b>: maska je ob začetku še temna (podaljšaj »Čakanje po vklopu bele LED«) ali cevka ni
+            pred senzorjem.</li>
+          <li><b>Maska ni zatemnila</b>: preveri, da je vklopljena in v načinu varjenja ter da IR LED svetita v njene
+            senzorje (stojalo na leči, višina), ali povečaj tok IR.</li>
+          <li><b>Maska se ni odprla v 5 s</b>: zakasnitev na maski je predolga ali jo drži temno svetloba v prostoru (utripajoče
+            luči).</li>
+          <li><b>Ni se odprla v času zajema</b>: podaljšaj »Zajem po izklopu IR«.</li>
+          <li><b>Odprla se je med držanjem</b>: maska utripanja IR ne zazna zanesljivo; povečaj občutljivost na maski ali tok
+            IR.</li>
+          <li><b>Posamezne počasne ali izpuščene ponovitve</b>: šibka baterija, umazani ali delno zakriti senzorji, okvara
+            kasete.</li>
+        </ul>
+      </div>
+
+      <div data-lang="en" hidden>
+        <ol class="parts">
+          <li>LED plate on the stand. The white LED shines through the tube (solid line), the IR LEDs at the helmet's sensors
+            (dashed lines).</li>
+          <li>The foam at the end of the tube touches the outer cover lens.</li>
+          <li>Helmet window: outer cover lens, ADF cassette with its sensors, inner cover lens.</li>
+          <li>Nose with the BPW21 sensor; its foam lightly touches the inner cover lens.</li>
+          <li>Sled with the circuit board, moved by the lead screw under the shelf.</li>
+          <li>Lead screw knob at the back of the head.</li>
+        </ol>
+        <p class="lead">Steps</p>
+        <ol>
+          <li>Turn the knob at the back anticlockwise (seen from behind) to pull the nose back.</li>
+          <li>Put the helmet on the head with the visor up, tighten the headband and lower the visor.</li>
+          <li>Turn the knob clockwise until the foam of the nose lightly touches the inner lens. One turn is 4 mm; the sled
+            stays where it is without a lock.</li>
+          <li>Push the stand towards the helmet until the foam on the tube touches the outer lens. The plate should be square
+            to the axis and the tube at the height of the sensor.</li>
+          <li>Do not touch the stand or the helmet during a test.</li>
+        </ol>
+        <p>Why the tube rests on the lens: the IR LEDs are then at the same distance from the sensors of every helmet, the
+          white light goes only through the window and room light does not reach the sensor. With the stand further away the
+          IR at the helmet's sensors is weaker: the threshold comes out higher and t_s can get longer.</p>
+
+        <h3>2. On the helmet</h3>
+        <ul>
+          <li>Welding mode (not grinding), helmet switched on.</li>
+          <li>Automatic shade (ShadeTronic, "auto") off. Enter the shade set by hand with the helmet data.</li>
+          <li>Sensitivity and opening delay affect the threshold and the opening: write them in the note so tests stay
+            comparable.</li>
+          <li>The manufacturer's t_s limit applies at 23 °C. A cold helmet switches slower, so let it reach room temperature
+            first.</li>
+        </ul>
+
+        <h3>3. Helmet data (Measurement tab, Helmet box)</h3>
+        <ul>
+          <li>Pick a profile: it fills in the manufacturer, model, article number, light state and t_s limit. The profile
+            can also be picked on the display.</li>
+          <li>Enter the serial number (the Helmet report groups the tests of one helmet by it) and the shade set (without it
+            the dark state is not judged).</li>
+          <li>Helmet without a profile: the light state is the first number of the marking on the cassette (e.g. 4 in
+            4/9-13), the t_s limit comes from the manufacturer's data. Without a light state the dark state is judged from the
+            calibration. "Save as profile" keeps it for next time.</li>
+          <li>The data is saved by itself and applies to the next tests. Below the form are the profile data and warnings
+            (e.g. shade outside the manual range).</li>
+        </ul>
+
+        <h3>4. Running a test</h3>
+        <ul>
+          <li><b>Darkening</b>: t_s, start of darkening and dark state. Set the number of repetitions in Settings (1–16);
+            more repetitions give a mean and the spread.</li>
+          <li><b>Darkening + opening</b>: darkening and opening in every repetition. Best for checking a helmet, since it
+            also shows a single slow or missed switch.</li>
+          <li><b>Opening</b>: time from IR off until the helmet opens; it depends on the delay set on the helmet. "Capture
+            after IR off" must be longer than that delay.</li>
+          <li><b>Sensitivity threshold</b>: the lowest IR current at which the helmet still darkens. Compare it only with
+            the same stand position and the same sensitivity on the helmet.</li>
+        </ul>
+        <p>Start a test with the buttons on the Measurement tab, on the display or with the START button on the tester (what
+          it runs is chosen in Settings). The tester first turns the white LED on and waits (1.5 s by default), because the
+          LED coming on can trigger the helmet; between repetitions it waits until the helmet has opened again. "Abort" stops
+          the test.</p>
+
+        <h3>5. Results</h3>
+        <ul>
+          <li>Summary and <b>Comparison with the requirements</b>: the overall verdict counts t_s and the dark state; the
+            light state and the opening delay are for information only.</li>
+          <li>Chart (shade or optical density), the <b>Repetitions</b> table and the <b>Deviations</b> row.</li>
+          <li>Export to CSV, XLSX or PDF; the <b>Helmet report</b> combines the latest darkening, opening and threshold test
+            of the same helmet.</li>
+          <li>Wrong helmet data is fixed with <b>Correct helmet data</b>; the test is judged again.</li>
+        </ul>
+
+        <h3>6. Calibration (only for the absolute light state)</h3>
+        <p>Calibration is not needed for t_s, the dark state and the opening when the helmet has a known light state (all
+          profiles have one). These are ratios within the same test, so the distance between LED and sensor does not affect
+          them.</p>
+        <p>It is needed to measure the light state or to test a helmet without a known light state. The distance between the
+          tube and the nose must then be the same as with the helmet: 1 mm difference is ~0.04 shade.</p>
+        <ol>
+          <li>Set up the helmet as above. Mark where the foot of the stand is.</li>
+          <li>Turn the knob back a whole number of turns (e.g. 5) and take the helmet off. Leave the stand where it is.</li>
+          <li>Turn the knob forward by the same number of turns, finishing clockwise (this takes out the backlash).</li>
+          <li>Cover the gap between tube and nose with a black cloth and press "Calibrate (no helmet)" in Settings.</li>
+          <li>Turn the knob back by the same number of turns, put the helmet on and turn forward until the nose touches the
+            lens again. Then test.</li>
+        </ol>
+        <p>The calibration stays stored but holds only for this helmet, since the glass of every helmet is a different
+          thickness. "Measure light" shows the light-state transmittance without a test. The measured light state is usually
+          ~0.2 shade darker than the catalogue value, because it includes both clear cover lenses.</p>
+
+        <h3>Problems</h3>
+        <ul>
+          <li><b>Ambient light reaches the sensor</b>: the nose is not on the lens or light gets past it; cover the helmet
+            and the head with a black cloth.</li>
+          <li><b>Too little light</b>: the helmet is still dark at the start (longer "Wait after the white LED turns on") or
+            the tube is not in front of the sensor.</li>
+          <li><b>The helmet did not darken</b>: check that it is on and in welding mode and that the IR LEDs shine at its
+            sensors (stand on the lens, height), or raise the IR current.</li>
+          <li><b>The helmet did not open within 5 s</b>: its delay is too long or room light (flickering lamps) keeps it
+            dark.</li>
+          <li><b>Did not open within the capture</b>: lengthen "Capture after IR off".</li>
+          <li><b>Opened while held dark</b>: the helmet does not detect the IR flicker reliably; raise the sensitivity on the
+            helmet or the IR current.</li>
+          <li><b>Single slow or missed repetitions</b>: weak battery, dirty or partly covered sensors, failing cassette.</li>
+        </ul>
+      </div>
     </div>
   </section>
 </main>

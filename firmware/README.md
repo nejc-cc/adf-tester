@@ -118,7 +118,7 @@ Vsi časi so od trenutka vklopa IR (t = 0). `r(t)` = fototok / fototok svetlega 
 | `r_dark` | temno stanje (povprečje zadnje četrtine zajema; pri utripajočem IR samo faze brez IR, 30 µs po vsakem robu izpuščenih) |
 | `ir_add` | IR svetloba, ki mimo maske pride do senzorja, relativno na svetlo stanje: v zadnji četrtini razlika med fazama z IR in brez (pri trajnem IR: temno stanje od 2 ms do strojnega izklopa minus rep). Analiza in krivulja jo odštejeta povsod, kjer IR sveti. |
 | `d_od` | sprememba optične gostote = log10(1 / r_dark); ΔDIN = 7/3 × `d_od` |
-| `din_l`, `din_d` | absolutna stopnja svetlega in temnega stanja (le po kalibraciji brez maske) |
+| `din_l`, `din_d` | absolutna stopnja svetlega in temnega stanja (Pico le po kalibraciji brez maske; ESP32 ju pri vpisanem svetlem stanju zamenja, glej Maska in profili) |
 | `t_open_start`, `t_open50`, `t_open90` | meritev odpiranja: r preseže 3 × temno, 0,5 in 0,9 (od izklopa IR) |
 | `thr_ma` | najmanjši tok IR, pri katerem maska še zatemni |
 
@@ -260,7 +260,7 @@ Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu
   **Zatemnitev + odpiranje** v vsaki ponovitvi izmeri oboje (IR vklop, držanje, IR izklop). Graf ima še pogled
   »Odpiranje«, tabela **Ponovitve** (tudi pri zatemnitvi) pokaže vsako ponovitev, vrstica »Odstopanja« pa našteje
   ponovitve, ki se ločijo od ostalih (več kot 4 robustne standardne odklone od mediane in vsaj 10 %, temno stanje
-  0,15 OD), ki niso zatemnile, so se med držanjem odprle ali se niso odprle. Držanje traja najmanj ~0,9 s, ker Pico
+  0,15 OD), ki niso zatemnile, so se med držanjem odprle ali se niso odprle. Držanje traja najmanj okoli 1 s, ker Pico
   vmes obdela zajem zatemnitve. Na Nextionu je to četrti način (gumb Način).
 - **Jezik**: SL / EN desno zgoraj (zapomni si ga brskalnik). Velja tudi za izvoze; v angleščini je CSV z vejico in
   decimalno piko.
@@ -279,7 +279,9 @@ Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu
   prikazane) **Izvozi izbrane (ZIP)**: `povzetek.csv` z vrstico za vsako meritev in celoten CSV vsake meritve;
   **Izbriši izbrane** po potrditvi. Med meritvijo brisanje ni mogoče (pisanje v flash bi ustavilo povezavo s Picom).
 - **Nastavitve**: parametri Pica, meritev svetlobe, kalibracija brez maske, živi pogled senzorja, WiFi, ponovni zagon Pica
-  in posodobitve. Pod **Naprava** je dnevnik zadnjih 8 zagonov ESP32 (glej spodaj).
+  in posodobitve.
+- **Navodila**: postavitev maske s skico (pogled od zgoraj), nastavitve na maski, podatki o maski, izbira meritve,
+  rezultati, kalibracija na isti razdalji (štetje obratov vretena) in težave s sporočili napak. Pod **Naprava** je dnevnik zadnjih 8 zagonov ESP32 (glej spodaj).
 
 ### Dnevnik zagona
 

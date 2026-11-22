@@ -1602,7 +1602,7 @@ const HELP = {
   gain: 'Obseg transimpedančnega ojačevalnika: 27 kΩ za šibko, 2,7 kΩ za močno svetlobo; samodejno izbere po svetlem stanju.',
   cap_ms: 'Dolžina zajema zatemnitve (do 120 ms). Temno stanje je povprečje zadnje četrtine.',
   rf_sw_ms: 'Če se zajem začne v obsegu 2,7 kΩ, po tem času preklopi na 27 kΩ za boljšo ločljivost temnega stanja.',
-  settle_ms: 'Hipni vklop bele LED lahko sproži masko. Pred meritvijo svetlega stanja tester počaka, da se maska odpre: nastavi malo več od zakasnitve maske, v zaprtem nosilcu lahko 0.',
+  settle_ms: 'Hipni vklop bele LED lahko sproži masko, če njeni senzorji vidijo LED. Pred meritvijo svetlega stanja tester počaka, da se maska odpre: nastavi malo več od zakasnitve maske. Ko cevka tesni na zunanji leči, je lahko krajše.',
   hold_ms: 'Odpiranje: toliko časa IR drži masko temno, preden ga tester izklopi in meri odpiranje.',
   open_ms: 'Odpiranje: dolžina zajema po izklopu IR. Mora biti daljša od zakasnitve, nastavljene na maski.',
   btn: 'Katero meritev sproži tipka START na ohišju.',
@@ -1610,12 +1610,12 @@ const HELP = {
   open: 'Odpiranje (temno → svetlo), merjeno od izklopa IR: začetek (3 × temno stanje), 50 % in 90 % svetlega stanja. Odvisno od zakasnitve, nastavljene na maski.',
   threshold: 'Prag občutljivosti: najmanjši tok IR, pri katerem maska še zatemni (prepustnost pod 30 %). Iskanje z razpolavljanjem.',
   darken: 'Zatemnitev (svetlo → temno): preklopni čas t_s po EN 379, časi do 90 % in 10 %, temno stanje in ΔDIN.',
-  cycle: 'Zatemnitev in odpiranje v vsaki ponovitvi: IR vklop (zatemnitev kot pri meritvi Zatemnitev), IR drži masko temno do »Zatemnjeno pred izklopom«, IR izklop (odpiranje), nato naslednja ponovitev, ko se maska odpre. Tabela Ponovitve pokaže vse ponovitve in označi tiste, ki odstopajo. Trajni IR tu utripa s 1 kHz. Držanje traja najmanj ~0,9 s, ker Pico med tem obdela zajem zatemnitve; dejanski čas je v povzetku.',
+  cycle: 'Zatemnitev in odpiranje v vsaki ponovitvi: IR vklop (zatemnitev kot pri meritvi Zatemnitev), IR drži masko temno do »Zatemnjeno pred izklopom«, IR izklop (odpiranje), nato naslednja ponovitev, ko se maska odpre. Tabela Ponovitve pokaže vse ponovitve in označi tiste, ki odstopajo. Trajni IR tu utripa s 1 kHz. Držanje traja najmanj okoli 1 s, ker Pico med tem obdela zajem zatemnitve; dejanski čas je v povzetku.',
   ir_add: 'IR svetloba, ki mimo maske pride do senzorja, v % svetlega stanja. Tester jo izmeri v vsaki ponovitvi (IR utripa, maska ostane temna: razlika med fazama z IR in brez) in jo odšteje, ko IR sveti; temno stanje je iz faz brez IR. Pri trajnem IR primerja temno stanje pred strojnim izklopom IR in po njem. Manjša je boljša: ostanek, ki ga ni mogoče odšteti, je majhen sij IR LED tudi v fazah brez IR.',
   outliers: 'Ponovitve, ki odstopajo od ostalih: vrednost je od mediane oddaljena več kot 4 robustne standardne odklone in vsaj 10 % (temno stanje: 0,35 DIN). Ali maska ni zatemnila, se je med držanjem odprla ali se ni odprla v času zajema.',
   ntc: 'Temperatura kasete (NTC ob maski). Preklopni čas je odvisen od temperature; podatki proizvajalcev so pri 23 °C in 55 °C.',
   i_l: 'Fototok BPW21 v svetlem stanju (skozi odprto masko).',
-  cal: 'Kalibracija izmeri belo LED brez maske (τ = 1) za absolutni DIN. Velja, dokler se LED in senzor ne premakneta; z vpisanim svetlim stanjem v profilu je ne potrebuješ.',
+  cal: 'Kalibracija izmeri belo LED brez maske (τ = 1) za absolutni DIN. Velja samo, če sta cevka in nos enako narazen kot z masko (postopek v Navodilih); z vpisanim svetlim stanjem v profilu je ne potrebuješ.',
   boot: 'Zadnji zagoni ESP32: vzrok (vklop/RST, padec napetosti, sesutje, watchdog …) in ali je zagon prišel do 10 s normalnega delovanja (✓). ✗ pove, pri katerem koraku se je ustavil: obesil, sesul ali je bil prej izklopljen. Zagon, pri katerem čip sploh ne zažene kode (RGB LED ostane temna), se ne zapiše.',
   live: 'Fototok 20-krat na sekundo. Ničla odšteje trenutno vrednost (pokrij senzor), Referenca jo vzame za 100 % in pokaže τ in DIN, IR blisk sproži masko.',
   od: 'DIN = stopnja zaščite, OD = optična gostota log10(1/τ). ΔDIN = 7/3 · ΔOD.',
@@ -1645,7 +1645,7 @@ const HELP_EN = {
   gain: 'Transimpedance amplifier range: 27 kΩ for weak, 2.7 kΩ for strong light; automatic picks it from the light state.',
   cap_ms: 'Darkening capture length (up to 120 ms). The dark state is the mean of its last quarter.',
   rf_sw_ms: 'If the capture starts in the 2.7 kΩ range, switch to 27 kΩ after this time for a better resolution of the dark state.',
-  settle_ms: 'Switching the white LED on abruptly can trigger the helmet. Before measuring the light state the tester waits for it to open: set a bit more than the helmet delay; 0 in a closed holder.',
+  settle_ms: 'Switching the white LED on abruptly can trigger the helmet when its sensors see the LED. Before measuring the light state the tester waits for it to open: set a bit more than the helmet delay. With the tube sealed on the outer lens it can be shorter.',
   hold_ms: 'Opening: the IR keeps the helmet dark this long before the tester switches it off and measures the opening.',
   open_ms: 'Opening: capture length after IR off. Must be longer than the delay set on the helmet.',
   btn: 'Which test the START button on the enclosure runs.',
@@ -1653,12 +1653,12 @@ const HELP_EN = {
   open: 'Opening (dark → light), from IR off: start (3 × dark state), 50 % and 90 % of the light state. Depends on the delay set on the helmet.',
   threshold: 'Sensitivity threshold: the lowest IR current at which the helmet still darkens (transmittance below 30 %). Found by bisection.',
   darken: 'Darkening (light → dark): switching time t_s per EN 379, times to 90 % and 10 %, dark state and ΔDIN.',
-  cycle: 'Darkening and opening in every repetition: IR on (darkening as in the Darkening test), the IR holds the helmet dark until "Dark before IR off", IR off (opening), then the next repetition once the helmet is open. The Repetitions table lists every repetition and marks those that stand out. Steady IR flickers at 1 kHz here. The hold lasts at least ~0.9 s because the Pico processes the darkening capture meanwhile; the summary shows the actual time.',
+  cycle: 'Darkening and opening in every repetition: IR on (darkening as in the Darkening test), the IR holds the helmet dark until "Dark before IR off", IR off (opening), then the next repetition once the helmet is open. The Repetitions table lists every repetition and marks those that stand out. Steady IR flickers at 1 kHz here. The hold lasts at least about 1 s because the Pico processes the darkening capture meanwhile; the summary shows the actual time.',
   ir_add: 'IR light that gets past the helmet to the sensor, in % of the light state. The tester measures it in every repetition (the IR flickers, the helmet stays dark: the difference between the phases with and without IR) and takes it off while the IR is on; the dark state comes from the phases without IR. With steady IR it compares the dark state before and after the hardware cuts the IR. Smaller is better: what cannot be taken off is a faint glow of the IR LEDs in the phases without IR.',
   outliers: 'Repetitions that differ from the others: a value more than 4 robust standard deviations and at least 10 % from the median (dark state: 0.35 shade). Or the helmet did not darken, opened while held dark, or did not open within the capture.',
   ntc: 'Cassette temperature (NTC next to the helmet). The switching time depends on temperature; manufacturer data is at 23 °C and 55 °C.',
   i_l: 'BPW21 photocurrent in the light state (through the open helmet).',
-  cal: 'Calibration measures the white LED without a helmet (τ = 1) for an absolute shade. Valid as long as LED and sensor do not move; not needed with a known light state in the profile.',
+  cal: 'Calibration measures the white LED without a helmet (τ = 1) for an absolute shade. Valid only when the tube and the nose are as far apart as with the helmet (procedure in Instructions); not needed with a known light state in the profile.',
   boot: 'Last ESP32 starts: the cause (power-on/RST, brownout, crash, watchdog …) and whether the start reached 10 s of normal running (✓). ✗ tells at which step it stopped: hung, crashed or was switched off before. A start where the chip never runs the code (RGB LED stays dark) leaves no entry.',
   live: 'Photocurrent 20 times a second. Zero subtracts the present value (cover the sensor), Reference takes it as 100 % and shows τ and shade, IR flash triggers the helmet.',
   od: 'DIN = shade number, OD = optical density log10(1/τ). ΔDIN = 7/3 · ΔOD.',
@@ -1861,7 +1861,7 @@ function connect() {
 // ---------------------------------------------------------------- tabs, chart controls
 function showTab(t) {
   $$('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
-  for (const id of ['meas', 'hist', 'set']) $('#tab-' + id).hidden = id !== t;
+  for (const id of ['meas', 'hist', 'set', 'guide']) $('#tab-' + id).hidden = id !== t;
   if (t === 'hist') loadHistory();
   if (t === 'set') fillSettings();
   if (t === 'meas') drawChart();
