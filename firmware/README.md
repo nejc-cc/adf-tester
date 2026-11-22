@@ -264,6 +264,11 @@ Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu
   vmes obdela zajem zatemnitve. Na Nextionu je to četrti način (gumb Način).
 - **Jezik**: SL / EN desno zgoraj (zapomni si ga brskalnik). Velja tudi za izvoze; v angleščini je CSV z vejico in
   decimalno piko.
+- **Primerjava z zahtevami** pod povzetkom: za vsako merilo izmerjena vrednost, zahteva, njen vir in ocena. t_s proti
+  meji (profil maske pri 23 °C, sicer meja z zaslona; brez meje ni ocenjen), temno stanje proti nastavljeni stopnji
+  ± 0,5 (z izhodiščem: vpisano svetlo stanje ali kalibracija). Informativno: svetlo stanje iz kalibracije proti profilu
+  in zakasnitev odpiranja proti območju v profilu. Skupna ocena šteje samo t_s in temno stanje. Ista tabela je v
+  CSV/XLSX, PDF in zapisniku.
 - **Izvoz**: CSV (podpičje, decimalna vejica), XLSX (povzetek s tabelo ponovitev, krivulja, pri skupni meritvi še
   odpiranje) in PDF (A4 z grafom; pri skupni meritvi z grafoma zatemnitve in odpiranja).
   **Zapisnik maske (PDF)** združi zadnjo zatemnitev, odpiranje in prag iste maske (ista serijska številka, brez nje isti

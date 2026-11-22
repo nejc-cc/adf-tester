@@ -92,6 +92,11 @@ label.inl { display: inline-flex; gap: 6px; align-items: center; }
 .maskform .wide { grid-column: 1 / -1; }
 .maskrow { margin-top: 10px; }
 .ok { color: var(--ok); } .bad { color: var(--warn); }
+.reqbox { border: 1px solid var(--hair); border-radius: 6px; background: var(--surface); padding: 8px 10px; }
+.reqhead { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
+.reqbox th, .reqbox td { text-align: left; white-space: normal; vertical-align: top; }
+.reqbox th { background: var(--surface); }
+.reqbox td.info { color: var(--ink2); }
 .help { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--muted); color: var(--ink2);
   font: 600 11px/1 system-ui, sans-serif; align-items: center; justify-content: center; cursor: help; vertical-align: middle;
   margin-left: 4px; text-transform: none; letter-spacing: 0; flex: none; }

@@ -95,9 +95,12 @@ function findingsText(r) {
   if (runs.length && !runs.some((x) => fin(x.t3x))) return L('nobena ponovitev ni zatemnila', 'no repetition darkened');
   const f = runFindings(r);
   if (!f.size) return L('ni', 'none');
-  return [...f.entries()].sort((a, b) => a[0] - b[0]).map(([i, list]) => `${L('pon.', 'rep.')} ${i + 1}: ` + list.map((d) =>
+  const MAX = 6;  // the rest is in the Repetitions table
+  const all = [...f.entries()].sort((a, b) => a[0] - b[0]);
+  const text = all.slice(0, MAX).map(([i, list]) => `${L('pon.', 'rep.')} ${i + 1}: ` + list.map((d) =>
     !fin(d.rel) ? d.label : d.key === 'd_od' ? `${d.label} ${d.rel > 0 ? '+' : ''}${fmt((7 / 3) * d.rel, 1)} DIN`
       : `${d.label} ${d.rel > 0 ? '+' : ''}${fmt(d.rel * 100, 0)} %`).join(', ')).join('; ');
+  return all.length > MAX ? text + '; ' + L(`še ${all.length - MAX} (tabela Ponovitve)`, `${all.length - MAX} more (Repetitions table)`) : text;
 }
 
 async function fetchMeas(id) {
@@ -130,6 +133,75 @@ async function loadMeas(id) {
 const MASK_ROWS = ['Maska', 'Serijska številka', 'Opomba o maski'];
 const verdictText = (ok) => (ok === undefined || ok === null ? '–' : T(ok ? 'ustreza' : 'ne ustreza'));
 
+// --- comparison with the requirements: what was measured, what it is compared with and where that comes from.
+// ok: true / false = verdict, null = nothing to compare with; info rows are shown but do not count for the verdict.
+// The verdict itself (eval) comes from the ESP32: t_s <= limit, dark state within the set shade +- 0.5.
+function requirementRows(m) {
+  const r = m.result || {};
+  const meta = m.meta || {};
+  const type = r.type || meta.type;
+  const mk = meta.mask || {};
+  const prof = profileOf(mk);
+  const fromProf = prof ? `${T('profil')} ${maskName(prof)}` : T('vpisano pri maski');
+  const ev = r.eval || {};
+  const st = r.stats || {};
+  const rows = [];
+  if (type === 'darken' || type === 'cycle') {
+    const ts55 = prof && fin(prof.ts55_us) ? `; ${L('pri 55 °C', 'at 55 °C')} ≤ ${prof.ts55_us} µs` : '';
+    rows.push({
+      crit: 'Preklopni čas t_s',
+      meas: fmtPm(st.ts, 1, ' µs') + (fin(r.ntc_c) ? `, ${L('kaseta', 'cassette')} ${fmt(r.ntc_c, 1, ' °C')}` : ''),
+      req: ev.ts_max ? `≤ ${ev.ts_max} µs (23 °C${ts55})` : '–',
+      src: !ev.ts_max ? L('ni meje: profil je nima, na zaslonu ni nastavljena', 'no limit: none in the profile, none set on the display')
+        : fin(mk.ts_max_us) ? fromProf : L('meja z zaslona (Nastavitve)', 'limit from the display (Settings)'),
+      ok: ev.ts_ok ?? null,
+    });
+    if (fin(r.din_d)) {
+      const set = ev.shade_set;
+      const light = `${L('svetlo', 'light')} ${fmt(r.din_l, 2)} (${r.din_src === 'known' ? L('vpisano', 'entered') : T('kalibracija')}) + ΔDIN ${fmt(r.din_d - r.din_l, 2)}`;
+      rows.push({
+        crit: 'Temno stanje (DIN)',
+        meas: fmt(r.din_d, 2),
+        req: set ? `${fmtShade(set)} ± ${fmt(0.5, 1)} (${fmt(set - 0.5, 1)}–${fmt(set + 0.5, 1)})` : '–',
+        src: (set ? L('stopnja, nastavljena na maski', 'shade set on the helmet') : L('stopnja ni vpisana', 'shade not entered')) + '; ' + light,
+        ok: ev.shade_ok ?? null,
+      });
+    }
+    // the light state that anchors the DIN scale, against the calibration without the helmet
+    if (r.din_src === 'known' && fin(r.din_l_cal)) {
+      const d = r.din_l_cal - r.din_l;
+      rows.push({
+        crit: 'Svetlo stanje (DIN)', info: true,
+        meas: `${fmt(r.din_l_cal, 2)} (${T('kalibracija')}, ${d >= 0 ? '+' : ''}${fmt(d, 2)})`,
+        req: fmt(r.din_l, 1), src: fromProf, ok: Math.abs(d) <= 0.5,
+      });
+    }
+  }
+  if ((type === 'cycle' || type === 'open') && prof && prof.delay_s) {
+    const t50 = type === 'cycle' ? st.t_open50 && st.t_open50[0] : r.t_open50;
+    if (fin(t50)) {
+      const s = t50 / 1e6;
+      rows.push({
+        crit: 'Zakasnitev odpiranja (50 %)', info: true, meas: fmt(s, 2, ' s'),
+        req: `${fmt(prof.delay_s[0], 2)}–${fmt(prof.delay_s[1], 2)} s (${L('nastavljivo', 'adjustable')})`, src: fromProf,
+        ok: s >= prof.delay_s[0] * 0.9 && s <= prof.delay_s[1] * 1.1,
+      });
+    }
+  }
+  return rows;
+}
+
+// overall verdict from the rows that count: true / false, null when there is nothing to judge
+function overallVerdict(rows) {
+  const v = rows.filter((x) => !x.info && x.ok !== null && x.ok !== undefined).map((x) => x.ok);
+  return v.length ? v.every(Boolean) : null;
+}
+const overallText = (ok) => (ok === null ? L('brez ocene (ni meje t_s ne nastavljene stopnje)', 'no verdict (no t_s limit, no shade set)')
+  : T(ok ? 'USTREZA' : 'NE USTREZA'));
+const reqVerdict = (x) => (x.ok === null || x.ok === undefined ? '–' : x.info ? L(x.ok ? 'ujema se' : 'odstopa', x.ok ? 'matches' : 'differs')
+  : verdictText(x.ok));
+const REQ_HEAD = () => [T('Merilo'), T('Izmerjeno'), T('Zahteva'), T('Vir'), T('Ocena')];
+
 // rows [label, value]; labels stay Slovenian (keys for ROW_HELP and MASK_ROWS), shown with T().
 // pdf: leave out what only matters for the raw data (TIA range)
 function summaryRows(m, pdf = false) {
@@ -146,7 +218,6 @@ function summaryRows(m, pdf = false) {
     const st = r.stats || {};
     const ev = r.eval || {};
     rows.push(['Preklopni čas t_s (EN 379)', fmtPm(st.ts, 1, ' µs')]);
-    if (ev.ts_max) rows.push(['Meja t_s', `≤ ${ev.ts_max} µs → ${verdictText(ev.ts_ok)}`]);
     rows.push(['Čas do 3× temnega stanja', fmtPm(st.t3x, 1, ' µs')]);
     rows.push(['Začetek zatemnitve (−10 %)', fmtPm(st.t_start, 1, ' µs')]);
     rows.push(['Do 10 % svetlobe', fmtPm(st.t10, 1, ' µs')]);
@@ -157,7 +228,6 @@ function summaryRows(m, pdf = false) {
     } else if (st.d_od) {
       rows.push(['Sprememba stopnje', 'ΔDIN ' + fmt((7 / 3) * st.d_od[0], 2) + ` (${T('brez kalibracije')})`]);
     }
-    if (ev.shade_set) rows.push(['Nastavljena stopnja', `DIN ${fmtShade(ev.shade_set)} ± ${fmt(0.5, 1)} → ${verdictText(ev.shade_ok)}`]);
     if (type === 'cycle') {
       rows.push(['Začetek odpiranja', fmtPm(msPm(st.t_open_start), 1, ' ms')]);
       rows.push(['Do 50 % svetlobe', fmtPm(msPm(st.t_open50), 1, ' ms')]);
@@ -210,12 +280,25 @@ function render() {
   $('#summary').innerHTML = summaryRows(m)
     .map(([k, v]) => `<div><dt>${T(k)}${helpIcon(ROW_HELP[k])}</dt><dd>${escapeHtml(v)}</dd></div>`)
     .join('');
+  renderRequirements(m);
   $('#editmask').hidden = !m.id;
   if (!m.id) $('#editbox').hidden = true;
   setOpenView(type === 'cycle');
   drawChart();
   renderPoints();
   renderRuns();
+}
+
+function renderRequirements(m) {
+  const rows = m && m.result ? requirementRows(m) : [];
+  $('#reqbox').hidden = !rows.length;
+  if (!rows.length) return;
+  const all = overallVerdict(rows);
+  $('#reqall').innerHTML = `${T('Skupna ocena: ')}<span class="${all === null ? '' : all ? 'ok' : 'bad'}">${escapeHtml(overallText(all))}</span>${helpIcon('verdict')}`;
+  $('#reqtable').innerHTML = `<thead><tr>${REQ_HEAD().map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map((x) => `<tr><td${x.info ? ' class="info"' : ''}>${escapeHtml(T(x.crit))}${x.info ? ` (${L('informativno', 'for information')})` : ''}</td>` +
+      `<td>${escapeHtml(x.meas)}</td><td>${escapeHtml(x.req)}</td><td>${escapeHtml(x.src)}</td>` +
+      `<td class="${x.ok === null || x.ok === undefined ? '' : x.ok ? 'ok' : 'bad'}">${escapeHtml(reqVerdict(x))}</td></tr>`).join('') + '</tbody>';
 }
 
 // the "Odpiranje" view of the chart exists only for the combined test
@@ -474,6 +557,14 @@ function curveRows(m, open = false) {
   });
 }
 
+// the comparison with the requirements as rows of text for CSV / XLSX: a blank row, the verdict, header, rows
+function requirementTable(m) {
+  const req = m && m.result ? requirementRows(m) : [];
+  if (!req.length) return [];
+  return [[], [T('Skupna ocena: ') + overallText(overallVerdict(req))], REQ_HEAD(),
+    ...req.map((x) => [T(x.crit) + (x.info ? ` (${L('informativno', 'for information')})` : ''), x.meas, x.req, x.src, reqVerdict(x)])];
+}
+
 // per repetition, for the exports: header and rows of numbers (us for the darkening, ms for the opening)
 function runRows(m) {
   const r = m.result || {};
@@ -504,6 +595,7 @@ function csvText(m) {
   const { sep, num, q } = csvFmt();
   const lines = [[q('ADF tester'), q(baseName(m))].join(sep), [q(T('Čas')), q(tdate(m.meta.time))].join(sep)];
   for (const [k, v] of summaryRows(m)) lines.push([q(T(k)), q(v)].join(sep));
+  for (const row of requirementTable(m)) lines.push(row.map(q).join(sep));
   const rr = runRows(m);
   if (rr) {
     lines.push('', rr.head.map(q).join(sep));
@@ -589,6 +681,7 @@ function exportXlsx() {
   const sheets = [{ name: T('Povzetek'), rows: sum },
     { name: T('Krivulja'), rows: [curveHead(cycle ? T('t od vklopa IR (µs)') : 't (µs)'), ...curveRows(cur).map((p) => [p.t, p.run, p.ch, p.r, p.od, p.din])] }];
   if (cycle) sheets.push({ name: T('Odpiranje'), rows: [curveHead(T('t od izklopa IR (µs)')), ...curveRows(cur, true).map((p) => [p.t, p.run, p.ch, p.r, p.od, p.din])] });
+  sum.push(...requirementTable(cur));
   const rr = runRows(cur);
   if (rr) sum.push([], rr.head, ...rr.rows);
   if (cur.steps.length) {
@@ -608,8 +701,12 @@ function exportXlsx() {
 }
 
 // --- PDF: A4 pages, Helvetica (WinAnsi), text and vector charts
-const WINANSI = { 'š': '\x9a', 'Š': '\x8a', 'ž': '\x9e', 'Ž': '\x8e', 'č': 'c', 'Č': 'C', 'ć': 'c', 'Ć': 'C', 'đ': 'd', 'Đ': 'D',
-  'µ': '\xb5', '°': '\xb0', '±': '\xb1', '×': '\xd7', '–': '\x96', '−': '-', '→': '->', 'Δ': 'D', 'Ω': 'Ohm', '≤': '<=', 'τ': 't' };
+// WinAnsi has š ž but not č ć đ: the font's /Differences (pdfSave) puts those glyphs, and Δ ≤, on codes that
+// WinAnsi leaves unused or that the reports do not need (0x80 €, 0x88 ˆ, 0x98 ˜).
+const PDF_DIFF = '128 /Dcroat 129 /ccaron 136 /Delta 141 /Ccaron 143 /cacute 144 /Cacute 152 /lessequal 157 /dcroat';
+const WINANSI = { 'š': '\x9a', 'Š': '\x8a', 'ž': '\x9e', 'Ž': '\x8e', 'č': '\x81', 'Č': '\x8d', 'ć': '\x8f', 'Ć': '\x90', 'đ': '\x9d',
+  'Đ': '\x80', 'µ': '\xb5', '°': '\xb0', '±': '\xb1', '×': '\xd7', '–': '\x96', '’': '\x92', '»': '\xbb', '«': '\xab', '•': '\x95',
+  '−': '-', '→': '->', 'Δ': '\x88', 'Ω': 'Ohm', '≤': '\x98', 'τ': 't' };
 function pdfStr(s) {
   let o = '';
   for (const ch of String(s)) {
@@ -671,8 +768,8 @@ function pdfSave(pages, name) {
   const n = pages.length;
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + 2 * i} 0 R`).join(' ')}] /Count ${n} >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [${PDF_DIFF}] >> >>`,
+    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [${PDF_DIFF}] >> >>`];
   pages.forEach((pg, i) => {
     const content = pg.ops.join('\n');
     objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * i} 0 R >>`);
@@ -691,19 +788,72 @@ function pdfSave(pages, name) {
 
 const TS_NOTE = 'Preklopni čas t_s po EN 379: integral relativne prepustnosti od vklopa IR do 3× temnega stanja.';
 
+// text width in pt, roughly as Helvetica: enough to wrap lines before the page edge
+const pdfWidth = (s, size) => [...String(s)].reduce((w, ch) => w + (/[0-9]/.test(ch) ? 0.556
+  : /[A-ZĆČŠŽĐ]/.test(ch) ? 0.667 : /[ .,:;'|!ijlft()\-]/.test(ch) ? 0.3 : /[mwMW]/.test(ch) ? 0.833 : 0.52), 0) * size;
+function pdfWrap(s, size, width) {
+  const out = [];
+  let line = '';
+  for (const word of String(s).split(' ')) {
+    const next = line ? line + ' ' + word : word;
+    if (!line || pdfWidth(next, size) <= width) line = next;
+    else { out.push(line); line = word; }
+  }
+  out.push(line);
+  return out;
+}
+
+// pages written top down; row() wraps every cell in its column and starts a new page when needed
+function pdfWriter() {
+  const w = { pages: [pdfPage()], y: 800 };
+  w.pg = () => w.pages[w.pages.length - 1];
+  w.need = (h) => { if (w.y - h < 55) { w.pages.push(pdfPage()); w.y = 800; } };
+  w.text = (x, size, s, bold = false) => w.pg().text(x, w.y, size, s, bold);
+  // cells: [x, width, text, bold?]
+  w.row = (cells, size = 9, gap = 2) => {
+    const lines = cells.map(([, width, text]) => pdfWrap(text, size, width));
+    const n = Math.max(...lines.map((l) => l.length));
+    w.need(n * (size + 3));
+    for (let i = 0; i < n; i++) {
+      cells.forEach(([x, , , bold], k) => { if (lines[k][i]) w.text(x, size, lines[k][i], bold); });
+      w.y -= size + 3;
+    }
+    w.y -= gap;
+  };
+  return w;
+}
+
+// the comparison with the requirements as a table: verdict line, header, one row per criterion
+function pdfRequirements(w, m, size = 8, overall = true) {
+  const req = requirementRows(m);
+  if (!req.length) return;
+  w.need(40);
+  if (overall) w.row([[40, 515, T('Skupna ocena: ') + overallText(overallVerdict(req)), true]], 11, 4);
+  const cols = [[40, 92], [136, 100], [240, 100], [344, 166], [514, 46]];
+  w.row(REQ_HEAD().map((h, i) => [cols[i][0], cols[i][1], h, true]), size);
+  for (const x of req) {
+    w.row([[cols[0][0], cols[0][1], T(x.crit) + (x.info ? ` (${L('informativno', 'for information')})` : '')],
+      [cols[1][0], cols[1][1], x.meas], [cols[2][0], cols[2][1], x.req], [cols[3][0], cols[3][1], x.src],
+      [cols[4][0], cols[4][1], reqVerdict(x), !x.info && x.ok === false]], size);
+  }
+  w.y -= 6;
+}
+
 function exportPdf() {
   if (!cur) return;
-  const pg = pdfPage();
+  const w = pdfWriter();
   const type = (cur.result && cur.result.type) || cur.meta.type;
-  pg.text(40, 800, 18, `ADF tester: ${typeName(type) || T('meritev')}${cur.id ? ' #' + cur.id : ''}`, true);
-  pg.text(40, 782, 10, tdate(cur.meta.time));
-  let y = 755;
-  for (const [k, v] of summaryRows(cur, true)) {
-    pg.text(40, y, 10, T(k));
-    pg.text(250, y, 10, String(v));
-    y -= 15;
-  }
-  const top = Math.min(y - 25, 420);
+  w.text(40, 18, `ADF tester: ${typeName(type) || T('meritev')}${cur.id ? ' #' + cur.id : ''}`, true);
+  w.y -= 18;
+  w.text(40, 10, tdate(cur.meta.time));
+  w.y -= 25;
+  for (const [k, v] of summaryRows(cur, true)) w.row([[40, 205, T(k)], [250, 305, String(v)]], 10);
+  w.y -= 6;
+  pdfRequirements(w, cur);
+  // charts below, or on the next page (then with the whole page) when too little is left
+  const fresh = w.y < 330;
+  if (fresh) { w.pages.push(pdfPage()); w.y = 800; }
+  const top = fresh ? 770 : Math.min(w.y - 25, 420), pg = w.pg();
   if (type === 'cycle') {  // both: the darkening and the opening
     const keep = xMode;
     xMode = 'trans';
@@ -719,7 +869,7 @@ function exportPdf() {
     if (M) pdfChart(pg, M, 70, 90, 555, top);
   }
   pg.text(40, 40, 8, T(TS_NOTE));
-  pdfSave([pg], baseName(cur) + '.pdf');
+  pdfSave(w.pages, baseName(cur) + '.pdf');
 }
 
 // --- mask report: the latest darkening, opening and threshold test of one mask (same serial number,
@@ -742,17 +892,15 @@ async function exportReport() {
   for (const [t, id] of Object.entries(ids)) meas[t] = id === cur.id ? cur : await fetchMeas(id);
   if (!cur.id && curType) meas[curType] = cur;
 
-  const pages = [pdfPage()];
-  let pg = pages[0], y = 800;
-  const need = (h) => { if (y - h < 50) { pg = pdfPage(); pages.push(pg); y = 800; } };
-  const line = (k, v, size = 9) => { need(12); pg.text(40, y, size, T(k)); pg.text(215, y, size, String(v)); y -= 12; };
-  pg.text(40, y, 16, T('Zapisnik preizkusa samodejnega varilnega filtra'), true);
-  y -= 18;
-  pg.text(40, y, 9, `ADF tester · ${new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'sl-SI')} · EN 379`);
-  y -= 24;
-  const prof = profiles.find((p) => profKey(p) === profKey(mk));
-  pg.text(40, y, 11, T('Maska'), true);
-  y -= 15;
+  const w = pdfWriter();
+  const line = (k, v) => w.row([[40, 170, T(k)], [215, 340, String(v)]], 9, 1);
+  w.text(40, 16, T('Zapisnik preizkusa samodejnega varilnega filtra'), true);
+  w.y -= 18;
+  w.text(40, 9, `ADF tester · ${new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'sl-SI')} · EN 379`);
+  w.y -= 24;
+  const prof = profileOf(mk);
+  w.text(40, 11, T('Maska'), true);
+  w.y -= 15;
   line('Proizvajalec in model', name || '–');
   if (mk.art) line('Številka artikla', mk.art);
   line('Serijska številka', mk.sn || '–');
@@ -763,20 +911,16 @@ async function exportReport() {
   if (mk.note) line('Opomba', mk.note);
   // the verdict from the newer of the darkening and the combined test (both measure t_s and the dark state)
   const dkm = [meas.darken, meas.cycle].filter((m) => m && m.result).sort((a, b) => (b.id || 1e9) - (a.id || 1e9))[0];
-  const dk = dkm ? dkm.result.eval || {} : {};
-  const verdicts = [dk.ts_ok, dk.shade_ok].filter((v) => v === true || v === false);
-  y -= 6;
-  need(20);
-  pg.text(40, y, 12, T('Skupna ocena: ') + T(!verdicts.length ? 'brez ocene (ni meje t_s ne nastavljene stopnje)'
-    : verdicts.every(Boolean) ? 'USTREZA' : 'NE USTREZA'), true);
-  y -= 22;
+  w.y -= 8;
+  if (dkm) pdfRequirements(w, dkm, 8);
+  else w.row([[40, 515, T('Skupna ocena: ') + overallText(null), true]], 11, 8);
   for (const t of ['darken', 'cycle', 'open', 'threshold']) {
     const m = meas[t];
     if (!m) continue;
-    need(40);
-    pg.text(40, y, 11, `${typeName(t)} · ${T('meritev')} #${m.id || '–'} · ${tdate(m.meta.time)}`, true);
-    y -= 15;
+    w.need(40);
+    w.row([[40, 515, `${typeName(t)} · ${T('meritev')} #${m.id || '–'} · ${tdate(m.meta.time)}`, true]], 11, 3);
     for (const [k, v] of summaryRows(m, true)) if (!MASK_ROWS.includes(k)) line(k, v);
+    if (m !== dkm && m.result) pdfRequirements(w, m, 8, false);  // the overall verdict is the one at the top
     if (t === 'darken' || t === 'cycle') {
       const keep = [yMode, xMode];
       yMode = 'din';
@@ -784,16 +928,16 @@ async function exportReport() {
       const M = chartModel(m);
       [yMode, xMode] = keep;
       if (M) {
-        need(190);
-        pdfChart(pg, M, 70, y - 165, 555, y - 10);
-        y -= 195;
+        w.need(190);
+        pdfChart(w.pg(), M, 70, w.y - 165, 555, w.y - 10);
+        w.y -= 195;
       }
     }
-    y -= 8;
+    w.y -= 8;
   }
-  pg.text(40, 30, 8, T(TS_NOTE));
+  w.pg().text(40, 30, 8, T(TS_NOTE));
   const tag = (mk.sn || name || L('maska', 'helmet')).replace(/[^\w.-]+/g, '_');
-  pdfSave(pages, `${L('zapisnik', 'report')}_${tag}.pdf`);
+  pdfSave(w.pages, `${L('zapisnik', 'report')}_${tag}.pdf`);
 }
 $('#report').addEventListener('click', exportReport);
 
@@ -1477,7 +1621,7 @@ const HELP = {
   od: 'DIN = stopnja zaščite, OD = optična gostota log10(1/τ). ΔDIN = 7/3 · ΔOD.',
   xzoom: 'Prehod: okolica preklopa (do 3 × t3x). Celoten zajem: vseh 120 ms, kjer se vidi ustaljeno temno stanje.',
   report: 'Zapisnik maske: zadnja zatemnitev, odpiranje in prag iste maske (ista serijska številka, brez nje isti model) z oceno, na eni strani A4.',
-  verdict: 'Ocena iz meje t_s in nastavljene stopnje. * pri DIN pomeni vpisano svetlo stanje (profil), ne kalibracijo.',
+  verdict: 'Skupna ocena upošteva t_s (meja iz profila maske pri 23 °C, sicer meja z zaslona) in temno stanje (nastavljena stopnja ± 0,5 DIN). Kar nima zahteve, ni ocenjeno. Svetlo stanje (kalibracija proti profilu) in zakasnitev odpiranja (proti območju v profilu) sta informativna. * pri DIN pomeni vpisano svetlo stanje (profil), ne kalibracijo.',
 };
 const HELP_EN = {
   ts: 'Switching time per EN 379: t_s = ∫ τ(t)/τ₁ dt from the moment the triggering light comes on (here IR) until the transmittance falls to 3 times the dark state; τ₁ is the light state. It is the time in which a fully open filter would pass the same light as the whole transition. Manufacturers state it at 23 °C and often at 55 °C.',
@@ -1520,7 +1664,7 @@ const HELP_EN = {
   od: 'DIN = shade number, OD = optical density log10(1/τ). ΔDIN = 7/3 · ΔOD.',
   xzoom: 'Transition: around the switching (up to 3 × t3x). Full capture: all 120 ms, showing the settled dark state.',
   report: 'Helmet report: the latest darkening, opening and threshold test of the same helmet (same serial number, without one the same model) with the verdict, on one A4 page.',
-  verdict: 'Verdict from the t_s limit and the shade set. * at DIN means the light state was entered (profile), not calibrated.',
+  verdict: 'The overall verdict covers t_s (limit from the helmet profile at 23 °C, otherwise the limit set on the display) and the dark state (shade set ± 0.5). What has no requirement is not judged. The light state (calibration against the profile) and the opening delay (against the range in the profile) are for information. * at DIN means the light state was entered (profile), not calibrated.',
 };
 const helpText = (key) => (lang === 'en' ? HELP_EN[key] : HELP[key]) || '';
 const ROW_HELP = {
