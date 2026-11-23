@@ -234,6 +234,8 @@ Brez krimpanja (2× LCM-100-SYNC + originalni kabel Nextiona + gotov Qwiic kabel
 - FB1 je na +5V delu notranje ravnine, R17/R19 na +3.3VA delu, da se lahko povežeta na ravnino z vijo.
 - Simbol in odtis za ESP32-S3-Zero sta v `libraries/` (mere iz Waveshare risbe: 18 × 23,5 mm, vrsti 15,24 mm, prvi pin 1,59 mm od roba).
   3D model modula je `libraries/3dmodels/ESP32-S3_Zero.step` (vir: GitHub Person20020/Waveshare_ESP32-S3-Zero).
+  Tega modela in modela `WAGO_254-846.stp` (wago.com) zaradi licence ni v repozitoriju: prenesi ju v `libraries/3dmodels/`,
+  sicer ju KiCad v 3D pogledu in izvozu STEP izpusti.
   Odtis ima še ženski letvici 1×9 (8,5 mm) in moški letvici modula (2,5 mm distančnik). Spodnja stran modula je zato 11 mm nad ploščo,
   kar je pomembno pri 3D tiskanem nosilcu (`kicad-cli pcb export step`).
 - **Sitotisk:** oznake 1,0 mm / 0,15 mm (TP4 in okvir J9/J10 0,9 mm), vodoravno ali navpično (berljivo od spodaj/desno), tik ob svojem elementu,

@@ -214,7 +214,7 @@ Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu plošči
 | `ins_d`, `ins_l`, `ins_ls` | 4,0 / 6 / 3 mm | vložki M3: luknja, standardni (luknja `ins_l` + 1 mm), kratki |
 | `nut_s`, `nut_h` | 5,8 / 2,6 mm | utori in žepi za matice M3: širina in debelina |
 
-**BPW21:** mere ohišja so iz datasheeta (`BPW_21_EN.pdf`, stran 8):
+**BPW21:** mere ohišja so iz datasheeta (`BPW_21_EN.pdf` proizvajalca, stran 8; ni v repozitoriju):
 - od zadnje strani prirobnice do čela pokrova 3,0–3,4 mm, steklo okna izstopa še do 0,3 mm, zato `bpw_len` = 3,7 mm;
 - prirobnica Ø9,0–9,5 mm, jeziček sega 0,65–0,85 mm čeznjo (do polmera 5,6 mm), zato je komora Ø12 mm;
 - okno Ø5,8–6,0 mm.
