@@ -1,5 +1,7 @@
 #include "ui.h"
 #include <Preferences.h>
+#include <algorithm>
+#include <vector>
 #include <memory>
 #include <time.h>
 #include "ambient.h"
@@ -20,7 +22,8 @@ const char* const MODE_NAME[] = {"Zatemnitev", "Odpiranje", "Zatemnitev + odpira
 const char* const MODE_CMD[] = {"darken", "open", "cycle", "threshold", "live"};
 
 // pages and pictures as in firmware/nextion/komponente.md
-enum Page : uint8_t { P_MAIN = 0, P_SETTINGS = 1, P_NUMPAD = 2, P_WIFI = 3, P_HISTORY = 4, P_MASK = 5, P_PROFILES = 6 };
+enum Page : uint8_t { P_MAIN = 0, P_SETTINGS = 1, P_NUMPAD = 2, P_WIFI = 3, P_HISTORY = 4, P_MASK = 5, P_PROFILES = 6,
+                      P_KBD = 7 };
 enum Pic : uint8_t { IC_WIFI = 10, IC_AP, IC_WIFIOFF, IC_PICO, IC_PICOOFF, IC_OK, IC_FAIL };
 constexpr int HISTORY_ROWS = 5;
 
@@ -75,6 +78,7 @@ const char* short_error(const char* code) {
       {"no_reopen", "Maska se ni odprla v 5 s: zakasnitev?"},
       {"hold_open", "Maska se je med držanjem odprla."},
       {"no_open_some", "Maska se ni odprla v času zajema."},
+      {"save", "Meritev ni shranjena."},
   };
   for (const auto& t : T)
     if (!strcmp(code, t.code)) return t.text;
@@ -450,7 +454,7 @@ String summary(JsonObjectConst e) {
 
 void fill_history() {
   JsonDocument idx;
-  deserializeJson(idx, store.index_json());
+  store.recent(HISTORY_ROWS, idx);  // not the whole index: on the card it holds up to 1000 entries
   JsonArrayConst a = idx.as<JsonArrayConst>();
   for (int i = 0; i < HISTORY_ROWS; i++) {
     const int k = (int)a.size() - 1 - i;  // newest first
@@ -542,9 +546,10 @@ void apply_profile(JsonDocument& m, JsonArrayConst profs, int i) {
 
 // --- profile list (page 6): "brez profila" and the stored profiles, PROF_ROWS per screen -----------------------
 constexpr int PROF_ROWS = 6;
-constexpr uint16_t COL_TEXT = 63423, COL_ACCENT = 64832;  // komponente.md palette
+constexpr uint16_t COL_TEXT = 63423, COL_TEXT2 = 42326, COL_ACCENT = 64832;  // komponente.md palette
 int prof_page = 0;
 uint32_t prof_shown = 0;  // mask::version() the list shows
+bool list_wiz = false;    // the page shows a wizard step instead of the profile picker
 
 // list entry of the current mask: 0 = none, i + 1 = profile i, -1 = a mask that is not in the profiles
 int list_entry(JsonArrayConst profs, JsonVariantConst m) {
@@ -584,7 +589,9 @@ void open_profiles() {
   mask::profiles(p);
   const int cur = list_entry(p.as<JsonArrayConst>(), m.as<JsonVariantConst>());
   prof_page = (cur > 0 ? cur : 0) / PROF_ROWS;  // the screen with the current mask
+  list_wiz = false;
   nex.page(P_PROFILES);
+  nex.text("tTitle", "Profil maske");
   fill_profiles();
 }
 
@@ -704,9 +711,337 @@ void start_measure() {
   send_cmd(MODE_CMD[mode]);
 }
 
+// --- wizard: one mask from the maker to the result (firmware/README.md, "Čarovnik") -----------------------------
+// Lists use the profiles page (tTitle, rows r0..r5), text entry the keyboard page (kbd). Before the test the data
+// become the current mask, so the measurement carries them, as on the web page.
+enum WizStep : uint8_t { W_OFF, W_MAKER, W_MAKER_KB, W_MODEL, W_MODEL_KB, W_SN, W_OWNER, W_SHADE, W_PREP, W_RUN, W_RESULT };
+WizStep wiz = W_OFF;
+struct WizData {
+  String maker, model, sn, owner;
+  int prof = -1;      // index in mask::profiles, -1 = typed in
+  float shade = 0;    // 0 = none
+  bool custom_maker = false, custom_model = false;
+};
+WizData wd;
+std::vector<String> wiz_items;    // rows of the list step, all screens
+std::vector<uint16_t> wiz_cols;   // their colours
+std::vector<int> wiz_ref;         // what a row stands for (profile index, shade x 2 ...), -1 = an action
+int wiz_page = 0;
+String wiz_err;                   // error of the last wizard test
+constexpr uint16_t COL_OK = 20047, COL_FAIL = 62090;
+
+void wiz_fill() {
+  const int n = wiz_items.size();
+  const int pages = max(1, (n + PROF_ROWS - 1) / PROF_ROWS);
+  wiz_page = constrain(wiz_page, 0, pages - 1);
+  for (int r = 0; r < PROF_ROWS; r++) {
+    const int e = wiz_page * PROF_ROWS + r;
+    const String obj = "r" + String(r);
+    nex.text(obj.c_str(), e < n && wiz_items[e].length() ? "   " + wiz_items[e] : String());
+    const uint16_t col = e < n ? wiz_cols[e] : COL_TEXT;
+    nex.cmd(obj + ".pco=" + String(col));
+    nex.cmd(obj + ".pco2=" + String(col));
+  }
+  nex.text("tPage", pages > 1 ? String(wiz_page + 1) + " / " + String(pages) : String());
+}
+
+void wiz_row(const String& s, int ref, uint16_t col = COL_TEXT) {
+  wiz_items.push_back(s);
+  wiz_ref.push_back(ref);
+  wiz_cols.push_back(col);
+}
+
+void wiz_list(const char* title) {
+  list_wiz = true;
+  if (nex.current_page() != P_PROFILES) nex.page(P_PROFILES);
+  nex.text("tTitle", title);
+  wiz_fill();
+}
+
+void wiz_kb(const char* title, const String& value) {
+  nex.page(P_KBD);
+  nex.text("kTitle", title);
+  nex.text("kIn", value);
+}
+
+void wiz_end() {
+  wiz = W_OFF;
+  list_wiz = false;
+  show_main();
+}
+
+void wiz_go(WizStep s);
+
+// the data as the current mask (as the web page's Helmet box); profile values from the profile
+void wiz_apply() {
+  JsonDocument m, p;
+  mask::profiles(p);
+  JsonArrayConst profs = p.as<JsonArrayConst>();
+  m["maker"] = wd.maker;
+  m["model"] = wd.model;
+  if (wd.prof >= 0 && wd.prof < (int)profs.size()) {
+    for (const char* k : {"art", "din_light", "ts_max_us"})
+      if (!profs[wd.prof][k].isNull()) m[k] = profs[wd.prof][k];
+  }
+  if (wd.sn.length()) m["sn"] = wd.sn;
+  if (wd.owner.length()) m["owner"] = wd.owner;
+  if (wd.shade > 0) m["shade_set"] = wd.shade;
+  mask::set_current(m.as<JsonVariantConst>());
+  web::broadcast("{\"ev\":\"mask_changed\"}");
+}
+
+void wiz_run() {
+  if (pico.busy()) {
+    status("Meritev že poteka");
+    return;
+  }
+  wiz_apply();
+  wiz = W_RUN;
+  wiz_err = "";
+  list_wiz = false;
+  live_stop();
+  show_main();
+  had_error = false;
+  send_cmd("cycle");  // darkening + opening: the best check of a mask
+  status("Merim ...");
+}
+
+void wiz_result() {
+  wiz_items.clear();
+  wiz_cols.clear();
+  wiz_ref.clear();
+  const char* type = last["type"] | "";
+  if (had_error || !have_last || strcmp(type, "cycle")) {
+    wiz_row("Test ni uspel" + (wiz_err.length() ? ": " + wiz_err : String()), -1, COL_FAIL);
+    wiz_row("", -1);
+    wiz_row("Ponovi test", 1, COL_ACCENT);
+    wiz_row("Nazaj na pripravo", 2);
+    wiz_row("", -1);
+    wiz_row("Konec", 3);
+  } else {
+    JsonVariantConst ev = last["eval"];
+    const bool has_ts = !ev["ts_ok"].isNull(), has_shade = !ev["shade_ok"].isNull();
+    const bool ok = (ev["ts_ok"] | true) && (ev["shade_ok"] | true);
+    if (!has_ts && !has_shade) wiz_row("Brez ocene (ni meje t_s ne stopnje)", -1);
+    else wiz_row(ok ? "USTREZA" : "NE USTREZA", -1, ok ? COL_OK : COL_FAIL);
+    const uint32_t ts_max = ev["ts_max"] | 0;
+    wiz_row("t_s " + fmt(last["stats"]["ts"][0] | NAN, 1, " µs") + (ts_max ? " (meja " + String(ts_max) + " µs)" : String()), -1,
+            has_ts ? ((ev["ts_ok"] | true) ? COL_TEXT : COL_FAIL) : COL_TEXT);
+    const float set = ev["shade_set"] | 0.0f;
+    wiz_row("Temno stanje DIN " + fmt(last["din_d"] | NAN, 1) + (set > 0 ? " (nastavljeno " + fmt_shade(set) + ")" : String()), -1,
+            has_shade ? ((ev["shade_ok"] | true) ? COL_TEXT : COL_FAIL) : COL_TEXT);
+    wiz_row("Graf in podrobnosti", 4);
+    wiz_row("Naslednja maska istega modela", 5, COL_ACCENT);
+    wiz_row("Nova maska", 6);
+  }
+  wiz_page = 0;
+  wiz_list("7/7 Rezultat");
+}
+
+void wiz_go(WizStep s) {
+  wiz = s;
+  wiz_items.clear();
+  wiz_cols.clear();
+  wiz_ref.clear();
+  wiz_page = 0;
+  JsonDocument p;
+  mask::profiles(p);
+  JsonArrayConst profs = p.as<JsonArrayConst>();
+  switch (s) {
+    case W_MAKER: {
+      std::vector<String> makers;
+      for (JsonVariantConst q : profs) {
+        const String mk = q["maker"] | "";
+        bool seen = !mk.length();
+        for (const String& x : makers) seen = seen || x.equalsIgnoreCase(mk);
+        if (!seen) makers.push_back(mk);
+      }
+      std::sort(makers.begin(), makers.end(), [](const String& a, const String& b) { return strcasecmp(a.c_str(), b.c_str()) < 0; });
+      for (const String& mk : makers) wiz_row(mk, 0, mk.equalsIgnoreCase(wd.maker) ? COL_ACCENT : COL_TEXT);
+      wiz_row("Drug proizvajalec ...", -1, COL_TEXT2);
+      wiz_list("1/7 Proizvajalec");
+      break;
+    }
+    case W_MAKER_KB: wiz_kb("Proizvajalec", wd.maker); break;
+    case W_MODEL: {
+      std::vector<int> idx;
+      for (size_t i = 0; i < profs.size(); i++)
+        if (wd.maker.equalsIgnoreCase(profs[i]["maker"] | "")) idx.push_back(i);
+      std::sort(idx.begin(), idx.end(), [&](int a, int b) { return strcasecmp(profs[a]["model"] | "", profs[b]["model"] | "") < 0; });
+      for (int i : idx) {
+        const char* art = profs[i]["art"] | "";
+        wiz_row(String((const char*)(profs[i]["model"] | "")) + (*art ? String(" · ") + art : String()), i,
+                i == wd.prof ? COL_ACCENT : COL_TEXT);
+      }
+      wiz_row("Drug model ...", -1, COL_TEXT2);
+      wiz_list("2/7 Model");
+      break;
+    }
+    case W_MODEL_KB: wiz_kb("Model", wd.model); break;
+    case W_SN: wiz_kb("3/7 Serijska številka", wd.sn); break;
+    case W_OWNER:
+      if (!wd.owner.length()) wd.owner = store.owner_of(wd.sn);  // a known mask: its customer
+      wiz_kb("4/7 Stranka (lastnik)", wd.owner);
+      break;
+    case W_SHADE: {
+      float lo = 5, hi = 14;
+      if (wd.prof >= 0 && wd.prof < (int)profs.size() && profs[wd.prof]["manual"].size() == 2) {
+        lo = ceilf(profs[wd.prof]["manual"][0] | 5.0f);
+        hi = floorf(profs[wd.prof]["manual"][1] | 14.0f);
+      }
+      for (float v = lo; v <= hi + 0.01f; v += 1.0f)
+        wiz_row("Stopnja " + fmt_shade(v), (int)lroundf(v * 2), fabsf(v - wd.shade) < 0.01f ? COL_ACCENT : COL_TEXT);
+      wiz_row("Brez stopnje (temno stanje ni ocenjeno)", 0, COL_TEXT2);
+      wiz_list("5/7 Stopnja");
+      break;
+    }
+    case W_PREP: {
+      const String sh = wd.shade > 0 ? fmt_shade(wd.shade) : String("-");
+      wiz_row("Maska ima sobno temperaturo", -1);
+      wiz_row("Na maski stopnja " + sh + ", samodejna izklopljena", -1);
+      wiz_row("Način varjenja (ne brušenje), maska vklopljena", -1);
+      wiz_row("Maska na glavi, nos na notranji leči", -1);
+      wiz_row("Stojalo k maski, cevka na zunanji leči", -1);
+      wiz_row("Začni test →", 1, COL_ACCENT);
+      wiz_list("6/7 Priprava");
+      break;
+    }
+    case W_RESULT: wiz_result(); break;
+    default: break;
+  }
+}
+
+void wiz_begin() {
+  live_stop();
+  wd = WizData();
+  wiz_go(W_MAKER);
+}
+
+void wiz_back() {
+  switch (wiz) {
+    case W_MAKER: case W_RESULT: case W_OFF: wiz_end(); break;
+    case W_MAKER_KB: wiz_go(W_MAKER); break;
+    case W_MODEL: wiz_go(W_MAKER); break;
+    case W_MODEL_KB: wiz_go(wd.custom_maker ? W_MAKER_KB : W_MODEL); break;
+    case W_SN: wiz_go(wd.custom_model ? W_MODEL_KB : W_MODEL); break;
+    case W_OWNER: wiz_go(W_SN); break;
+    case W_SHADE: wiz_go(W_OWNER); break;
+    case W_PREP: wiz_go(W_SHADE); break;
+    default: break;
+  }
+}
+
+void wiz_list_touch(uint8_t id) {
+  if (id == 1) {
+    wiz_back();
+    return;
+  }
+  if (id == 2 || id == 3) {
+    wiz_page += id == 3 ? 1 : -1;
+    wiz_fill();
+    return;
+  }
+  if (id < 5 || id >= 5 + PROF_ROWS) return;
+  const int e = wiz_page * PROF_ROWS + (id - 5);
+  if (e >= (int)wiz_items.size()) return;
+  const int ref = wiz_ref[e];
+  switch (wiz) {
+    case W_MAKER:
+      if (ref < 0) {
+        wd.custom_maker = wd.custom_model = true;
+        wd.prof = -1;
+        wiz_go(W_MAKER_KB);
+      } else {
+        if (!wd.maker.equalsIgnoreCase(wiz_items[e])) wd.prof = -1;
+        wd.maker = wiz_items[e];
+        wd.custom_maker = false;
+        wiz_go(W_MODEL);
+      }
+      break;
+    case W_MODEL:
+      if (ref < 0) {
+        wd.custom_model = true;
+        wd.prof = -1;
+        wiz_go(W_MODEL_KB);
+      } else {
+        JsonDocument p;
+        mask::profiles(p);
+        wd.prof = ref;
+        wd.model = (const char*)(p[ref]["model"] | "");
+        wd.custom_model = false;
+        wiz_go(W_SN);
+      }
+      break;
+    case W_SHADE:
+      wd.shade = ref / 2.0f;
+      wiz_go(W_PREP);
+      break;
+    case W_PREP:
+      if (ref == 1) wiz_run();
+      break;
+    case W_RESULT:
+      if (ref == 1) wiz_run();
+      else if (ref == 2) wiz_go(W_PREP);
+      else if (ref == 3 || ref == 4) wiz_end();
+      else if (ref == 5) {  // the same model again: serial number, customer stays
+        wd.sn = "";
+        wiz_go(W_SN);
+      } else if (ref == 6) {
+        wiz_begin();
+      }
+      break;
+    default: break;
+  }
+}
+
+// keyboard page: 1 = cancel, 2 = OK (the text comes back with "get kIn.txt")
+void wiz_kb_touch(uint8_t id) {
+  if (wiz == W_OFF) {
+    show_main();
+    return;
+  }
+  if (id == 1) {
+    wiz_back();
+    return;
+  }
+  if (id != 2) return;
+  nex.get_txt("kIn", [](bool ok, const String& got) {
+    if (!ok) return;
+    String s = got;
+    s.trim();
+    switch (wiz) {
+      case W_MAKER_KB:
+        if (!s.length()) return;
+        wd.maker = s;
+        wiz_go(W_MODEL_KB);
+        break;
+      case W_MODEL_KB:
+        if (!s.length()) return;
+        wd.model = s;
+        wiz_go(W_SN);
+        break;
+      case W_SN:
+        if (s != wd.sn) wd.owner = "";  // another mask: look its customer up again
+        wd.sn = s;
+        wiz_go(W_OWNER);
+        break;
+      case W_OWNER:
+        wd.owner = s;
+        wiz_go(W_SHADE);
+        break;
+      default: break;
+    }
+  });
+}
+
 void on_touch(uint8_t page, uint8_t id) {
+  if (page == P_KBD) {
+    wiz_kb_touch(id);
+    return;
+  }
   if (page == P_MAIN) {
-    if (id == 6) start_measure();
+    if (id == 15) wiz_begin();  // bWiz
+    else if (id == 6) start_measure();
     else if (id == 7) {
       const bool was_live = mode == LIVE;
       live_stop();
@@ -759,7 +1094,8 @@ void on_touch(uint8_t page, uint8_t id) {
       mask_touch(id);
     }
   } else if (page == P_PROFILES) {
-    profiles_touch(id);
+    if (list_wiz) wiz_list_touch(id);
+    else profiles_touch(id);
   } else if (page == P_WIFI) {
     if (id == 1) {  // back: the numbers on settings are global, only the WiFi line changes
       nex.page(P_SETTINGS);
@@ -796,7 +1132,7 @@ void loop() {
     if (nex.current_page() == P_WIFI) fill_wifi();
     if (nex.current_page() == P_MASK && mask::version() != mask_shown) fill_mask_page();  // changed on the web page
     if (nex.current_page() == P_MAIN && mask::version() != mask_head_shown) draw_mask_head();
-    if (nex.current_page() == P_PROFILES && mask::version() != prof_shown) fill_profiles();
+    if (nex.current_page() == P_PROFILES && !list_wiz && mask::version() != prof_shown) fill_profiles();
     update_icons();
   }
   if (live_on && (int32_t)(millis() - live_keep_at) >= 0) live_send(false);
@@ -828,6 +1164,7 @@ void on_pico_event(JsonDocument& ev) {
     had_error = true;
     const char* s = short_error(ev["code"] | "");
     status(String(s ? s : (const char*)(ev["msg"] | "Napaka")));
+    if (wiz == W_RUN) wiz_err = s ? s : (const char*)(ev["msg"] | "napaka");
   } else if (!strcmp(e, "calibrated")) {
     iopen_na = ev["iopen_na"] | NAN;
     status("Kalibrirano: brez maske " + fmt((float)(ev["iopen_na"] | NAN) / 1000.0f, 1, " µA"));
@@ -839,6 +1176,7 @@ void on_pico_event(JsonDocument& ev) {
     iopen_na = (ev["cal"] | false) ? (float)(ev["iopen_na"] | NAN) : NAN;
   } else if (!strcmp(e, "done")) {
     if (!had_error) status(idle_text);
+    if (wiz == W_RUN) wiz_go(W_RESULT);
   } else if (!strcmp(e, "live")) {  // also when the web page started it
     if (mode == LIVE && nex.current_page() == P_MAIN) live_show(ev);
   } else if (!strcmp(e, "live_end")) {

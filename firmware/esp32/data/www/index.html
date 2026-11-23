@@ -19,12 +19,20 @@
   </div>
 </header>
 <nav class="tabs" role="tablist">
+  <button role="tab" data-tab="wiz" aria-selected="false">Nova maska</button>
   <button role="tab" data-tab="meas" aria-selected="true">Meritev</button>
   <button role="tab" data-tab="hist" aria-selected="false">Zgodovina</button>
   <button role="tab" data-tab="set" aria-selected="false">Nastavitve</button>
   <button role="tab" data-tab="guide" aria-selected="false">Navodila</button>
 </nav>
 <main>
+  <section id="tab-wiz" hidden>
+    <div class="wiz">
+      <ol class="wizsteps" id="wizsteps"></ol>
+      <div id="wizbody"></div>
+      <div class="row wiznav"><button id="wizback" type="button" class="ghost">Nazaj</button><button id="wiznext" type="button" class="primary">Naprej</button></div>
+    </div>
+  </section>
   <section id="tab-meas">
     <details class="maskbox" id="maskbox">
       <summary><b>Maska</b> <span id="masksum">ni vpisana</span></summary>
@@ -68,6 +76,7 @@
       <button data-exp="xlsx">XLSX</button>
       <button data-exp="pdf">PDF</button>
       <button id="report" type="button">Zapisnik maske (PDF)</button>
+      <button id="mailbtn" type="button">Po e-pošti</button>
       <button id="editmask" type="button" class="ghost" hidden>Popravi podatke o maski</button>
     </div>
     <details class="maskbox" id="editbox" hidden>
@@ -149,7 +158,7 @@
   </section>
 
   <section id="tab-hist" hidden>
-    <div class="row"><label class="inl">Išči<input type="text" id="hfilter" placeholder="maska, serijska št., vrsta"></label></div>
+    <div class="row"><label class="inl">Išči<input type="text" id="hfilter" placeholder="maska, serijska št., stranka, vrsta"></label></div>
     <div class="row" id="hbulk">
       <button type="button" id="hexport" disabled>Izvozi izbrane (ZIP)</button>
       <button type="button" id="hdelete" class="ghost" disabled>Izbriši izbrane</button>
@@ -236,6 +245,21 @@
         <p class="note" id="devnote"></p>
         <p class="note" id="bootnote"></p>
         <div class="row"><button id="picoreset" type="button" class="ghost">Ponovno zaženi Pico</button></div>
+      </fieldset>
+      <fieldset>
+        <legend>E-pošta</legend>
+        <p class="note" id="mailnote"></p>
+        <p class="note" data-lang="sl">Nastavitve prebere tester s kartice SD ob zagonu: <code>smtp.txt</code> z vrsticami
+          <code>host=</code>, <code>port=</code>, <code>user=</code>, <code>pass=</code>, <code>from=</code> in
+          <code>prejemniki.txt</code> z enim naslovom v vrstici (zamenja ves seznam). Shrani ju in s kartice izbriše.
+          Geslo se tu ne prikaže.</p>
+        <p class="note" data-lang="en" hidden>The tester reads the settings from the SD card at start: <code>smtp.txt</code> with
+          the lines <code>host=</code>, <code>port=</code>, <code>user=</code>, <code>pass=</code>, <code>from=</code> and
+          <code>prejemniki.txt</code> with one address per line (replaces the whole list). It stores them and deletes the
+          files from the card. The password is never shown here.</p>
+        <label>Preizkusno sporočilo<select id="mailtestto"></select></label>
+        <div class="row"><button id="mailtest" type="button">Pošlji preizkusno sporočilo</button></div>
+        <p class="note" id="mailtestnote"></p>
       </fieldset>
       <fieldset>
         <legend>Posodobitve</legend>
@@ -332,6 +356,8 @@
 
         <h3>3. Podatki o maski (zavihek Meritev, okvir Maska)</h3>
         <ul>
+          <li>Najlažje: zavihek <b>Nova maska</b> (na zaslonu gumb <b>Nova</b>) te vodi skozi podatke, pripravo in test do
+            rezultata in zapisnika.</li>
           <li>Izberi profil: izpolni proizvajalca, model, številko artikla, svetlo stanje in mejo t_s. Profil lahko izbereš
             tudi na zaslonu.</li>
           <li>Vpiši serijsko številko (po njej Zapisnik maske združi meritve iste maske) in nastavljeno stopnjo (brez nje
@@ -439,6 +465,8 @@
 
         <h3>3. Helmet data (Measurement tab, Helmet box)</h3>
         <ul>
+          <li>Easiest: the <b>New helmet</b> tab (on the display the <b>Nova</b> button) takes you through the data, the
+            preparation and the test to the result and the report.</li>
           <li>Pick a profile: it fills in the manufacturer, model, article number, light state and t_s limit. The profile
             can also be picked on the display.</li>
           <li>Enter the serial number (the Helmet report groups the tests of one helmet by it) and the shade set (without it
@@ -513,6 +541,21 @@
     </div>
   </section>
 </main>
+<dialog id="maildlg" aria-labelledby="mailtitle">
+  <form method="dialog">
+    <h3 id="mailtitle">Pošlji po e-pošti</h3>
+    <p class="note" id="mailwhat"></p>
+    <div class="mailgroup"><b>Prejemniki</b><div id="mailto"></div></div>
+    <div class="mailgroup"><b>Priloge</b>
+      <label class="chk"><input type="checkbox" id="ma_pdf" checked> PDF meritve</label>
+      <label class="chk"><input type="checkbox" id="ma_csv" checked> CSV meritve</label>
+      <label class="chk"><input type="checkbox" id="ma_rep"> Zapisnik maske (PDF)</label>
+    </div>
+    <label>Opomba<textarea id="mailtext" rows="3"></textarea></label>
+    <p class="note" id="mailstate" aria-live="polite"></p>
+    <div class="row"><button id="mailgo" type="button" class="primary">Pošlji</button><button value="cancel" class="ghost">Zapri</button></div>
+  </form>
+</dialog>
 <div id="helptip" role="tooltip" hidden></div>
 <script src="i18n.js"></script>
 <script src="app.js"></script>

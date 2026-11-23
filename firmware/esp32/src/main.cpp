@@ -5,6 +5,7 @@
 #include <LittleFS.h>
 #include "ambient.h"
 #include "bootlog.h"
+#include "mail.h"
 #include "mask.h"
 #include "net.h"
 #include "ota.h"
@@ -105,10 +106,21 @@ void on_pico_event(const char* line, JsonDocument& ev) {
     if (!strcmp(e, "error")) led(40, 0, 0);
   } else if (!strcmp(e, "done")) {
     if (store.recording()) {
-      store.finish(have_result ? &last_result : nullptr);
-      String saved = "{\"ev\":\"saved\",\"id\":" + String(store.current_id()) + "}";
-      web::broadcast(saved.c_str());
-      ui::on_saved(store.current_id());
+      if (store.finish(have_result ? &last_result : nullptr)) {
+        String saved = "{\"ev\":\"saved\",\"id\":" + String(store.current_id()) + "}";
+        web::broadcast(saved.c_str());
+        ui::on_saved(store.current_id());
+      } else {  // e.g. the card was pulled out: shown like a Pico error
+        JsonDocument err;
+        err["ev"] = "error";
+        err["code"] = "save";
+        err["msg"] = store.on_card() ? "Meritve ni bilo mogoče shraniti: preveri kartico SD."
+                                     : "Meritve ni bilo mogoče shraniti: pomnilnik je poln?";
+        String s;
+        serializeJson(err, s);
+        web::broadcast(s.c_str());
+        ui::on_pico_event(err);
+      }
     }
     led(0, 20, 0);
   }
@@ -126,6 +138,7 @@ void setup() {
   LittleFS.begin(true);
   bootlog::stage(bootlog::STORE);
   store.begin();
+  mail::begin();  // SMTP settings and recipients from the card
   bootlog::stage(bootlog::MASK);
   mask::begin();
   bootlog::stage(bootlog::NET);
@@ -148,6 +161,7 @@ void loop() {
   ambient.loop();
   net::loop();
   web::loop();
+  mail::loop();
   ota::loop();
   mask::loop();
   // ask the Pico for its status (cassette temperature) while idle

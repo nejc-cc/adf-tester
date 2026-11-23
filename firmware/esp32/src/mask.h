@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 // The filter under test. "current" is copied into the meta line of every new measurement:
-//   {"maker","model","art","sn","din_light","shade_set","ts_max_us","note"}
+//   {"maker","model","art","sn","owner","din_light","shade_set","ts_max_us","note"} (owner = customer)
 // din_light = known light state (anchors the DIN scale), shade_set = shade set on the filter during the test,
 // ts_max_us = switching-time limit. Saved profiles hold the data per model (see mask_profiles.h).
 namespace mask {

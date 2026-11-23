@@ -47,8 +47,13 @@ void Nextion::page(uint8_t p) {
 }
 
 void Nextion::get_val(const char* obj, ValFn cb) {
-  pending_.emplace_back(cb, millis());
+  pending_.push_back({cb, nullptr, millis()});
   cmd(String("get ") + obj + ".val");
+}
+
+void Nextion::get_txt(const char* obj, TxtFn cb) {
+  pending_.push_back({nullptr, cb, millis()});
+  cmd(String("get ") + obj + ".txt");
 }
 
 void Nextion::loop() {
@@ -66,11 +71,12 @@ void Nextion::loop() {
       ff_ = 0;
     }
   }
-  // drop numeric requests the display never answered
-  while (!pending_.empty() && millis() - pending_.front().second > 500) {
-    auto cb = pending_.front().first;
+  // drop requests the display never answered
+  while (!pending_.empty() && millis() - pending_.front().ms > 500) {
+    Pending p = pending_.front();
     pending_.pop_front();
-    cb(false, 0);
+    if (p.val) p.val(false, 0);
+    if (p.txt) p.txt(false, String());
   }
 }
 
@@ -89,9 +95,20 @@ void Nextion::frame() {
     case 0x71:  // numeric value, little endian
       if (len_ >= 5 && !pending_.empty()) {
         const int32_t v = (int32_t)(buf_[1] | (buf_[2] << 8) | (buf_[3] << 16) | ((uint32_t)buf_[4] << 24));
-        auto cb = pending_.front().first;
+        Pending p = pending_.front();
         pending_.pop_front();
-        cb(true, v);
+        if (p.val) p.val(true, v);
+        else if (p.txt) p.txt(false, String());
+      }
+      break;
+    case 0x70:  // string (UTF-8), up to the terminator
+      if (!pending_.empty()) {
+        String s;
+        for (size_t i = 1; i < len_; i++) s += (char)buf_[i];
+        Pending p = pending_.front();
+        pending_.pop_front();
+        if (p.txt) p.txt(true, s);
+        else if (p.val) p.val(false, 0);
       }
       break;
     default:

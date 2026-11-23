@@ -1,7 +1,8 @@
-# ESP32-S3-Zero, 4 MB: two 1.44 MB app slots for updates over WiFi, the rest LittleFS for measurements.
+# ESP32-S3-Zero, 4 MB: two 1.69 MB app slots for updates over WiFi (the e-mail TLS needs the room), the rest LittleFS:
+# settings (/cfg) and the measurements when there is no SD card. A change here needs one upload over USB.
 # Name,   Type, SubType, Offset,   Size,     Flags
 nvs,      data, nvs,     0x9000,   0x5000,
 otadata,  data, ota,     0xe000,   0x2000,
-app0,     app,  ota_0,   0x10000,  0x170000,
-app1,     app,  ota_1,   0x180000, 0x170000,
-spiffs,   data, spiffs,  0x2F0000, 0x110000,
+app0,     app,  ota_0,   0x10000,  0x1B0000,
+app1,     app,  ota_1,   0x1C0000, 0x1B0000,
+spiffs,   data, spiffs,  0x370000, 0x90000,

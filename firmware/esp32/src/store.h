@@ -5,8 +5,10 @@
 #include <mutex>
 #include <vector>
 
-// Measurements on LittleFS: /m/<id>.jsonl holds a meta line, the Pico's curve lines and its result line.
+// Measurements on the microSD card when one is mounted at start, otherwise on LittleFS:
+// /m/<id>.jsonl holds a meta line, the Pico's curve lines and its result line.
 // /m/index.json keeps one summary per measurement for the history list.
+// Measurements made without the card move onto it at the next start with the card.
 struct CurvePoint {
   int32_t t10;  // tenths of us
   int32_t ppb;  // r * 1e9
@@ -15,10 +17,17 @@ struct CurvePoint {
 
 class Store {
  public:
-  void begin();
+  void begin();  // after LittleFS: mounts the card if there is one
+  bool on_card() const;
+  fs::FS& files();  // where the measurements are
+  uint64_t used_bytes();
+  uint64_t total_bytes();
+  static bool copy(fs::FS& from, fs::FS& to, const String& path);  // one file, same path; true when complete
   void start(const char* type, const String& meta_json);  // on "busy"
   void append(const char* line);                          // curve / result / error lines
-  void finish(JsonDocument* result);                      // on "done"
+  bool finish(JsonDocument* result);                      // on "done"; false when the file could not be written
+  void recent(size_t n, JsonDocument& out);               // the last n index entries, oldest first
+  String owner_of(const String& sn);                      // customer of the newest test of this serial number
   bool recording() const { return recording_; }
   uint32_t current_id() const { return id_; }
   uint32_t next_id() const { return next_id_; }

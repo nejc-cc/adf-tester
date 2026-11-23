@@ -2,7 +2,7 @@
 
 usage:  python render_png.py            (needs Pillow + numpy; KiCad's python has both)
 
-design/*.dc.html (Main, Settings, Numpad, Wifi, History, Mask, Profiles) are the Claude Design components
+design/*.dc.html (Main, Settings, Numpad, Wifi, History, Mask, Profiles, Keyboard) are the Claude Design components
 (canvas "ADF tester Nextion UI"); each takes a `variant` prop: normal / pressed / preview.
 Every picture is rendered by headless Edge (or Chrome) at exactly 480 x 320, grayscale
 antialiasing, then truncated to RGB565 (R, B & 0xF8, G & 0xFC) so the PNG shows what the
@@ -23,7 +23,8 @@ PICTURES = [("main_0", "Main", "normal"), ("main_1", "Main", "pressed"),
             ("wifi_0", "Wifi", "normal"), ("wifi_1", "Wifi", "pressed"),
             ("history_0", "History", "normal"), ("history_1", "History", "pressed"),
             ("mask_0", "Mask", "normal"), ("mask_1", "Mask", "pressed"),  # picture ids 17, 18 (after the icons)
-            ("profiles_0", "Profiles", "normal"), ("profiles_1", "Profiles", "pressed")]  # 19, 20
+            ("profiles_0", "Profiles", "normal"), ("profiles_1", "Profiles", "pressed"),  # 19, 20
+            ("keyboard_0", "Keyboard", "normal"), ("keyboard_1", "Keyboard", "pressed")]  # 21, 22
 
 # small pictures (id 10-16) cut out of design/Icons.dc.html: name -> (x, y, w, h)
 ICONS = [("ic_wifi", (8, 8, 20, 20)), ("ic_ap", (36, 8, 20, 20)), ("ic_wifioff", (64, 8, 20, 20)),
@@ -32,7 +33,7 @@ ICONS = [("ic_wifi", (8, 8, 20, 20)), ("ic_ap", (36, 8, 20, 20)), ("ic_wifioff",
 
 # component rectangles (x, y, w, h) from komponente.md
 BUTTONS = {
-    "Main": [(312, 6, 160, 56), (312, 68, 48, 46), (368, 68, 48, 46), (424, 68, 48, 46)],
+    "Main": [(312, 6, 104, 56), (424, 6, 48, 56), (312, 68, 48, 46), (368, 68, 48, 46), (424, 68, 48, 46)],
     "Settings": [(148, 176, 84, 44), (244, 270, 228, 44), (8, 270, 228, 44), (8, 4, 56, 44), (344, 4, 128, 44)],
     "Mask": [(8, 4, 56, 44), (8, 60, 56, 72), (416, 60, 56, 72), (296, 146, 48, 44), (420, 146, 48, 44),
              (296, 204, 48, 44), (420, 204, 48, 44), (8, 270, 228, 44)],
@@ -41,6 +42,9 @@ BUTTONS = {
     "Numpad": [(x, y, 72, 70) for y in (8, 86, 164, 242) for x in (240, 320, 400)]
               + [(8, 164, 216, 70), (8, 242, 216, 70)],
     "Wifi": [(8, 4, 56, 44), (384, 270, 84, 44)],
+    # keyboard: cancel, OK, 4 rows of 10 keys (x 6 + 47 i, y 102 + 44 r), space, backspace, clear
+    "Keyboard": [(8, 4, 56, 44), (408, 4, 64, 44)] + [(6 + 47 * c, 102 + 44 * r, 44, 40) for r in range(4) for c in range(10)]
+                + [(6, 278, 279, 40), (288, 278, 91, 40), (382, 278, 91, 40)],
 }
 FIELDS = {  # rectangles that must be one flat colour (the component's bco)
     "Main": [((8, 4, 292, 115), (16, 20, 24))],
@@ -49,7 +53,8 @@ FIELDS = {  # rectangles that must be one flat colour (the component's bco)
                  ((384, 182, 76, 32), (32, 40, 48)), ((42, 229, 400, 34), (24, 32, 40))],
     "History": [((16, 58 + 52 * i + dy, 420, h), (24, 32, 40)) for i in range(5) for dy, h in ((6, 16), (22, 20))],
     "Numpad": [((8, 8, 216, 20), (16, 20, 24)), ((8, 30, 216, 16), (16, 20, 24)), ((16, 56, 200, 96), (32, 40, 48))],
-    "Profiles": [((240, 16, 104, 20), (16, 20, 24))],
+    "Profiles": [((240, 16, 104, 20), (16, 20, 24)), ((72, 4, 164, 44), (16, 20, 24))],
+    "Keyboard": [((72, 4, 328, 44), (16, 20, 24)), ((16, 58, 448, 34), (32, 40, 48))],
     "Mask": [((80, 78, 296, 20), (24, 32, 40)), ((80, 100, 296, 28), (24, 32, 40)),
              ((354, 152, 60, 32), (32, 40, 48)), ((354, 210, 60, 32), (32, 40, 48))],
     "Wifi": [((16, y, 200, 18), (24, 32, 40)) for y in (82, 132, 182, 232)]
@@ -148,7 +153,7 @@ def main():
             Image.fromarray(sheet[y:y + h, x:x + w].copy(), "RGB").save(os.path.join(IMG, name + ".png"), optimize=True)
             print("img/%s.png" % name)
     bad = 0
-    for source in ("Main", "Settings", "Numpad", "Wifi", "History", "Mask", "Profiles"):
+    for source in ("Main", "Settings", "Numpad", "Wifi", "History", "Mask", "Profiles", "Keyboard"):
         a, b = source.lower() + "_0", source.lower() + "_1"
         diff = (pics[a] != pics[b]).any(axis=2)
         n = outside(diff, BUTTONS[source])

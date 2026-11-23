@@ -130,7 +130,7 @@ async function loadMeas(id) {
 }
 
 // ---------------------------------------------------------------- summary
-const MASK_ROWS = ['Maska', 'Serijska številka', 'Opomba o maski'];
+const MASK_ROWS = ['Maska', 'Serijska številka', 'Stranka', 'Opomba o maski'];
 const verdictText = (ok) => (ok === undefined || ok === null ? '–' : T(ok ? 'ustreza' : 'ne ustreza'));
 
 // --- comparison with the requirements: what was measured, what it is compared with and where that comes from.
@@ -210,9 +210,10 @@ function summaryRows(m, pdf = false) {
   const mk = meta.mask || {};
   const rows = [];
   const type = r.type || meta.type;
-  if (maskName(mk) || mk.sn) {
+  if (maskName(mk) || mk.sn || mk.owner) {
     rows.push(['Maska', (maskName(mk) || '–') + (mk.art ? ` (${mk.art})` : '')]);
     if (mk.sn) rows.push(['Serijska številka', mk.sn]);
+    if (mk.owner) rows.push(['Stranka', mk.owner]);
   }
   if (type === 'darken' || type === 'cycle') {
     const st = r.stats || {};
@@ -534,7 +535,9 @@ function renderPoints() {
 }
 
 // ---------------------------------------------------------------- exports
+let collect = null;  // while attachments for an e-mail are made: the files land here instead of downloading
 function download(blob, name) {
+  if (collect) { collect.push({ blob, name }); return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -904,6 +907,7 @@ async function exportReport() {
   line('Proizvajalec in model', name || '–');
   if (mk.art) line('Številka artikla', mk.art);
   line('Serijska številka', mk.sn || '–');
+  if (mk.owner) line('Stranka (lastnik)', mk.owner);
   if (fin(mk.din_light)) line('Svetlo stanje (podatek)', 'DIN ' + fmt(mk.din_light, 1));
   if (prof && prof.manual) line('Stopnje ročno / samodejno', `${rng(prof.manual)}${prof.auto ? ' / ' + rng(prof.auto) : ''}`);
   if (fin(mk.ts_max_us)) line('Meja preklopnega časa', `${mk.ts_max_us} µs (23 °C)`);
@@ -940,6 +944,188 @@ async function exportReport() {
   pdfSave(w.pages, `${L('zapisnik', 'report')}_${tag}.pdf`);
 }
 $('#report').addEventListener('click', exportReport);
+
+// ---------------------------------------------------------------- e-mail
+// The tester sends over SMTP; its settings come from the SD card (smtp.txt, prejemniki.txt), see firmware/README.md.
+let mailCfg = null;
+const mailReady = (c) => !!(c && c.host && c.user && c.pass && c.from && (c.to || []).length);
+
+// the tester's messages are Slovenian; English by their beginning (the rest is the server's own reply)
+const MAIL_EN = [
+  ['Poslano: ', 'Sent: '],
+  ['Nastavitve SMTP niso popolne: na kartico SD daj smtp.txt in ponovno zaženi tester.',
+    'SMTP settings are incomplete: put smtp.txt on the SD card and restart the tester.'],
+  ['Ni povezave s ', 'No connection to '], ['TLS ni uspel', 'TLS failed'],
+  ['Strežnik ne sprejme povezave: ', 'The server refuses the connection: '],
+  ['Prijava ni uspela (uporabnik ali geslo v smtp.txt): ', 'Login failed (user or password in smtp.txt): '],
+  ['Strežnik zavrne pošiljatelja ', 'The server refuses the sender '],
+  ['Strežnik zavrne prejemnika ', 'The server refuses the recipient '],
+  ['Strežnik ne sprejme sporočila: ', 'The server does not accept the message: '],
+  ['Pošiljanje se je prekinilo: ', 'Sending was interrupted: '],
+];
+function mailMsg(msg) {
+  if (lang !== 'en' || !msg) return msg || '';
+  for (const [sl, en] of MAIL_EN) if (msg.startsWith(sl)) return en + msg.slice(sl.length);
+  return msg;
+}
+const MAIL_ERR = {
+  busy: ['Pošiljanje že teče.', 'A message is already being sent.'],
+  measuring: ['Med meritvijo pošiljanje ni mogoče.', 'Not possible while measuring.'],
+  size: ['Priloge so prevelike (največ 1,5 MB).', 'The attachments are too large (1.5 MB at most).'],
+  to: ['Izberi vsaj enega prejemnika.', 'Pick at least one recipient.'],
+};
+const mailErr = (code) => L(...(MAIL_ERR[code] || ['Pošiljanje ni uspelo.', 'Sending failed.']));
+
+async function loadMail() {
+  try { mailCfg = await (await fetch('/api/mail')).json(); } catch { mailCfg = null; }
+  fillMailNote();
+  return mailCfg;
+}
+
+function fillMailNote() {
+  const c = mailCfg;
+  if (!c) { $('#mailnote').textContent = L('Nastavitev e-pošte ni bilo mogoče prebrati.', 'Could not read the e-mail settings.'); return; }
+  const parts = [c.host ? L(`Strežnik ${c.host}:${c.port}`, `Server ${c.host}:${c.port}`) : L('Strežnik ni nastavljen', 'No server set')];
+  if (c.user) parts.push(L(`uporabnik ${c.user}`, `user ${c.user}`));
+  parts.push(c.pass ? L('geslo je nastavljeno', 'password set') : L('gesla ni', 'no password'));
+  if (c.from) parts.push(L(`pošiljatelj ${c.from}`, `sender ${c.from}`));
+  let s = parts.join(', ') + '. ' + ((c.to || []).length ? L('Prejemniki: ', 'Recipients: ') + c.to.join(', ') + '.'
+    : L('Ni prejemnikov.', 'No recipients.'));
+  if (c.loaded) s += ' ' + L(`Ob tem zagonu prebrano s kartice: ${c.loaded}.`, `Read from the card at this start: ${c.loaded}.`);
+  if (!c.card) s += ' ' + L('Kartice SD ni: nastavitev ni mogoče spremeniti.', 'No SD card: the settings cannot be changed.');
+  if (c.card_txt) s += ' ' + L(`Datoteke .txt na kartici: ${c.card_txt}.`, `.txt files on the card: ${c.card_txt}.`);
+  if (c.last) s += ' ' + L('Zadnje pošiljanje: ', 'Last message: ') + mailMsg(c.last.msg);
+  $('#mailnote').textContent = s;
+  const sel = $('#mailtestto');
+  const keep = sel.value;
+  sel.replaceChildren(...(c.to || []).map((t, i) => new Option(t, String(i))));
+  if (keep && +keep < (c.to || []).length) sel.value = keep;
+  $('#mailtest').disabled = !mailReady(c) || c.busy;
+}
+
+// "maker model, SN … · type #id"
+function measTitle(m) {
+  const mk = (m.meta && m.meta.mask) || {};
+  const type = (m.result && m.result.type) || m.meta.type;
+  const who = [maskName(mk), mk.sn ? (lang === 'en' ? 'S/N ' : 'SN ') + mk.sn : ''].filter(Boolean).join(', ');
+  return [who, `${typeName(type) || T('meritev')}${m.id ? ' #' + m.id : ''}`].filter(Boolean).join(' · ');
+}
+
+function mailSubject(m) {
+  const req = m.result ? requirementRows(m) : [];
+  const v = req.length ? overallVerdict(req) : null;
+  return 'ADF tester: ' + [measTitle(m), v === null ? '' : overallText(v)].filter(Boolean).join(' · ');
+}
+
+function mailBody(m, note) {
+  const lines = [];
+  if (note.trim()) lines.push(note.trim(), '');
+  lines.push(mailSubject(m).replace(/^ADF tester: /, ''), tdate(m.meta.time), '');
+  for (const [k, v] of summaryRows(m, true)) lines.push(`${T(k)}: ${v}`);
+  const req = m.result ? requirementRows(m) : [];
+  if (req.length) {
+    lines.push('', T('Skupna ocena: ') + overallText(overallVerdict(req)));
+    for (const x of req) {
+      lines.push(`- ${T(x.crit)}${x.info ? ` (${L('informativno', 'for information')})` : ''}: ${x.meas}; `
+        + `${L('zahteva', 'requirement')} ${x.req}: ${reqVerdict(x)}`);
+    }
+  }
+  lines.push('', L('Sporočilo je samodejno poslal ADF tester.', 'This message was sent automatically by the ADF tester.'));
+  return lines.join('\n');
+}
+
+function mailState(s, err = false) {
+  $('#mailstate').textContent = s;
+  $('#mailstate').classList.toggle('err', err);
+}
+
+async function openMail() {
+  if (!cur) return setState(() => T('Najprej izberi meritev maske.'), true);
+  const c = await loadMail();
+  let last = [];
+  try { last = JSON.parse(localStorage.getItem('adf-mail-to') || '[]'); } catch { /* no storage */ }
+  const box = $('#mailto');
+  box.replaceChildren(...((c && c.to) || []).map((t, i) => {
+    const l = document.createElement('label');
+    l.className = 'chk';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = String(i);
+    cb.checked = last.includes(t);
+    l.append(cb, ' ' + t);
+    return l;
+  }));
+  $('#mailwhat').textContent = mailSubject(cur);
+  const ready = mailReady(c);
+  mailState(ready ? '' : L('E-pošta ni nastavljena (Nastavitve → E-pošta).', 'E-mail is not set up (Settings → E-mail).'), !ready);
+  $('#mailgo').disabled = !ready || c.busy;
+  $('#maildlg').showModal();
+}
+
+// files: [{blob, name}]; resolves to true when the tester took the message (the result comes as {"ev":"mail"})
+async function postMail(to, subject, text, files = []) {
+  const fd = new FormData();
+  fd.append('to', to.join(','));
+  fd.append('subject', subject);
+  fd.append('text', text);
+  for (const f of files) fd.append('file', f.blob, f.name);
+  const r = await fetch('/api/mail', { method: 'POST', body: fd }).catch(() => null);
+  if (r && r.status === 202) return { ok: true };
+  let code = '';
+  try { code = (await r.json()).error || ''; } catch { /* no body */ }
+  return { ok: false, code };
+}
+
+async function sendMail() {
+  const boxes = $$('#mailto input');
+  const to = boxes.filter((x) => x.checked).map((x) => x.value);
+  if (!to.length) return mailState(mailErr('to'), true);
+  try { localStorage.setItem('adf-mail-to', JSON.stringify(boxes.filter((x) => x.checked).map((x) => mailCfg.to[+x.value]))); } catch { /* no storage */ }
+  const files = [];
+  collect = files;
+  try {
+    if ($('#ma_pdf').checked) exportPdf();
+    if ($('#ma_csv').checked) exportCsv();
+    if ($('#ma_rep').checked) await exportReport();
+  } finally { collect = null; }
+  $('#mailgo').disabled = true;
+  mailState(L('Pošiljam …', 'Sending …'));
+  const res = await postMail(to, mailSubject(cur), mailBody(cur, $('#mailtext').value), files);
+  if (!res.ok) {
+    mailState(mailErr(res.code), true);
+    $('#mailgo').disabled = false;
+  }
+}
+
+$('#mailbtn').addEventListener('click', openMail);
+$('#mailgo').addEventListener('click', sendMail);
+$('#mailtest').addEventListener('click', async () => {
+  $('#mailtest').disabled = true;
+  $('#mailtestnote').classList.remove('err');
+  $('#mailtestnote').textContent = L('Pošiljam …', 'Sending …');
+  const res = await postMail([$('#mailtestto').value], L('ADF tester: preizkusno sporočilo', 'ADF tester: test message'),
+    L('Preizkusno sporočilo ADF testerja: pošiljanje po e-pošti deluje.\n\nSporočilo je samodejno poslal ADF tester.',
+      'A test message from the ADF tester: sending by e-mail works.\n\nThis message was sent automatically by the ADF tester.'));
+  if (!res.ok) {
+    $('#mailtestnote').textContent = mailErr(res.code);
+    $('#mailtestnote').classList.add('err');
+    $('#mailtest').disabled = false;
+  }
+});
+
+function onMailEvent(ev) {
+  const s = mailMsg(ev.msg);
+  if ($('#maildlg').open) {
+    mailState(s, !ev.ok);
+    $('#mailgo').disabled = false;
+  }
+  if (!$('#tab-set').hidden) {
+    $('#mailtestnote').textContent = s;
+    $('#mailtestnote').classList.toggle('err', !ev.ok);
+    loadMail();
+  }
+  setState(() => mailMsg(ev.msg), !ev.ok);
+}
 
 // ---------------------------------------------------------------- history
 let histList = [];
@@ -989,14 +1175,14 @@ function onSelClick(cb, shift) {
 function historyCsv(list) {
   const { sep, num, q } = csvFmt();
   const ok = (v) => (v === true ? T('ustreza') : v === false ? T('ne ustreza') : '');
-  const head = ['#', T('čas'), T('vrsta'), T('Maska'), T('Serijska številka'), 't_s (µs)', L('3× temno (µs)', '3× dark (µs)'),
+  const head = ['#', T('čas'), T('vrsta'), T('Maska'), T('Serijska številka'), T('Stranka'), 't_s (µs)', L('3× temno (µs)', '3× dark (µs)'),
     L('DIN svetlo', 'Shade light'), L('vir', 'source'), L('DIN temno', 'Shade dark'), 'ΔDIN', T('Nastavljena stopnja'),
     L('ocena stopnje', 'shade verdict'), L('ocena t_s', 't_s verdict'), L('prag (mA)', 'threshold (mA)'),
     L('odpiranje 50 % (ms)', 'opening 50 % (ms)'), L('odpiranje 90 % (ms)', 'opening 90 % (ms)'), L('kaseta (°C)', 'cassette (°C)')];
   const lines = [head.map(q).join(sep)];
   for (const e of list) {
     const src = e.din_src === 'known' ? T('vpisano') : e.din_src === 'cal' ? T('kalibracija') : '';
-    lines.push([e.id, q(tdate(e.time)), q(typeName(e.type)), q(e.mask || ''), q(e.sn || ''), num(e.ts, 1), num(e.t3x, 1),
+    lines.push([e.id, q(tdate(e.time)), q(typeName(e.type)), q(e.mask || ''), q(e.sn || ''), q(e.owner || ''), num(e.ts, 1), num(e.t3x, 1),
       num(e.din_l, 2), q(src), num(e.din_d, 2), num(fin(e.d_od) ? (7 / 3) * e.d_od : NaN, 2), num(e.shade_set, 1),
       q(ok(e.shade_ok)), q(ok(e.ts_ok)), num(e.thr_ma, 2), num(usMs(e.t_open50), 2), num(usMs(e.t_open90), 2),
       num(e.ntc_c, 1)].join(sep));
@@ -1049,7 +1235,7 @@ $('#hdelete').addEventListener('click', deleteSelected);
 function renderHistory() {
   const tbl = $('#htable');
   const q = $('#hfilter').value.trim().toLowerCase();
-  const list = q ? histList.filter((e) => `${e.mask || ''} ${e.sn || ''} ${TYPE[e.type] || e.type} ${typeName(e.type)}`.toLowerCase().includes(q)) : histList;
+  const list = q ? histList.filter((e) => `${e.mask || ''} ${e.sn || ''} ${e.owner || ''} ${TYPE[e.type] || e.type} ${typeName(e.type)}`.toLowerCase().includes(q)) : histList;
   const res = (e) => e.type === 'darken' ? `t_s ${fmt(e.ts, 1)} µs · 3× ${fmt(e.t3x, 1)} µs`
     : e.type === 'cycle' ? `t_s ${fmt(e.ts, 1)} µs · 90 % ${fmt(usMs(e.t_open90), 0)} ms`
     : e.type === 'open' ? `50 % ${fmt(usMs(e.t_open50), 1)} ms · 90 % ${fmt(usMs(e.t_open90), 1)} ms`
@@ -1058,7 +1244,7 @@ function renderHistory() {
     : fin(e.d_od) ? `Δ ${fmt((7 / 3) * e.d_od, 1)}` : '–';
   const verdict = (e) => e.ts_ok === false || e.shade_ok === false ? `<span class="bad">${T('ne ustreza')}</span>`
     : e.ts_ok || e.shade_ok ? `<span class="ok">${T('ustreza')}</span>` : '';
-  const maskCell = (e) => escapeHtml([e.mask, e.sn && 'SN ' + e.sn].filter(Boolean).join(' · ')) || '–';
+  const maskCell = (e) => escapeHtml([e.mask, e.sn && 'SN ' + e.sn, e.owner].filter(Boolean).join(' · ')) || '–';
   const th = ['#', 'čas', 'vrsta', 'maska', 'rezultat', 'DIN'].map((s) => `<th>${T(s)}</th>`).join('');
   histShown = list;
   const pick = (e) => `<td><label class="hsel"><input type="checkbox" data-sel="${e.id}"${histSel.has(e.id) ? ' checked' : ''} aria-label="${T('Izberi')} #${e.id}"></label></td>`;
@@ -1097,7 +1283,14 @@ function fillSettings() {
     $('#btn').value = cfg.btn || 'darken';
   }
   fillDevNotes();
+  loadMail();
 }
+
+// "used / total" in the unit that suits the total (LittleFS ~1 MB in KB, a card in GB)
+const spaceText = (used, total) => {
+  const [div, d, unit] = total >= 2 ** 30 ? [2 ** 30, 1, ' GB'] : total >= 2 ** 24 ? [2 ** 20, 0, ' MB'] : [1024, 0, ' KB'];
+  return `${fmt(used / div, d)} / ${fmt(total / div, d, unit)}`;
+};
 
 // WiFi and device notes only: the status poll must not overwrite values being typed in the form
 function fillDevNotes() {
@@ -1109,11 +1302,12 @@ function fillDevNotes() {
       : L(`Povezan v ${w.ssid}, naslov ${w.ip} (http://adf-tester.local).`, `Connected to ${w.ssid}, address ${w.ip} (http://adf-tester.local).`);
     const p = devStatus.pico || {};
     const fs = devStatus.fs || {};
-    const space = `${Math.round((fs.used || 0) / 1024)} / ${Math.round((fs.total || 0) / 1024)} KB`;
+    const space = spaceText(fs.used || 0, fs.total || 0);
     const amb = devStatus.amb && devStatus.amb.sensor;
     $('#devnote').textContent = `ESP32 ${devStatus.fw}, Pico ${p.fw || '?'}; ` + L(
-      `prostor ${space}; ` + (amb ? `senzor okolice ${amb}` : 'senzor okolice ni priključen'),
-      `storage ${space}; ` + (amb ? `ambient sensor ${amb}` : 'no ambient sensor'));
+      (fs.sd ? `kartica SD ${space}; ` : `prostor ${space} (brez kartice SD); `) +
+        (amb ? `senzor okolice ${amb}` : 'senzor okolice ni priključen'),
+      (fs.sd ? `SD card ${space}; ` : `storage ${space} (no SD card); `) + (amb ? `ambient sensor ${amb}` : 'no ambient sensor'));
     const boots = Array.isArray(devStatus.boots) ? devStatus.boots : [];
     $('#bootnote').textContent = boots.length ? L('Zadnji zagoni: ', 'Last starts: ') + boots.map(bootText).join(' · ') : '';
   }
@@ -1187,7 +1381,10 @@ async function updateEsp() {
   try {
     await postFile('/api/ota/esp', f, (p) => fwState(T('Nalagam firmware ESP32 …'), p));
     fwState(T('Naloženo. ESP32 se ponovno zažene, stran se poveže sama.'));
-  } catch (e) { fwState(T('Napaka') + ': ' + e.message); }
+  } catch (e) {
+    fwState(e.message.includes('busy') ? T('Zaslon ali Pico se še posodablja. ESP32 posodobi, ko se konča.')
+      : T('Napaka') + ': ' + e.message);
+  }
 }
 async function updatePico() {
   const f = $('#fw_pico').files[0];
@@ -1417,6 +1614,7 @@ const MASK_FIELDS = [
   ['model', 'Model', 'text'],
   ['art', 'Številka artikla', 'text'],
   ['sn', 'Serijska številka', 'text'],
+  ['owner', 'Stranka (lastnik)', 'text'],
   ['din_light', 'Svetlo stanje (DIN, znano)', 'number', '0.1', 1, 6],
   ['shade_set', 'Nastavljena stopnja (DIN)', 'number', '0.5', 1, 16],
   ['ts_max_us', 'Meja t_s (µs)', 'number', '1', 0, 100000],
@@ -1498,6 +1696,7 @@ function renderMaskSum() {
   const m = readMask('m');
   const bits = [maskName(m) || T('ni vpisana')];
   if (m.sn) bits.push('SN ' + m.sn);
+  if (m.owner) bits.push(m.owner);
   if (m.shade_set) bits.push(T('nastavljena DIN') + ' ' + fmtShade(m.shade_set));
   $('#masksum').textContent = bits.join(' · ');
 }
@@ -1739,6 +1938,266 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') hideTip(); });
 window.addEventListener('scroll', hideTip, { passive: true });
 
+// ---------------------------------------------------------------- wizard: one helmet from start to report
+// Steps: maker, model, helmet data (serial number, customer, note), shade, preparation, test, result.
+// Before the test the data go to /api/mask (the same as the Helmet box), so the measurement carries them.
+const WIZ_STEPS = [['Proizvajalec', 'Manufacturer'], ['Model', 'Model'], ['Maska', 'Helmet'], ['Stopnja', 'Shade'],
+  ['Priprava', 'Preparation'], ['Test', 'Test'], ['Rezultat', 'Result']];
+const WIZ_CHECKS = [
+  ['Maska ima sobno temperaturo (meja t_s velja pri 23 °C).', 'The helmet is at room temperature (the t_s limit applies at 23 °C).'],
+  ['Na maski: način varjenja (ne brušenje), samodejna stopnja izklopljena, ročno nastavljena stopnja {s}.',
+    'On the helmet: welding mode (not grinding), automatic shade off, manual shade set to {s}.'],
+  ['Maska je na glavi, pena nosu se rahlo dotika notranje leče.', 'The helmet is on the head, the nose foam lightly touches the inner lens.'],
+  ['Stojalo je potisnjeno k maski, pena cevke se dotika zunanje leče.', 'The stand is pushed to the helmet, the tube foam touches the outer lens.'],
+];
+const wiz = {
+  step: 0, maker: '', otherMaker: false, model: '', otherModel: false, prof: null, din_light: '', ts_max_us: '',
+  sn: '', owner: '', note: '', shade: null, checks: [], test: 'cycle', thr: false,
+  running: false, queue: [], ids: [], err: '', progress: '', list: null,
+};
+
+function wizReset(keepModel = false) {
+  Object.assign(wiz, { sn: '', note: '', checks: [], running: false, queue: [], ids: [], err: '', progress: '' });
+  if (!keepModel) Object.assign(wiz, { maker: '', otherMaker: false, model: '', otherModel: false, prof: null, din_light: '', ts_max_us: '', owner: '', shade: null });
+  wiz.step = keepModel ? 2 : 0;
+}
+
+const wizMakers = () => {
+  const seen = new Map();
+  for (const p of profiles) if (p.maker && !seen.has(p.maker.toLowerCase())) seen.set(p.maker.toLowerCase(), p.maker);
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, 'sl'));
+};
+const wizModels = () => profiles.filter((p) => String(p.maker || '').toLowerCase() === wiz.maker.toLowerCase())
+  .sort((a, b) => String(a.model).localeCompare(String(b.model), 'sl'));
+function wizShades() {
+  const r = wiz.prof && wiz.prof.manual;
+  const lo = r ? Math.ceil(r[0]) : 5, hi = r ? Math.floor(r[1]) : 14;
+  const out = [];
+  for (let s = lo; s <= hi; s++) out.push(s);
+  return out;
+}
+
+// the data as the Helmet box keeps them
+function wizMask() {
+  const m = { maker: wiz.maker, model: wiz.model };
+  const p = wiz.prof;
+  if (p) {
+    if (p.art) m.art = p.art;
+    if (fin(p.din_light)) m.din_light = p.din_light;
+    if (fin(p.ts_max_us)) m.ts_max_us = p.ts_max_us;
+  } else {
+    const dl = Number(String(wiz.din_light).replace(',', '.')), ts = Number(String(wiz.ts_max_us).replace(',', '.'));
+    if (wiz.din_light !== '' && fin(dl)) m.din_light = dl;
+    if (wiz.ts_max_us !== '' && fin(ts)) m.ts_max_us = ts;
+  }
+  if (wiz.sn.trim()) m.sn = wiz.sn.trim();
+  if (wiz.owner.trim()) m.owner = wiz.owner.trim();
+  if (wiz.note.trim()) m.note = wiz.note.trim();
+  if (fin(wiz.shade)) m.shade_set = wiz.shade;
+  return m;
+}
+
+function wizValid() {
+  switch (wiz.step) {
+    case 0: return !!wiz.maker.trim();
+    case 1: return !!wiz.model.trim();
+    case 4: return WIZ_CHECKS.every((_, i) => wiz.checks[i]);
+    default: return true;
+  }
+}
+
+const wizBtn = (attrs, label, on = false, cls = '') => `<button type="button" ${attrs}${on ? ' aria-pressed="true"' : ''}${cls ? ` class="${cls}"` : ''}>${escapeHtml(label)}</button>`;
+
+function wizBody() {
+  const pick = (k, v) => `data-${k}="${escapeHtml(v)}"`;
+  switch (wiz.step) {
+    case 0:
+      return `<p class="note">${L('Izberi proizvajalca maske.', 'Pick the helmet manufacturer.')}</p><div class="wizgrid">`
+        + wizMakers().map((m) => wizBtn(pick('maker', m), m, !wiz.otherMaker && m.toLowerCase() === wiz.maker.toLowerCase())).join('')
+        + wizBtn('data-other="maker"', L('Drug proizvajalec', 'Other manufacturer'), wiz.otherMaker, 'ghost') + '</div>'
+        + (wiz.otherMaker ? `<label class="wizfield">${T('Proizvajalec')}<input id="wz_maker" type="text" autocomplete="off" value="${escapeHtml(wiz.maker)}"></label>` : '');
+    case 1:
+      return `<p class="note">${L(`Izberi model (${escapeHtml(wiz.maker)}).`, `Pick the model (${escapeHtml(wiz.maker)}).`)}</p><div class="wizgrid">`
+        + wizModels().map((p) => wizBtn(pick('model', p.model), p.model + (p.art ? ` · ${p.art}` : ''), !wiz.otherModel && wiz.prof === p)).join('')
+        + wizBtn('data-other="model"', L('Drug model', 'Other model'), wiz.otherModel, 'ghost') + '</div>'
+        + (wiz.otherModel ? `<div class="wizform"><label>${T('Model')}<input id="wz_model" type="text" autocomplete="off" value="${escapeHtml(wiz.model)}"></label>`
+          + `<label>${T('Svetlo stanje (DIN, znano)')}<input id="wz_din_light" type="number" step="0.1" min="1" max="6" value="${escapeHtml(wiz.din_light)}"></label>`
+          + `<label>${T('Meja t_s (µs)')}<input id="wz_ts_max_us" type="number" step="1" min="0" value="${escapeHtml(wiz.ts_max_us)}"></label>`
+          + `<p class="note">${L('Svetlo stanje je prva številka oznake na kaseti (npr. 4 pri 4/9-13), mejo t_s vzemi iz podatkov proizvajalca.',
+            'The light state is the first number of the cassette marking (e.g. 4 for 4/9-13); take the t_s limit from the manufacturer\'s data.')}</p></div>` : '');
+    case 2: {
+      const owners = [...new Set((wiz.list || []).map((e) => e.owner).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'sl'));
+      return `<p class="note">${escapeHtml(maskName(wizMask()))}</p><div class="wizform">`
+        + `<label>${T('Serijska številka')}<input id="wz_sn" type="text" autocomplete="off" value="${escapeHtml(wiz.sn)}"></label>`
+        + `<label>${T('Stranka (lastnik)')}<input id="wz_owner" type="text" autocomplete="off" list="wz_owners" value="${escapeHtml(wiz.owner)}"></label>`
+        + `<datalist id="wz_owners">${owners.map((o) => `<option value="${escapeHtml(o)}">`).join('')}</datalist>`
+        + `<label class="wide">${T('Opomba')}<input id="wz_note" type="text" autocomplete="off" value="${escapeHtml(wiz.note)}"`
+        + ` placeholder="${escapeHtml(L('npr. občutljivost 5, zakasnitev 2', 'e.g. sensitivity 5, delay 2'))}"></label>`
+        + `<p class="note wide" id="wz_seen">${escapeHtml(wizSeen())}</p></div>`;
+    }
+    case 3: {
+      const p = wiz.prof;
+      const info = [p && p.manual ? `${T('ročno')} ${rng(p.manual)}` : '', p && p.auto ? `${T('samodejno')} ${rng(p.auto)}` : ''].filter(Boolean).join(' · ');
+      return `<p class="note">${L('Stopnja, ki jo nastaviš na maski za test.', 'The shade you set on the helmet for the test.')}${info ? ' ' + escapeHtml(info) + '.' : ''}`
+        + (p && p.auto ? ' ' + T('Za oceno stopnje na maski izklopi ShadeTronic (ročni način). ') : '') + '</p><div class="wizgrid shades">'
+        + wizShades().map((s) => wizBtn(pick('shade', s), fmtShade(s), wiz.shade === s)).join('') + '</div>'
+        + `<div class="row">${wizBtn('data-noshade="1"', L('Brez stopnje (temno stanje ne bo ocenjeno)', 'No shade (the dark state is not judged)'), false, 'ghost')}</div>`;
+    }
+    case 4: {
+      const s = fin(wiz.shade) ? fmtShade(wiz.shade) : '–';
+      const pico = devStatus && devStatus.pico;
+      const warn = pico && !(pico.seen_ms < 15000 && pico.ready) ? `<p class="note err">${T('Pico se ne odziva')}</p>` : '';
+      return `<p class="note">${L('Preveri in odkljukaj, nato začni test. Med meritvijo se stojala in maske ne dotikaj.',
+        'Check and tick, then start the test. Do not touch the stand or the helmet while measuring.')}</p><div class="wizchecks">`
+        + WIZ_CHECKS.map((c, i) => `<label class="chk"><input type="checkbox" data-check="${i}"${wiz.checks[i] ? ' checked' : ''}> ${escapeHtml(L(...c).replace('{s}', s))}</label>`).join('')
+        + `</div><div class="wizform"><label>${L('Test', 'Test')}<select id="wz_test">`
+        + `<option value="cycle"${wiz.test === 'cycle' ? ' selected' : ''}>${T('Zatemnitev + odpiranje')}</option>`
+        + `<option value="darken"${wiz.test === 'darken' ? ' selected' : ''}>${T('Zatemnitev')}</option></select></label>`
+        + `<label class="chk"><input type="checkbox" id="wz_thr"${wiz.thr ? ' checked' : ''}> ${L('Nato še prag občutljivosti', 'Then also the sensitivity threshold')}</label></div>` + warn;
+    }
+    case 5:
+      return `<p class="wizbig">${escapeHtml(wiz.progress || T('Merim …'))}</p>`
+        + (wiz.err ? `<p class="note err">${escapeHtml(wiz.err)}</p><div class="row">${wizBtn('data-act="retry"', L('Ponovi test', 'Repeat the test'), false, 'primary')}`
+          + wizBtn('data-act="prep"', L('Nazaj na pripravo', 'Back to the preparation'), false, 'ghost') + '</div>'
+          : `<div class="row">${wizBtn('data-act="abort"', T('Prekini'), false, 'ghost')}</div>`);
+    case 6: return wizResultHtml();
+    default: return '';
+  }
+}
+
+// earlier tests of this serial number, from the history list
+function wizSeen() {
+  const sn = wiz.sn.trim();
+  if (!sn) return L('Brez serijske številke zapisnik združi meritve po modelu.', 'Without a serial number the report groups the tests by model.');
+  const same = (wiz.list || []).filter((e) => e.sn === sn).sort((a, b) => b.time - a.time);
+  if (!same.length) return L('Ta serijska številka še ni bila testirana.', 'This serial number has not been tested yet.');
+  const last = same[0];
+  const v = last.shade_ok === false || last.ts_ok === false ? T('NE USTREZA') : last.shade_ok || last.ts_ok ? T('USTREZA') : '';
+  return L(`Že testirana ${same.length}×, zadnjič ${tdate(last.time)}`, `Tested ${same.length}× before, last on ${tdate(last.time)}`)
+    + (v ? ` (${v})` : '') + (last.owner ? ` · ${last.owner}` : '') + '.';
+}
+
+let wizRes = null;  // {m, thr}: the measurements of the last wizard test
+function wizResultHtml() {
+  if (!wizRes || !wizRes.m) return `<p class="note">${L('Nalagam rezultat …', 'Loading the result …')}</p>`;
+  const m = wizRes.m;
+  const req = m.result ? requirementRows(m) : [];
+  const v = req.length ? overallVerdict(req) : null;
+  const rows = req.map((x) => `<tr><td>${escapeHtml(T(x.crit))}${x.info ? ` <span class="muted">(${L('informativno', 'for information')})</span>` : ''}</td>`
+    + `<td>${escapeHtml(x.meas)}</td><td>${escapeHtml(x.req)}</td><td class="${x.info || x.ok == null ? '' : x.ok ? 'ok' : 'bad'}">${escapeHtml(reqVerdict(x))}</td></tr>`).join('');
+  const thr = wizRes.thr && wizRes.thr.result && fin(wizRes.thr.result.thr_ma)
+    ? `<p class="note">${L('Prag občutljivosti', 'Sensitivity threshold')}: ${fmt(wizRes.thr.result.thr_ma, 1, ' mA')}</p>` : '';
+  return `<p class="wizbig ${v === null ? '' : v ? 'ok' : 'bad'}">${escapeHtml(overallText(v))}</p>`
+    + `<p class="note">${escapeHtml(measTitle(m))}${m.meta.mask && m.meta.mask.owner ? ' · ' + escapeHtml(m.meta.mask.owner) : ''}</p>`
+    + (rows ? `<div class="scrollx"><table class="wiztable"><thead><tr>${REQ_HEAD().slice(0, 3).map((h) => `<th>${escapeHtml(h)}</th>`).join('')}<th>${escapeHtml(T('Ocena'))}</th></tr></thead><tbody>${rows}</tbody></table></div>` : '')
+    + thr
+    + `<div class="row">${wizBtn('data-act="report"', T('Zapisnik maske (PDF)'))}${wizBtn('data-act="mail"', T('Po e-pošti'))}${wizBtn('data-act="open"', L('Odpri meritev', 'Open the measurement'), false, 'ghost')}</div>`
+    + `<div class="row">${wizBtn('data-act="same"', L('Naslednja maska istega modela', 'Next helmet of the same model'), false, 'primary')}${wizBtn('data-act="new"', T('Nova maska'))}</div>`;
+}
+
+function wizRender() {
+  $('#wizsteps').innerHTML = WIZ_STEPS.map(([sl, en], i) => `<li${i === wiz.step ? ' aria-current="step"' : ''}${i < wiz.step && !wiz.running && wiz.step < 5 ? ' data-goto="' + i + '"' : ''}>`
+    + `<span>${i + 1}</span>${escapeHtml(L(sl, en))}</li>`).join('');
+  $('#wizbody').innerHTML = wizBody();
+  const nav = wiz.step <= 4;
+  $('#wizback').hidden = !nav || wiz.step === 0;
+  $('#wiznext').hidden = !nav;
+  $('#wiznext').textContent = wiz.step === 4 ? L('Začni test', 'Start the test') : T('Naprej');
+  $('#wiznext').disabled = !wizValid() || (wiz.step === 4 && busy);
+  const first = $('#wizbody input[type=text]');
+  if (first && !first.value && wiz.step <= 2) first.focus();
+}
+
+async function wizStart() {
+  try { await postJson('/api/mask', wizMask()); } catch { /* sendCmd reports */ }
+  loadMask();
+  wiz.queue = wiz.thr ? [wiz.test, 'threshold'] : [wiz.test];
+  wiz.ids = [];
+  wiz.err = '';
+  wiz.progress = T('Merim …');
+  wiz.running = true;
+  wiz.step = 5;
+  wizRender();
+  await sendCmd(wiz.queue.shift());
+}
+
+async function wizFinish() {
+  wiz.running = false;
+  wiz.step = 6;
+  wizRes = null;
+  wizRender();
+  const ms = [];
+  for (const id of wiz.ids) ms.push(await fetchMeas(id));
+  wizRes = { m: ms.find((m) => m && m.result && m.result.type !== 'threshold') || ms[0], thr: ms.find((m) => m && m.result && m.result.type === 'threshold') };
+  if (wizRes.m) { cur = wizRes.m; render(); }
+  wizRender();
+}
+
+function wizOnEvent(ev) {
+  if (!wiz.running) return;
+  if (ev.ev === 'progress') wiz.progress = L(`Merim ${ev.run}/${ev.of}`, `Measuring ${ev.run}/${ev.of}`);
+  else if (ev.ev === 'step') wiz.progress = L(`Prag: ${fmt(ev.ma, 1)} mA`, `Threshold: ${fmt(ev.ma, 1)} mA`);
+  else if (ev.ev === 'error') wiz.err = errText(ev) || T('Napaka');
+  else if (ev.ev === 'saved') wiz.ids.push(ev.id);
+  else if (ev.ev === 'done') {
+    if (wiz.err) { wiz.progress = L('Test ni uspel.', 'The test failed.'); wiz.queue = []; }
+    else if (wiz.queue.length) { wiz.progress = L('Prag občutljivosti …', 'Sensitivity threshold …'); setTimeout(() => sendCmd(wiz.queue.shift()), 300); }
+    else { wizFinish(); return; }
+  } else return;
+  if (wiz.step === 5 && !$('#tab-wiz').hidden) wizRender();
+}
+
+$('#wizbody').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.maker !== undefined) { if (wiz.maker !== d.maker) Object.assign(wiz, { model: '', prof: null }); Object.assign(wiz, { maker: d.maker, otherMaker: false, step: 1 }); }
+  else if (d.other === 'maker') Object.assign(wiz, { otherMaker: true, maker: '', model: '', prof: null });
+  else if (d.model !== undefined) { const p = wizModels().find((q) => q.model === d.model); Object.assign(wiz, { model: d.model, prof: p || null, otherModel: false, step: 2 }); }
+  else if (d.other === 'model') Object.assign(wiz, { otherModel: true, model: '', prof: null });
+  else if (d.shade !== undefined) Object.assign(wiz, { shade: Number(d.shade), step: 4 });
+  else if (d.noshade) Object.assign(wiz, { shade: null, step: 4 });
+  else if (d.act === 'abort') { sendCmd('abort'); return; }
+  else if (d.act === 'retry') { wizStart(); return; }
+  else if (d.act === 'prep') Object.assign(wiz, { running: false, step: 4, err: '' });
+  else if (d.act === 'report') { if (wizRes && wizRes.m) { cur = wizRes.m; exportReport(); } return; }
+  else if (d.act === 'mail') { if (wizRes && wizRes.m) { cur = wizRes.m; openMail(); } return; }
+  else if (d.act === 'open') { showTab('meas'); return; }
+  else if (d.act === 'same') { wizReset(true); wizList(); }
+  else if (d.act === 'new') { wizReset(false); wizList(); }
+  if (wiz.step === 2 && !wiz.list) wizList();
+  wizRender();
+});
+$('#wizbody').addEventListener('input', (ev) => {
+  const t = ev.target;
+  if (t.dataset.check !== undefined) wiz.checks[+t.dataset.check] = t.checked;
+  else if (t.id === 'wz_test') wiz.test = t.value;
+  else if (t.id === 'wz_thr') wiz.thr = t.checked;
+  else if (t.id && t.id.startsWith('wz_')) wiz[t.id.slice(3)] = t.value;
+  if (t.id === 'wz_sn') {
+    $('#wz_seen').textContent = wizSeen();
+    const last = (wiz.list || []).filter((e) => e.sn === wiz.sn.trim() && e.owner).sort((a, b) => b.time - a.time)[0];
+    if (last && !wiz.owner) { wiz.owner = last.owner; $('#wz_owner').value = last.owner; }  // known helmet: its customer
+  }
+  $('#wiznext').disabled = !wizValid() || (wiz.step === 4 && busy);
+});
+$('#wizsteps').addEventListener('click', (ev) => {
+  const li = ev.target.closest('[data-goto]');
+  if (li) { wiz.step = +li.dataset.goto; wizRender(); }
+});
+$('#wizback').addEventListener('click', () => { if (wiz.step > 0) { wiz.step--; wizRender(); } });
+$('#wiznext').addEventListener('click', () => {
+  if (!wizValid()) return;
+  if (wiz.step === 4) { wizStart(); return; }
+  if (wiz.step === 1 && !wiz.list) wizList();
+  wiz.step++;
+  wizRender();
+});
+async function wizList() {
+  try { wiz.list = await (await fetch('/api/list')).json(); } catch { wiz.list = []; }
+  if (wiz.step === 2 && !$('#tab-wiz').hidden) { const el = $('#wz_seen'); if (el) el.textContent = wizSeen(); }
+}
+
 // ---------------------------------------------------------------- commands, status, websocket
 async function sendCmd(cmd) {
   const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd }) });
@@ -1786,6 +2245,7 @@ async function pollStatus() {
 }
 
 function onEvent(ev) {
+  wizOnEvent(ev);
   switch (ev.ev) {
     case 'hello_web':
       devStatus = ev.status;
@@ -1797,7 +2257,7 @@ function onEvent(ev) {
       cur = newMeas({ type: ev.what, time: Math.floor(Date.now() / 1000), mask: readMask('m') });
       setBusy(true);
       setState(() => T('Merim …'));
-      showTab('meas');
+      if (!wiz.running) showTab('meas');  // the wizard shows its own progress
       render();
       break;
     case 'progress': setState(() => L(`Merim ${ev.run}/${ev.of}`, `Measuring ${ev.run}/${ev.of}`)); break;
@@ -1815,6 +2275,7 @@ function onEvent(ev) {
       break;
     case 'done': setBusy(false); if (!stateIsError) setState(() => T('Pripravljen')); break;
     case 'saved': if (cur) { cur.id = ev.id; render(); } break;
+    case 'mail': onMailEvent(ev); break;
     case 'deleted': if (!$('#tab-hist').hidden) loadHistory(); break;
     case 'config': cfg = ev.cfg; $('#cfgnote').textContent = T('Shranjeno.'); if (!$('#tab-set').hidden) fillSettings(); break;
     case 'light': {
@@ -1861,7 +2322,8 @@ function connect() {
 // ---------------------------------------------------------------- tabs, chart controls
 function showTab(t) {
   $$('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
-  for (const id of ['meas', 'hist', 'set', 'guide']) $('#tab-' + id).hidden = id !== t;
+  for (const id of ['wiz', 'meas', 'hist', 'set', 'guide']) $('#tab-' + id).hidden = id !== t;
+  if (t === 'wiz') wizRender();
   if (t === 'hist') loadHistory();
   if (t === 'set') fillSettings();
   if (t === 'meas') drawChart();

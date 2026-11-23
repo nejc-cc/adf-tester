@@ -41,6 +41,47 @@ ESP32 nikoli ne čaka na posamezne vzorce.
 | GP6 | → Q1 | ESP_RUN: 1 = reset Pica |
 | GP4 / GP5 | I2C | J9 Qwiic: SHT45 (0x44) ali TMP117 (0x48) |
 | GP7 / GP8 | UART2 RX/TX | J10 Nextion |
+| GP14 / GP15 / GP16 / GP17 | SPI SCK / MOSI / MISO / CS | čitalnik microSD (žice na dodatne ploščice modula) |
+
+### Kartica microSD
+Čitalnik ni na plošči: žice gredo na dodatne ploščice modula ESP32-S3-Zero (GP14–GP16 zgoraj, GP17 spodaj), napajanje
+na pina 5V in GND modula (5V je za diodo D5, ~4,6 V). Čitalnik z regulatorjem 3,3 V (npr. AMS1117 in 74LVC125) gre na
+5V, čitalnik brez regulatorja na 3V3. GP45 ni primeren (ob zagonu izbira napetost flasha).
+- Kartica (FAT32) se poišče ob zagonu (SPI 10 MHz, sicer 4 MHz). Če je ni, gredo meritve v LittleFS kot prej.
+- Meritve, narejene brez kartice, se ob naslednjem zagonu s kartico preselijo nanjo.
+- Seznam zgodovine (`/m/index.json`) ima na kartici zadnjih 1000 meritev; datoteke starejših ostanejo na kartici
+  (`m/<id>.jsonl`, berljive na PC-ju). Ko na kartici ostane manj kot 4 MB, se brišejo najstarejše s seznama.
+- Če meritve ni mogoče zapisati (npr. kartica je izvlečena), spletni vmesnik in zaslon javita napako `save`.
+- Ali je kartica najdena in koliko prostora je zasedenega, pokaže Nastavitve → Naprava.
+- Nastavitve iz `/cfg` (trenutna maska, profili) se ob vsakem shranjevanju kopirajo tudi na kartico (`cfg/`). Če jih v
+  LittleFS ni (nova postavitev flasha), jih ESP32 ob zagonu vzame s kartice.
+
+### E-pošta
+Gumb **Po e-pošti** pri meritvi: brskalnik naredi izbrane priloge (PDF in CSV meritve, zapisnik maske) in jih z zadevo,
+povzetkom in opombo pošlje na `POST /api/mail` (multipart: `to` = indeksi prejemnikov, `subject`, `text`, datoteke; skupaj
+največ 1,5 MB, v PSRAM). ESP32 jih v ozadju pošlje po SMTP; rezultat pride kot `{"ev":"mail","ok","msg"}`. Pošiljatelj je
+`from` iz nastavitev (npr. `ADF tester <tester@domena>`), besedilo se konča s »Sporočilo je samodejno poslal ADF tester«.
+
+Nastavitve prebere ob zagonu s kartice SD (korenska mapa), shrani v NVS (imenski prostor `mail`), datoteko prepiše z
+ničlami in izbriše:
+
+    smtp.txt                                   prejemniki.txt
+    host=smtp.eu.mailgun.org                   ime@podjetje.si
+    port=465                                   Ime Priimek <drugi@podjetje.si>
+    user=<SMTP uporabnik>
+    pass=<SMTP geslo>
+    from=ADF tester <tester@domena>
+
+- V `smtp.txt` velja vsaka vrstica posebej (manjkajoče ostanejo); prazna vrednost (`pass=`) jo pobriše. `prejemniki.txt`
+  zamenja ves seznam (največ 10). Vrstice z `#` so komentar. Ime je lahko tudi daljše (`smtp*.txt`, `prejemniki*.txt`,
+  npr. `smtp.txt.txt` iz Windows s skritimi končnicami); kodiranje UTF-8 ali UTF-16. Nastavitve → E-pošta pokaže
+  datoteke .txt, ki so po zagonu ostale na kartici.
+- Vrata 465: TLS od začetka; druga vrata (587, 2525): STARTTLS, brez TLS se tester ne prijavi. Strežnik preveri s
+  korenskimi certifikati v `esp32/src/mail_ca.h` (DigiCert Global Root G2 za Mailgun, DigiCert Global Root CA, ISRG Root X1).
+- `GET /api/mail` vrne strežnik, uporabnika, pošiljatelja, seznam prejemnikov in ali je geslo nastavljeno (gesla ne).
+  Pošiljati se da samo na naslove s seznama. Spletni vmesnik nima prijave in NVS ni šifriran: uporabi ločenega
+  SMTP uporabnika samo za tester, da ga lahko prekličeš.
+- **Nastavitve → E-pošta** pokaže nastavitve in pošlje preizkusno sporočilo izbranemu prejemniku.
 
 ## Protokol Pico ↔ ESP32
 
@@ -154,6 +195,7 @@ Pri vseh gumbih vklopi **Send Component ID** ob dogodku *Touch Release*. ESP32 k
 | `pWifi`, `pPico` | Picture | 11, 12 | stanje WiFi in Pica (ESP32 menja sliko) |
 | `pVerdict` | Picture | 13 | ocena t_s glede na mejo (skrita, ko ocene ni) |
 | `hGraph` | Hotspot | 14 | dotik grafa: prehod / cel zajem |
+| `bWiz` | Button | 15 | »Nova«: čarovnik za novo masko (glej Čarovnik) |
 
 Območje grafa: x 0–479, y 120–319 (pusti prazno, ozadje črno).
 
@@ -226,8 +268,8 @@ območjem in trenutno vrednostjo, *Potrdi* omeji vrednost na območje in jo vpi�
   `tDin` kaže `DIN 2,0* → 8,9 (nast. 9)`; zvezdica pomeni vpisano svetlo stanje (profil maske), ne kalibracije.
 - **Dotik grafa** zamenja pogled med prehodom in celim zajemom (oznaka zgoraj desno v grafu).
 - **`bHist`** pokaže zadnjih 5 meritev; dotik vrstice jo naloži z diska in pokaže z grafom.
-  ESP32 hrani vse meritve, dokler je prostor (ena meritev z eno ponovitvijo ~35 KB, z 16 ponovitvami do ~0,5 MB;
-  LittleFS ima ~1 MB), najstarejše se brišejo same. Celotna zgodovina je v spletnem vmesniku.
+  ESP32 hrani meritve na kartici microSD ali, brez nje, v notranjem LittleFS (~1 MB: okoli 11 zatemnitev s 16
+  ponovitvami po ~80 KB, skupna meritev ~180 KB); najstarejše se brišejo same. Celotna zgodovina je v spletnem vmesniku.
 - **Ikoni stanja**: WiFi (povezan / dostopna točka / brez) in Pico (odziva se / ne odziva se).
 - **`tWifi`** pokaže omrežje in naslov; dotik odpre stran `wifi`.
 - Stran **`wifi`** pokaže domače omrežje, stanje, naslov in QR za spletni vmesnik. S stikalom `cAp` vklopiš dostopno točko
@@ -239,7 +281,7 @@ območjem in trenutno vrednostjo, *Potrdi* omeji vrednost na območje in jo vpi�
 
 Zavihek **Nastavitve → Posodobitve** v spletnem vmesniku:
 
-- **ESP32**: `firmware/esp32/.pio/build/esp32s3zero/firmware.bin` gre neposredno v neaktivno particijo (dve po 1,44 MB,
+- **ESP32**: `firmware/esp32/.pio/build/esp32s3zero/firmware.bin` gre neposredno v neaktivno particijo (dve po 1,69 MB,
   `esp32/partitions.csv`), nato se ESP32 ponovno zažene. Spletni vmesnik je del tega firmwara.
 - **Pico**: `firmware/pico/.pio/build/pico/firmware.bin` (ali stisnjen z `gzip -9`) se shrani v PSRAM ESP32 (datotečni sistem je
   zaradi meritev skoraj poln, zato tja ne gre) in prek UART
@@ -250,12 +292,20 @@ Zavihek **Nastavitve → Posodobitve** v spletnem vmesniku:
   (npr. nespremenjene slike in pisave), zato je posodobitev samo besedil hitra. Hitrost 921600 ali 115200 baud.
   Med prenosom ESP32 zaslonu ne pošilja ničesar; po koncu se zaslon ponovno zažene in ESP32 odpre stran `main`.
 
+Dokler se nalaga zaslon ali Pico, ESP32 novega firmwara ne sprejme (odgovor 409 `busy`): ponovni zagon bi prekinil prenos.
+Prekinjen prenos na zaslon pusti zaslon brez delujočega programa. Najprej poskusi nalaganje prek spleta še enkrat;
+če zaslon nalaganja ne sprejme, kopiraj samo datoteko `.tft` v koren kartice microSD (FAT32, največ 32 GB), jo vstavi
+v zaslon in ga vklopi. Ko javi konec nalaganja, ga izklopi, odstrani kartico in vklopi znova.
+
 Prvo nalaganje po spremembi particij (`partitions.csv`) mora biti prek USB, ker se postavitev flasha prek WiFi ne da spremeniti.
+Nova postavitev izbriše LittleFS; nastavitve iz `/cfg` (maska, profili) firmware ob zagonu vzame s kartice SD, kamor jih
+sproti kopira (glej Kartica microSD). Pred takim nalaganjem mora zato vsaj enkrat teči firmware s to kopijo in kartico.
 
 ## Spletni vmesnik
 
 Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu dostopne točke je to `http://192.168.4.1`.
 
+- **Nova maska**: čarovnik (glej Čarovnik).
 - **Meritev**: podatki o maski, zagon meritev, sprotni graf (DIN ali optična gostota, prehod ali cel zajem) in povzetek.
   **Zatemnitev + odpiranje** v vsaki ponovitvi izmeri oboje (IR vklop, držanje, IR izklop). Graf ima še pogled
   »Odpiranje«, tabela **Ponovitve** (tudi pri zatemnitvi) pokaže vsako ponovitev, vrstica »Odstopanja« pa našteje
@@ -274,14 +324,33 @@ Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu
   **Zapisnik maske (PDF)** združi zadnjo zatemnitev, odpiranje in prag iste maske (ista serijska številka, brez nje isti
   model) z oceno. Obseg TIA je samo v CSV/XLSX (surovi podatki), v PDF in zapisniku ga ni. Vse nastane v brskalniku,
   zato internet ni potreben.
-- **Zgodovina**: shranjene meritve z masko in oceno, iskanje po maski, serijski številki ali vrsti
-  (LittleFS, najstarejše se brišejo, ko zmanjka prostora). S kljukicami (Shift + klik izbere razpon, kljukica v glavi vse
+- **Zgodovina**: shranjene meritve z masko in oceno, iskanje po maski, serijski številki, stranki ali vrsti
+  (kartica microSD ali LittleFS, glej Kartica microSD). S kljukicami (Shift + klik izbere razpon, kljukica v glavi vse
   prikazane) **Izvozi izbrane (ZIP)**: `povzetek.csv` z vrstico za vsako meritev in celoten CSV vsake meritve;
   **Izbriši izbrane** po potrditvi. Med meritvijo brisanje ni mogoče (pisanje v flash bi ustavilo povezavo s Picom).
-- **Nastavitve**: parametri Pica, meritev svetlobe, kalibracija brez maske, živi pogled senzorja, WiFi, ponovni zagon Pica
-  in posodobitve.
+- **Po e-pošti**: PDF in CSV meritve ter zapisnik maske pošlje tester prejemnikom s seznama (glej E-pošta).
+- **Nastavitve**: parametri Pica, meritev svetlobe, kalibracija brez maske, živi pogled senzorja, WiFi, ponovni zagon Pica,
+  e-pošta in posodobitve.
 - **Navodila**: postavitev maske s skico (pogled od zgoraj), nastavitve na maski, podatki o maski, izbira meritve,
   rezultati, kalibracija na isti razdalji (štetje obratov vretena) in težave s sporočili napak. Pod **Naprava** je dnevnik zadnjih 8 zagonov ESP32 (glej spodaj).
+
+### Čarovnik
+
+Vodi skozi test ene maske; v spletnem vmesniku (zavihek **Nova maska**) in na zaslonu (gumb **Nova** na strani `main`).
+
+1. **Proizvajalec** in 2. **Model** iz profilov ali vpisana (brez profila: svetlo stanje in meja t_s po želji).
+3. **Serijska številka** in **stranka (lastnik)**; pri znani serijski številki se stranka vzame iz zadnjega testa.
+   V spletnem vmesniku še opomba (npr. občutljivost, zakasnitev) in koliko testov ta maska že ima.
+4. **Stopnja**, nastavljena na maski: ročno območje profila (sicer 5–14) ali brez stopnje.
+5. **Priprava**: sobna temperatura, stopnja in ročni način, način varjenja, maska na glavi, cevka na leči
+   (v spletnem vmesniku kljukice, test se začne, ko so vse).
+6. **Test**: podatki postanejo trenutna maska (`/api/mask`), nato **Zatemnitev + odpiranje** (v spletnem vmesniku
+   po izbiri samo zatemnitev in še prag občutljivosti).
+7. **Rezultat**: skupna ocena, t_s in temno stanje; nato zapisnik (PDF) ali e-pošta (splet), graf, naslednja maska
+   istega modela (ostanejo model, stranka in stopnja) ali nova maska.
+
+Na zaslonu so seznami na strani `profiles` (naslov `tTitle`, vrstice `r0`–`r5`), besedilo se vpisuje na strani
+`kbd` (velike črke, števke, `- / * .`, presledek). Ob napaki testa rezultat ponudi ponovitev ali vrnitev na pripravo.
 
 ### Dnevnik zagona
 
@@ -294,7 +363,8 @@ ROM na UART0 (pin TX/GP43, 115200 baud). Prek USB-C modula ga ne gledaj, ker USB
 
 ### Maska in profili
 
-Okvir **Maska** na zavihku Meritev: profil, proizvajalec, model, številka artikla, serijska številka, znano svetlo stanje
+Okvir **Maska** na zavihku Meritev: profil, proizvajalec, model, številka artikla, serijska številka, stranka (lastnik,
+`owner`), znano svetlo stanje
 (DIN), stopnja, nastavljena na maski med preizkusom, meja t_s in opomba. ESP32 jih shrani (`/cfg/mask.json`) in priloži
 vsaki novi meritvi (vrstica `meta`, polje `mask`). Profili (`/cfg/profiles.json`) hranijo podatke o modelu; ob prvem zagonu
 se naložijo privzeti profili optrel (`esp32/src/mask_profiles.h`: svetlo stanje, ročno / samodejno območje, t_s pri 23 in

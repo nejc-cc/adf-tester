@@ -9,6 +9,7 @@
 #include <sys/time.h>
 #include "ambient.h"
 #include "bootlog.h"
+#include "mail.h"
 #include "mask.h"
 #include "net.h"
 #include "ota.h"
@@ -50,8 +51,9 @@ String status_json() {
   if (isfinite(ambient.celsius())) d["amb"]["c"] = ambient.celsius();
   if (isfinite(ambient.humidity())) d["amb"]["rh"] = ambient.humidity();
   d["amb"]["sensor"] = ambient.sensor();
-  d["fs"]["used"] = LittleFS.usedBytes();
-  d["fs"]["total"] = LittleFS.totalBytes();
+  d["fs"]["used"] = store.used_bytes();  // measurement storage: the SD card or LittleFS
+  d["fs"]["total"] = store.total_bytes();
+  d["fs"]["sd"] = store.on_card();
   d["time"] = (uint32_t)time(nullptr);
   d["up_s"] = millis() / 1000;
   d["reset"] = bootlog::reason();  // why this start happened
@@ -178,7 +180,8 @@ void begin() {
   }));
 
   ota::routes(server);
-  server.serveStatic("/m/", LittleFS, "/m/").setCacheControl("no-cache");
+  mail::routes(server);
+  server.serveStatic("/m/", store.files(), "/m/").setCacheControl("no-cache");
   // web UI from the firmware (embed_www.py), gzipped
   for (const WwwFile& f : WWW_FILES) {
     auto send = [&f](AsyncWebServerRequest* r) {

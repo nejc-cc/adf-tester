@@ -28,9 +28,15 @@ const EN = {
   'Zakasnitev odpiranja (50 %)': 'Opening delay (50 %)',
   'Pripravljen': 'Ready', 'Ni meritve': 'No measurement', 'Optična gostota': 'Optical density', 'Prehod': 'Transition',
   'Celoten zajem': 'Full capture', 'oznake': 'marks', 'Izvoz:': 'Export:', 'Zapisnik maske (PDF)': 'Helmet report (PDF)',
+  // wizard
+  'Nova maska': 'New helmet', 'Naprej': 'Next', 'Nazaj': 'Back',
+  // e-mail
+  'Po e-pošti': 'By e-mail', 'Pošlji po e-pošti': 'Send by e-mail', 'Prejemniki': 'Recipients', 'Priloge': 'Attachments',
+  'PDF meritve': 'Measurement PDF', 'CSV meritve': 'Measurement CSV', 'Pošlji': 'Send', 'Zapri': 'Close', 'E-pošta': 'E-mail',
+  'Preizkusno sporočilo': 'Test message', 'Pošlji preizkusno sporočilo': 'Send a test message',
   'Popravi podatke o maski': 'Correct helmet data', 'Podatki o maski te meritve': 'Helmet data of this measurement',
   'Shrani popravek': 'Save correction', 'Tabela točk': 'Data points', 'Razlaga meritev': 'How the tests work',
-  'Išči': 'Search', 'maska, serijska št., vrsta': 'helmet, serial no., type',
+  'Išči': 'Search', 'maska, serijska št., stranka, vrsta': 'helmet, serial no., customer, type',
   // settings
   'IR blisk': 'IR flash', 'Tok IR (mA)': 'IR current (mA)', 'Utripanje (Hz, 0 = trajno)': 'Modulation (Hz, 0 = steady)',
   'Razmerje vklopa (%)': 'Duty cycle (%)', 'Ponovitve': 'Repetitions',
@@ -57,7 +63,7 @@ const EN = {
   'Posodobi zaslon': 'Update display',
   // mask form
   'Profil': 'Profile', 'Proizvajalec': 'Manufacturer', 'Model': 'Model', 'Številka artikla': 'Article number',
-  'Serijska številka': 'Serial number', 'Svetlo stanje (DIN, znano)': 'Light state (shade, known)',
+  'Serijska številka': 'Serial number', 'Stranka (lastnik)': 'Customer (owner)', 'Stranka': 'Customer', 'Svetlo stanje (DIN, znano)': 'Light state (shade, known)',
   'Nastavljena stopnja (DIN)': 'Shade set (DIN)', 'Meja t_s (µs)': 't_s limit (µs)', 'Opomba': 'Note',
   '– brez profila –': '– no profile –', 'Pomoč': 'Help',
   // summary
@@ -107,12 +113,15 @@ const EN = {
   'Izberi .tft za zaslon.': 'Pick the .tft for the display.', 'Pripravljam zaslon …': 'Preparing the display …',
   'Nalagam firmware ESP32 …': 'Uploading the ESP32 firmware …', 'Pošiljam na ESP32 …': 'Sending to the ESP32 …',
   'Prenašam na Pico …': 'Transferring to the Pico …', 'Naloženo. ESP32 se ponovno zažene, stran se poveže sama.':
-    'Uploaded. The ESP32 restarts, the page reconnects by itself.', 'povezava prekinjena': 'connection lost', 'ni odziva': 'no answer',
+    'Uploaded. The ESP32 restarts, the page reconnects by itself.',
+  'Zaslon ali Pico se še posodablja. ESP32 posodobi, ko se konča.':
+    'The display or the Pico is still being updated. Update the ESP32 when it is done.', 'povezava prekinjena': 'connection lost', 'ni odziva': 'no answer',
 };
 
 // Pico error codes; the Pico's own message (Slovenian) stays for unknown codes
 const ERR_EN = {
   ambient: 'Ambient light reaches the sensor: rest the nose and the tube on the helmet lenses or cover with a black cloth.',
+  save: 'The measurement could not be saved: check the SD card (or the storage is full).',
   too_bright: 'Too much light: lower the white LED current (RV1).',
   too_dark: 'Too little light: the helmet may still be dark (longer wait after the LED turns on) or the white LED is too weak (RV1).',
   no_dark: 'The helmet did not darken: aim the IR LEDs at its sensors or raise the IR current.',

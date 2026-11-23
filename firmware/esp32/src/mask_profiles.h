@@ -9,9 +9,9 @@
 // colour of the shell (iWeld sells one model in several designs, so no article number); Telwin VANTAGE keeps the
 // colour, it is part of the model name. Where iWeld gives "0.00001 mp" (10 µs) or "0,04 mp" as the switching
 // time, that is not comparable with t_s by EN 379, so no ts_max_us is set and the claim is in the note.
-// EWM Powershield (ewm-sales.com product pages and the English manuals, 21. 11. 2026): light state from the
-// manuals; t_s limit 40 us from "Response time light/dark (23 °C) 0.04 ms" in the technical data, which names
-// EN 379 as the standard (the ECLIPSE manual says 1/25,000 s at 55 °C, the PROTECT description 1/20,000 s).
+// EWM Powershield (maker "EWM", the product line is part of the model name; ewm-sales.com product pages and
+// the English manuals, 21. 11. 2026): light state from the manuals; t_s limit 40 us from "Response time
+// light/dark (23 °C) 0.04 ms" in the technical data, which names EN 379 as the standard (the ECLIPSE manual says 1/25,000 s at 55 °C, the PROTECT description 1/20,000 s).
 static const char DEFAULT_PROFILES[] = R"JSON([
 {"maker":"optrel","model":"vegaview 2.5","art":"1006.600","din_light":2.5,"manual":[8,12],"ts_max_us":100,"ts55_us":70,"delay_s":[0.05,1],"en379":"1/1/1/2"},
 {"maker":"optrel","model":"crystal 2.0","art":"1006.900","din_light":2.0,"auto":[4,12],"manual":[4,12],"ts_max_us":100,"ts55_us":70,"delay_s":[0.1,2],"en379":"1/1/1/2"},
@@ -43,8 +43,8 @@ static const char DEFAULT_PROFILES[] = R"JSON([
 {"maker":"Telwin","model":"GRANDVIEW AIR PAPR","art":"804792","din_light":3.0,"manual":[4,14],"ts_max_us":80,"delay_s":[0.05,1.5],"en379":"1/1/1/1","note":"PAPR TH3, Bluetooth; 4 senzorji, TIG > 2 A"},
 {"maker":"Telwin","model":"VANTAGE GREY XXL","art":"802937","din_light":4.0,"manual":[5,13],"ts_max_us":100,"delay_s":[0.1,1],"en379":"1/1/1/2","note":"4 senzorji, TIG > 2 A, 100×93 mm"},
 {"maker":"Telwin","model":"VANTAGE RED XL","art":"802936","din_light":4.0,"manual":[5,13],"ts_max_us":100,"delay_s":[0.1,1],"en379":"1/1/1/2","note":"4 senzorji, TIG > 2 A, 100×67 mm"},
-{"maker":"Powershield","model":"ECLIPSE","art":"398-017809-00000","din_light":3.0,"manual":[5,13],"ts_max_us":40,"ts55_us":40,"delay_s":[0.1,1],"en379":"1/1/1/2","note":"4+2 senzorji; navodila: 1/25 000 s pri 55 °C"},
-{"maker":"Powershield","model":"ECLIPSE AIR","art":"398-018869-00001","din_light":3.0,"manual":[5,13],"ts_max_us":40,"ts55_us":40,"delay_s":[0.1,1],"en379":"1/1/1/2","note":"filter kot ECLIPSE (Real Lens)"},
-{"maker":"Powershield","model":"CLEAN","art":"398-017811-00000","din_light":4.0,"manual":[5,13],"ts_max_us":40,"delay_s":[0.1,1],"en379":"1/1/1/1","note":"4 senzorji; tabela na strani navaja razred 1/1/1/2"},
-{"maker":"Powershield","model":"PROTECT","art":"398-017807-00000","din_light":2.5,"manual":[4,13],"ts_max_us":40,"delay_s":[0.05,1],"en379":"1/1/1/1","note":"4 senzorji, 100×50 mm; opis navaja 1/20 000 s"}
+{"maker":"EWM","model":"Powershield ECLIPSE","art":"398-017809-00000","din_light":3.0,"manual":[5,13],"ts_max_us":40,"ts55_us":40,"delay_s":[0.1,1],"en379":"1/1/1/2","note":"4+2 senzorji; navodila: 1/25 000 s pri 55 °C"},
+{"maker":"EWM","model":"Powershield ECLIPSE AIR","art":"398-018869-00001","din_light":3.0,"manual":[5,13],"ts_max_us":40,"ts55_us":40,"delay_s":[0.1,1],"en379":"1/1/1/2","note":"filter kot ECLIPSE (Real Lens)"},
+{"maker":"EWM","model":"Powershield CLEAN","art":"398-017811-00000","din_light":4.0,"manual":[5,13],"ts_max_us":40,"delay_s":[0.1,1],"en379":"1/1/1/1","note":"4 senzorji; tabela na strani navaja razred 1/1/1/2"},
+{"maker":"EWM","model":"Powershield PROTECT","art":"398-017807-00000","din_light":2.5,"manual":[4,13],"ts_max_us":40,"delay_s":[0.05,1],"en379":"1/1/1/1","note":"4 senzorji, 100×50 mm; opis navaja 1/20 000 s"}
 ])JSON";

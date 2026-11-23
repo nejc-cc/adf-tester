@@ -8,6 +8,7 @@ class Nextion {
  public:
   using TouchFn = std::function<void(uint8_t page, uint8_t id)>;
   using ValFn = std::function<void(bool ok, int32_t v)>;
+  using TxtFn = std::function<void(bool ok, const String& s)>;
 
   void begin(TouchFn fn);
   void loop();
@@ -17,14 +18,20 @@ class Nextion {
   void page(uint8_t p);
   uint8_t current_page() const { return page_; }
   void get_val(const char* obj, ValFn cb);  // "get obj.val", answer arrives later
+  void get_txt(const char* obj, TxtFn cb);  // "get obj.txt"
   bool alive() const { return alive_; }
   void pause(bool p) { paused_ = p; }  // a .tft upload owns the UART: no commands, no reading
   void reinit();                       // after the display restarted (new .tft)
 
  private:
   TouchFn touch_;
-  std::deque<std::pair<ValFn, uint32_t>> pending_;
-  uint8_t buf_[64];
+  struct Pending {
+    ValFn val;
+    TxtFn txt;
+    uint32_t ms;
+  };
+  std::deque<Pending> pending_;  // answers come in the order of the requests
+  uint8_t buf_[128];
   size_t len_ = 0;
   int ff_ = 0;
   uint8_t page_ = 0;

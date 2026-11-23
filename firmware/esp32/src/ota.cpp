@@ -17,6 +17,7 @@ namespace ota {
 namespace {
 std::mutex mtx;  // the web task fills the queues, the main loop empties them
 uint32_t restart_at = 0;
+bool esp_refused = false;  // an ESP32 image sent while the display or the Pico is being updated
 
 void event(const String& json) { web::broadcast(json.c_str()); }
 
@@ -207,6 +208,7 @@ void routes(AsyncWebServer& server) {
   server.on(
       "/api/ota/esp", HTTP_POST,
       [](AsyncWebServerRequest* r) {
+        if (esp_refused) return r->send(409, "application/json", "{\"error\":\"busy\"}");
         const bool ok = !Update.hasError() && Update.isFinished();
         Serial.printf("OTA ESP32: %s\n", ok ? "OK, restart" : Update.errorString());
         r->send(ok ? 200 : 500, "application/json",
@@ -215,6 +217,13 @@ void routes(AsyncWebServer& server) {
       },
       [](AsyncWebServerRequest* r, const String&, size_t index, uint8_t* data, size_t len, bool final) {
         if (!index) {
+          // the restart after this update would cut off a .tft or Pico transfer and leave that device without
+          // working firmware (a display then needs its SD card), so the image is refused until they are done
+          esp_refused = nstate != NexState::Idle || pstate != PicoState::Idle;
+          if (esp_refused) {
+            Serial.println("OTA ESP32: refused, the display or the Pico is being updated");
+            return;
+          }
           // an upload that broke off stays "running" and would make this begin() fail
           if (Update.isRunning()) Update.abort();
           if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) Serial.printf("OTA ESP32 begin: %s\n", Update.errorString());
@@ -225,6 +234,7 @@ void routes(AsyncWebServer& server) {
             }
           });
         }
+        if (esp_refused) return;
         if (len && !Update.hasError()) Update.write(data, len);
         if (final && !Update.hasError()) Update.end(true);
       });

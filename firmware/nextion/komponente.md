@@ -38,7 +38,8 @@ Strani morajo biti v tem vrstnem redu, ker ESP32 uporablja njihove številke.
 | 3 | `wifi` | 6 `img/wifi_0.png` | 7 `img/wifi_1.png` | stanje WiFi in QR kodi (dostopna točka v `_1` vklopljena) |
 | 4 | `history` | 8 `img/history_0.png` | 9 `img/history_1.png` | zadnjih 5 meritev |
 | 5 | `mask` | 17 `img/mask_0.png` | 18 `img/mask_1.png` | profil maske, znano svetlo stanje, nastavljena stopnja |
-| 6 | `profiles` | 19 `img/profiles_0.png` | 20 `img/profiles_1.png` | seznam profilov mask, 6 na zaslon |
+| 6 | `profiles` | 19 `img/profiles_0.png` | 20 `img/profiles_1.png` | seznam profilov mask ali korak čarovnika, 6 na zaslon |
+| 7 | `kbd` | 21 `img/keyboard_0.png` | 22 `img/keyboard_1.png` | tipkovnica čarovnika (črke, števke, `- / * .`) |
 
 Male slike (komponente Picture na strani `main`; ESP32 jim menja `pic`):
 
@@ -52,7 +53,7 @@ Male slike (komponente Picture na strani `main`; ESP32 jim menja `pic`):
 | 15 | `img/ic_ok.png` | t_s ustreza meji |
 | 16 | `img/ic_fail.png` | t_s ne ustreza meji |
 
-Slike uvozi v vrstnem redu ID 0–20 (ozadja strani `mask` in `profiles` so za ikonami, da se ID-ji ostalih ne
+Slike uvozi v vrstnem redu ID 0–22 (ozadja strani `mask`, `profiles` in `kbd` so za ikonami, da se ID-ji ostalih ne
 premaknejo).
 Vsaka stran ima `sta = image` in `pic` iz tabele.
 Gumbi imajo `sta = crop image`, `picc` = ozadje strani, `picc2` = pritisnjeno, `txt` prazen (razen vrstic
@@ -107,7 +108,7 @@ Dotik grafa (`hGraph`) zamenja pogled: prehod / cel zajem.
 | Text | 3 | `t3x` | local | solid color | 1 | – | 4259 | 63423 | Left | Center | 50 | False | 8 | 50 | 292 | 18 | – |
 | Text | 4 | `tDin` | local | solid color | 1 | – | 4259 | 63423 | Left | Center | 40 | False | 8 | 68 | 292 | 18 | – |
 | Text | 5 | `tTemp` | local | solid color | 2 | – | 4259 | 42326 | Left | Center | 50 | False | 8 | 103 | 292 | 16 | – |
-| Button | 6 | `bMeasure` | local | crop image | – | 0 / 1 | – | – | – | – | – | – | 312 | 6 | 160 | 56 | ✓ |
+| Button | 6 | `bMeasure` | local | crop image | – | 0 / 1 | – | – | – | – | – | – | 312 | 6 | 104 | 56 | ✓ |
 | Button | 7 | `bMode` | local | crop image | – | 0 / 1 | – | – | – | – | – | – | 312 | 68 | 48 | 46 | ✓ |
 | Button | 8 | `bSet` | local | crop image | – | 0 / 1 | – | – | – | – | – | – | 424 | 68 | 48 | 46 | ✓ |
 | Text | 9 | `tMode` | local | solid color | 1 | – | 4259 | 64832 | Left | Center | 24 | False | 8 | 4 | 240 | 18 | – |
@@ -116,6 +117,9 @@ Dotik grafa (`hGraph`) zamenja pogled: prehod / cel zajem.
 | Picture | 12 | `pPico` | local | – | – | pic 14 | – | – | – | – | – | – | 280 | 3 | 20 | 20 | – |
 | Picture | 13 | `pVerdict` | local | – | – | pic 15 | – | – | – | – | – | – | 274 | 23 | 26 | 26 | – |
 | Hotspot | 14 | `hGraph` | local | – | – | – | – | – | – | – | – | – | 0 | 120 | 480 | 200 | ✓ |
+| Button | 15 | `bWiz` | local | crop image | – | 0 / 1 | – | – | – | – | – | – | 424 | 6 | 48 | 56 | ✓ |
+
+`bWiz` (»Nova«) začne čarovnika (glej stran 6 in 7).
 
 Graf riše ESP32 na območju x 0–479, y 120–319 (v slikah je črno).
 
@@ -350,9 +354,31 @@ Odpre jo `hList` na strani `mask`. Prvi vnos je »brez profila«, nato shranjeni
 | Button | 3 | `bDn` | local | crop image | – | 19 / 20 | – | – | – | – | – | – | 416 | 4 | 56 | 44 | ✓ |
 | Text | 4 | `tPage` | local | solid color | 2 | – | 4259 | 42326 | Right | Center | 12 | False | 240 | 16 | 104 | 20 | – |
 | Button | 5–10 | `r0`–`r5` | local | crop image | 1 | 19 / 20 | – | 63423 | Left | Center | 60 | False | 8 | 57 + 43·i | 464 | 40 | ✓ |
+| Text | 11 | `tTitle` | local | solid color | 1 | – | 4259 | 63423 | Left | Center | 40 | False | 72 | 4 | 164 | 44 | – |
 
 - Vrstica izbere profil (kot `bPrev`/`bNext`) in se vrne na stran `mask`; `bBack` se vrne brez spremembe.
 - Gumb nima odmika besedila, zato ESP32 pred ime doda tri presledke. Prazne vrstice na zadnjem zaslonu ne naredijo nič.
+- `tTitle` piše ESP32: »Profil maske« ali korak čarovnika (»1/7 Proizvajalec« … »7/7 Rezultat«). V čarovniku so
+  vrstice proizvajalci, modeli, stopnje, priprava in rezultat; poudarjene (64832) so izbrana vrednost in dejanja,
+  rezultat je zelen (20047) ali rdeč (62090).
+
+## Stran 7 `kbd`
+
+Tipkovnica čarovnika (serijska številka, stranka, proizvajalec in model, ki ga ni med profili). Tipke pišejo v `kIn`
+same, brez ESP32 (*Touch Release* `kIn.txt+="Q"`, presledek `kIn.txt+=" "`, `kBks` `kIn.txt-=1`, `kClr`
+`kIn.txt=""`). Ob `bOk` ESP32 prebere `get kIn.txt` (odgovor `0x70`); `bCancel` gre korak nazaj.
+`kTitle` in začetno vrednost `kIn` piše ESP32.
+
+| Tip | ID | objname | vscope | sta | font | picc | bco | pco | xcen | ycen | txt_maxl | isbr | x | y | w | h | Send ID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Button | 1 | `bCancel` | local | crop image | – | 21 / 22 | – | – | – | – | – | – | 8 | 4 | 56 | 44 | ✓ |
+| Button | 2 | `bOk` | local | crop image | – | 21 / 22 | – | – | – | – | – | – | 408 | 4 | 64 | 44 | ✓ |
+| Text | 3 | `kTitle` | local | solid color | 1 | – | 4259 | 63423 | Left | Center | 40 | False | 72 | 4 | 328 | 44 | – |
+| Text | 4 | `kIn` | local | solid color | 0 | – | 8518 | 63423 | Left | Center | 48 | False | 16 | 58 | 448 | 34 | – |
+| Button | 5–44 | `d1`…`d0`, `kQ`…`kP`, `kA`…`kL`, `kMinus`, `kZ`…`kM`, `kSlash`, `kStar`, `kDot` | local | crop image | – | 21 / 22 | – | – | – | – | – | – | 6 + 47·i | 102 + 44·vrsta | 44 | 40 | – |
+| Button | 45 | `kSpace` | local | crop image | – | 21 / 22 | – | – | – | – | – | – | 6 | 278 | 279 | 40 | – |
+| Button | 46 | `kBks` | local | crop image | – | 21 / 22 | – | – | – | – | – | – | 288 | 278 | 91 | 40 | – |
+| Button | 47 | `kClr` | local | crop image | – | 21 / 22 | – | – | – | – | – | – | 382 | 278 | 91 | 40 | – |
 
 ## Paleta
 
@@ -381,4 +407,4 @@ Barve vmesnika imajo R in B deljiva z 8 ter G deljiv s 4. Pretvorba v RGB565 je 
 
 Ikone so iz Material Design Icons (Pictogrammers, Apache 2.0): play, swap-horizontal, cog, arrow-left, flash, sine-wave,
 percent, repeat, timer-outline, wifi, crosshairs-gps, content-save, chevron-right, check, close, backspace-outline,
-history, access-point, wifi-off, chip, check-bold, close-thick, flag-checkered.
+history, access-point, wifi-off, chip, check-bold, close-thick, flag-checkered, clipboard-check-outline.

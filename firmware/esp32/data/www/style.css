@@ -31,8 +31,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 syst
 .top h1 { margin: 0; font-size: 1.35rem; letter-spacing: .02em; }
 .conn { font-size: 13px; color: var(--ink2); font-family: var(--mono); }
 .topright { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.tabs { display: flex; gap: 4px; padding: 0 16px; max-width: 1100px; margin: 0 auto; border-bottom: 1px solid var(--hair); }
-.tabs button { border: 0; background: none; color: var(--ink2); padding: 10px 12px; font: inherit; cursor: pointer; border-bottom: 2px solid transparent; }
+.tabs { display: flex; gap: 4px; padding: 0 16px; max-width: 1100px; margin: 0 auto; border-bottom: 1px solid var(--hair); overflow-x: auto; scrollbar-width: none; }
+.tabs button { flex: none; white-space: nowrap; border: 0; background: none; color: var(--ink2); padding: 10px 12px; font: inherit; cursor: pointer; border-bottom: 2px solid transparent; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
 main { max-width: 1100px; margin: 0 auto; padding: 14px 16px 40px; }
 section { display: grid; gap: 12px; }
@@ -79,7 +79,7 @@ fieldset { border: 1px solid var(--hair); border-radius: 6px; padding: 10px 14px
 legend { font-weight: 600; padding: 0 4px; }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--ink2); }
 label.chk { display: flex; gap: 8px; align-items: center; grid-column: 1 / -1; }
-input[type=number], input[type=text], input[type=password], select { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--axis); border-radius: 4px; background: var(--bg); color: var(--ink); }
+input[type=number], input[type=text], input[type=password], select, textarea { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--axis); border-radius: 4px; background: var(--bg); color: var(--ink); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; grid-column: 1 / -1; }
 .note { margin: 0; font-size: 13px; color: var(--ink2); grid-column: 1 / -1; }
 .note.err { color: var(--warn); }
@@ -140,3 +140,40 @@ label.inl { display: inline-flex; gap: 6px; align-items: center; }
 .live-read .note { font-family: var(--mono); }
 .chart.live { height: 260px; grid-column: 1 / -1; }
 @media (max-width: 600px) { .chart { height: 300px; } }
+
+/* e-mail dialog */
+#maildlg { border: 1px solid var(--hair); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 16px 18px; width: min(520px, calc(100vw - 32px)); box-sizing: border-box; }
+#maildlg::backdrop { background: rgba(0, 0, 0, .45); }
+#maildlg form { display: grid; gap: 12px; }
+#maildlg h3 { margin: 0; font-size: 17px; }
+.mailgroup { display: grid; gap: 6px; font-size: 14px; }
+#mailto { display: grid; gap: 6px; }
+textarea { resize: vertical; }
+
+/* wizard */
+.wiz { border: 1px solid var(--hair); border-radius: 6px; background: var(--surface); padding: 12px 18px 16px; max-width: 860px; display: grid; gap: 12px; }
+.wizsteps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.wizsteps li { display: flex; align-items: center; gap: 6px; }
+.wizsteps li span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--axis); font-size: 12px; }
+.wizsteps li[aria-current] { color: var(--ink); font-weight: 600; }
+.wizsteps li[aria-current] span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.wizsteps li[data-goto] { cursor: pointer; color: var(--ink2); }
+#wizbody { display: grid; gap: 12px; }
+#wizbody .note { grid-column: auto; }
+.wizgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.wizgrid.shades { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.wizgrid button { min-height: 44px; text-align: left; }
+.wizgrid.shades button { text-align: center; font-size: 17px; }
+.wizgrid button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.wizform { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.wizform .wide, .wizform .note { grid-column: 1 / -1; }
+.wizchecks { display: grid; gap: 10px; }
+.wizchecks label.chk { align-items: flex-start; font-size: 14px; color: var(--ink); }
+.wizchecks input { margin-top: 3px; }
+.wizbig { font-size: 22px; font-weight: 600; margin: 4px 0; }
+.wiztable td:last-child { white-space: nowrap; }
+.wiznav { justify-content: space-between; }
+.wiznav #wizback[hidden] + #wiznext { margin-left: auto; }
+
+.wiztable th, .wiztable td { white-space: normal; text-align: left; }
+.scrollx { overflow-x: auto; max-width: 100%; }

@@ -6,7 +6,8 @@
     "img/main_0.png", "img/main_1.png", "img/settings_0.png", "img/settings_1.png", "img/numpad_0.png", "img/numpad_1.png",
     "img/wifi_0.png", "img/wifi_1.png", "img/history_0.png", "img/history_1.png",
     "img/ic_wifi.png", "img/ic_ap.png", "img/ic_wifioff.png", "img/ic_pico.png", "img/ic_picooff.png", "img/ic_ok.png", "img/ic_fail.png",
-    "img/mask_0.png", "img/mask_1.png", "img/profiles_0.png", "img/profiles_1.png"
+    "img/mask_0.png", "img/mask_1.png", "img/profiles_0.png", "img/profiles_1.png",
+    "img/keyboard_0.png", "img/keyboard_1.png"
   ],
   "fonts": ["inter_medium_24.zi", "inter_medium_16.zi", "inter_16.zi", "inter_40_stevilke.zi"],
   "program_s": [
@@ -40,7 +41,7 @@
         {"type": "text", "name": "t3x", "x": 8, "y": 50, "w": 292, "h": 18, "txt_maxl": 50},
         {"type": "text", "name": "tDin", "x": 8, "y": 68, "w": 292, "h": 18, "txt_maxl": 40},
         {"type": "text", "name": "tTemp", "x": 8, "y": 103, "w": 292, "h": 16, "font": 2, "pco": 42326, "txt_maxl": 50},
-        {"type": "button", "name": "bMeasure", "x": 312, "y": 6, "w": 160, "h": 56, "picc": 0, "picc2": 1, "send_id": "release"},
+        {"type": "button", "name": "bMeasure", "x": 312, "y": 6, "w": 104, "h": 56, "picc": 0, "picc2": 1, "send_id": "release"},
         {"type": "button", "name": "bMode", "x": 312, "y": 68, "w": 48, "h": 46, "picc": 0, "picc2": 1, "send_id": "release"},
         {"type": "button", "name": "bSet", "x": 424, "y": 68, "w": 48, "h": 46, "picc": 0, "picc2": 1, "send_id": "release"},
         {"type": "text", "name": "tMode", "x": 8, "y": 4, "w": 240, "h": 18, "pco": 64832, "txt_maxl": 24},
@@ -48,7 +49,8 @@
         {"type": "picture", "name": "pWifi", "x": 256, "y": 3, "w": 20, "h": 20, "pic": 12},
         {"type": "picture", "name": "pPico", "x": 280, "y": 3, "w": 20, "h": 20, "pic": 14},
         {"type": "picture", "name": "pVerdict", "x": 274, "y": 23, "w": 26, "h": 26, "pic": 15},
-        {"type": "hotspot", "name": "hGraph", "x": 0, "y": 120, "w": 480, "h": 200, "send_id": "release"}
+        {"type": "hotspot", "name": "hGraph", "x": 0, "y": 120, "w": 480, "h": 200, "send_id": "release"},
+        {"type": "button", "name": "bWiz", "x": 424, "y": 6, "w": 48, "h": 56, "picc": 0, "picc2": 1, "send_id": "release"}
       ]
     },
     {
@@ -169,7 +171,60 @@
         {"type": "button", "name": "r2", "x": 8, "y": 143, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"},
         {"type": "button", "name": "r3", "x": 8, "y": 186, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"},
         {"type": "button", "name": "r4", "x": 8, "y": 229, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"},
-        {"type": "button", "name": "r5", "x": 8, "y": 272, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"}
+        {"type": "button", "name": "r5", "x": 8, "y": 272, "w": 464, "h": 40, "picc": 19, "picc2": 20, "font": 1, "pco": 63423, "pco2": 63423, "xcen": "left", "txt_maxl": 60, "send_id": "release"},
+        {"type": "text", "name": "tTitle", "x": 72, "y": 4, "w": 164, "h": 44, "font": 1, "txt_maxl": 40}
+      ]
+    },
+    {
+      "name": "kbd", "atts": {"pic": 21},
+      "components": [
+        {"type": "button", "name": "bCancel", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 21, "picc2": 22, "send_id": "release"},
+        {"type": "button", "name": "bOk", "x": 408, "y": 4, "w": 64, "h": 44, "picc": 21, "picc2": 22, "send_id": "release"},
+        {"type": "text", "name": "kTitle", "x": 72, "y": 4, "w": 328, "h": 44, "txt_maxl": 40},
+        {"type": "text", "name": "kIn", "x": 16, "y": 58, "w": 448, "h": 34, "font": 0, "bco": 8518, "txt_maxl": 48},
+        {"type": "button", "name": "d1", "x": 6, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"1\""]}},
+        {"type": "button", "name": "d2", "x": 53, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"2\""]}},
+        {"type": "button", "name": "d3", "x": 100, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"3\""]}},
+        {"type": "button", "name": "d4", "x": 147, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"4\""]}},
+        {"type": "button", "name": "d5", "x": 194, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"5\""]}},
+        {"type": "button", "name": "d6", "x": 241, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"6\""]}},
+        {"type": "button", "name": "d7", "x": 288, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"7\""]}},
+        {"type": "button", "name": "d8", "x": 335, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"8\""]}},
+        {"type": "button", "name": "d9", "x": 382, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"9\""]}},
+        {"type": "button", "name": "d0", "x": 429, "y": 102, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"0\""]}},
+        {"type": "button", "name": "kQ", "x": 6, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"Q\""]}},
+        {"type": "button", "name": "kW", "x": 53, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"W\""]}},
+        {"type": "button", "name": "kE", "x": 100, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"E\""]}},
+        {"type": "button", "name": "kR", "x": 147, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"R\""]}},
+        {"type": "button", "name": "kT", "x": 194, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"T\""]}},
+        {"type": "button", "name": "kY", "x": 241, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"Y\""]}},
+        {"type": "button", "name": "kU", "x": 288, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"U\""]}},
+        {"type": "button", "name": "kI", "x": 335, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"I\""]}},
+        {"type": "button", "name": "kO", "x": 382, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"O\""]}},
+        {"type": "button", "name": "kP", "x": 429, "y": 146, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"P\""]}},
+        {"type": "button", "name": "kA", "x": 6, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"A\""]}},
+        {"type": "button", "name": "kS", "x": 53, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"S\""]}},
+        {"type": "button", "name": "kD", "x": 100, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"D\""]}},
+        {"type": "button", "name": "kF", "x": 147, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"F\""]}},
+        {"type": "button", "name": "kG", "x": 194, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"G\""]}},
+        {"type": "button", "name": "kH", "x": 241, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"H\""]}},
+        {"type": "button", "name": "kJ", "x": 288, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"J\""]}},
+        {"type": "button", "name": "kK", "x": 335, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"K\""]}},
+        {"type": "button", "name": "kL", "x": 382, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"L\""]}},
+        {"type": "button", "name": "kMinus", "x": 429, "y": 190, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"-\""]}},
+        {"type": "button", "name": "kZ", "x": 6, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"Z\""]}},
+        {"type": "button", "name": "kX", "x": 53, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"X\""]}},
+        {"type": "button", "name": "kC", "x": 100, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"C\""]}},
+        {"type": "button", "name": "kV", "x": 147, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"V\""]}},
+        {"type": "button", "name": "kB", "x": 194, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"B\""]}},
+        {"type": "button", "name": "kN", "x": 241, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"N\""]}},
+        {"type": "button", "name": "kM", "x": 288, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"M\""]}},
+        {"type": "button", "name": "kSlash", "x": 335, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"/\""]}},
+        {"type": "button", "name": "kStar", "x": 382, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\"*\""]}},
+        {"type": "button", "name": "kDot", "x": 429, "y": 234, "w": 44, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\".\""]}},
+        {"type": "button", "name": "kSpace", "x": 6, "y": 278, "w": 279, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt+=\" \""]}},
+        {"type": "button", "name": "kBks", "x": 288, "y": 278, "w": 91, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt-=1"]}},
+        {"type": "button", "name": "kClr", "x": 382, "y": 278, "w": 91, "h": 40, "picc": 21, "picc2": 22, "events": {"release": ["kIn.txt=\"\""]}}
       ]
     }
   ]

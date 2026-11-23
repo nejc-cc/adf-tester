@@ -1,5 +1,6 @@
 #include "mask.h"
 #include <LittleFS.h>
+#include <SD.h>
 #include <math.h>
 #include <mutex>
 #include "mask_profiles.h"
@@ -69,6 +70,21 @@ void save(const char* path, JsonDocument& d) {
   if (!f) return;
   serializeJson(d, f);
   f.close();
+  if (!store.on_card()) return;
+  File b = SD.open(path, "w");  // a copy on the card, restored when LittleFS is empty (e.g. new partitions)
+  if (!b) return;
+  serializeJson(d, b);
+  b.close();
+}
+
+// The card keeps a copy of /cfg: an empty LittleFS takes it back, otherwise the card copy is refreshed.
+void sync_card() {
+  if (!store.on_card()) return;
+  if (!SD.exists("/cfg")) SD.mkdir("/cfg");
+  for (const char* p : {CUR_FILE, PROF_FILE, BUILTIN_FILE}) {
+    if (LittleFS.exists(p)) Store::copy(LittleFS, SD, p);
+    else if (SD.exists(p) && Store::copy(SD, LittleFS, p)) Serial.printf("mask: %s restored from the card\n", p);
+  }
 }
 
 bool same(const char* a, const char* b) { return a && b && !strcasecmp(a, b); }
@@ -120,6 +136,8 @@ void sanitize(JsonVariantConst in, JsonDocument& out) {
     const String s = clip(in[k], k[0] == 'm' && k[1] == 'o' ? 48 : 32);
     if (s.length()) o[k] = s;
   }
+  const String owner = clip(in["owner"], 64);  // the customer who owns the mask
+  if (owner.length()) o["owner"] = owner;
   if (const float d = num(in["din_light"], 1.0f, 6.0f)) o["din_light"] = d;
   if (const float s = num(in["shade_set"], 1.0f, 16.0f)) o["shade_set"] = s;
   if (const float t = num(in["ts_max_us"], 1.0f, 100000.0f)) o["ts_max_us"] = (int)lroundf(t);
@@ -129,6 +147,7 @@ void sanitize(JsonVariantConst in, JsonDocument& out) {
 
 void begin() {
   if (!LittleFS.exists("/cfg")) LittleFS.mkdir("/cfg");
+  sync_card();
   std::lock_guard<std::mutex> l(mtx);
   if (!load(CUR_FILE, cur) || !cur.is<JsonObject>()) cur.to<JsonObject>();
   if (!load(PROF_FILE, profs) || !profs.is<JsonArray>()) {
