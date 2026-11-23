@@ -158,12 +158,14 @@ function requirementRows(m) {
     });
     if (fin(r.din_d)) {
       const set = ev.shade_set;
-      const light = `${L('svetlo', 'light')} ${fmt(r.din_l, 2)} (${r.din_src === 'known' ? L('vpisano', 'entered') : T('kalibracija')}) + ΔDIN ${fmt(r.din_d - r.din_l, 2)}`;
+      const over = r.dark_over && fin(r.din_d_min);
+      const light = `${L('svetlo', 'light')} ${fmt(r.din_l, 2)} (${r.din_src === 'known' ? L('vpisano', 'entered') : T('kalibracija')}) + ΔDIN ${over ? '> ' + fmt(r.din_d_min - r.din_l, 2) : fmt(r.din_d - r.din_l, 2)}`;
       rows.push({
         crit: 'Temno stanje (DIN)',
-        meas: fmt(r.din_d, 2),
+        meas: over ? `> ${fmt(r.din_d_min, 1)} (${L('zunaj merilnega območja', 'beyond the measuring range')})` : fmt(r.din_d, 2),
         req: set ? `${fmtShade(set)} ± ${fmt(0.5, 1)} (${fmt(set - 0.5, 1)}–${fmt(set + 0.5, 1)})` : '–',
-        src: (set ? L('stopnja, nastavljena na maski', 'shade set on the helmet') : L('stopnja ni vpisana', 'shade not entered')) + '; ' + light,
+        src: (set ? L('stopnja, nastavljena na maski', 'shade set on the helmet') : L('stopnja ni vpisana', 'shade not entered')) + '; ' + light
+          + (over ? '; ' + L('temno stanje je pod ~10 enotami ADC, zato ni ocenjeno', 'the dark state is below ~10 ADC counts, so it is not judged') : ''),
         ok: ev.shade_ok ?? null,
       });
     }
@@ -225,9 +227,11 @@ function summaryRows(m, pdf = false) {
     if (fin(r.din_l)) {
       const src = r.din_src === 'known' ? ` (${T('vpisano')})` : r.din_src === 'cal' ? ` (${T('kalibracija')})` : '';
       rows.push(['Svetlo stanje', 'DIN ' + fmt(r.din_l, 2) + src]);
-      rows.push(['Temno stanje', 'DIN ' + fmt(r.din_d, 2)]);
+      rows.push(['Temno stanje', r.dark_over && fin(r.din_d_min)
+        ? `DIN > ${fmt(r.din_d_min, 1)} (${L('zunaj merilnega območja', 'beyond the measuring range')})` : 'DIN ' + fmt(r.din_d, 2)]);
     } else if (st.d_od) {
-      rows.push(['Sprememba stopnje', 'ΔDIN ' + fmt((7 / 3) * st.d_od[0], 2) + ` (${T('brez kalibracije')})`]);
+      rows.push(['Sprememba stopnje', (r.dark_over && fin(r.d_od_max) ? 'ΔDIN > ' + fmt((7 / 3) * r.d_od_max, 1)
+        : 'ΔDIN ' + fmt((7 / 3) * st.d_od[0], 2)) + ` (${T('brez kalibracije')})`]);
     }
     if (type === 'cycle') {
       rows.push(['Začetek odpiranja', fmtPm(msPm(st.t_open_start), 1, ' ms')]);
@@ -1183,8 +1187,10 @@ function historyCsv(list) {
   for (const e of list) {
     const src = e.din_src === 'known' ? T('vpisano') : e.din_src === 'cal' ? T('kalibracija') : '';
     lines.push([e.id, q(tdate(e.time)), q(typeName(e.type)), q(e.mask || ''), q(e.sn || ''), q(e.owner || ''), num(e.ts, 1), num(e.t3x, 1),
-      num(e.din_l, 2), q(src), num(e.din_d, 2), num(fin(e.d_od) ? (7 / 3) * e.d_od : NaN, 2), num(e.shade_set, 1),
-      q(ok(e.shade_ok)), q(ok(e.ts_ok)), num(e.thr_ma, 2), num(usMs(e.t_open50), 2), num(usMs(e.t_open90), 2),
+      num(e.din_l, 2), q(src), e.dark_over && fin(e.din_d_min) ? q('> ' + num(e.din_d_min, 2)) : num(e.din_d, 2),
+      e.dark_over && fin(e.d_od_max) ? q('> ' + num((7 / 3) * e.d_od_max, 2)) : num(fin(e.d_od) ? (7 / 3) * e.d_od : NaN, 2),
+      num(e.shade_set, 1),
+      q(e.dark_over ? L('zunaj merilnega območja', 'beyond the measuring range') : ok(e.shade_ok)), q(ok(e.ts_ok)), num(e.thr_ma, 2), num(usMs(e.t_open50), 2), num(usMs(e.t_open90), 2),
       num(e.ntc_c, 1)].join(sep));
   }
   return '\ufeff' + lines.join('\r\n');
@@ -1240,8 +1246,8 @@ function renderHistory() {
     : e.type === 'cycle' ? `t_s ${fmt(e.ts, 1)} µs · 90 % ${fmt(usMs(e.t_open90), 0)} ms`
     : e.type === 'open' ? `50 % ${fmt(usMs(e.t_open50), 1)} ms · 90 % ${fmt(usMs(e.t_open90), 1)} ms`
     : e.type === 'threshold' ? `${T('prag')} ${fmt(e.thr_ma, 2)} mA` : '';
-  const din = (e) => fin(e.din_l) ? `${fmt(e.din_l, 1)}${e.din_src === 'known' ? '*' : ''} → ${fmt(e.din_d, 1)}`
-    : fin(e.d_od) ? `Δ ${fmt((7 / 3) * e.d_od, 1)}` : '–';
+  const din = (e) => fin(e.din_l) ? `${fmt(e.din_l, 1)}${e.din_src === 'known' ? '*' : ''} → ${e.dark_over && fin(e.din_d_min) ? '&gt; ' + fmt(e.din_d_min, 1) : fmt(e.din_d, 1)}`
+    : e.dark_over && fin(e.d_od_max) ? `Δ &gt; ${fmt((7 / 3) * e.d_od_max, 1)}` : fin(e.d_od) ? `Δ ${fmt((7 / 3) * e.d_od, 1)}` : '–';
   const verdict = (e) => e.ts_ok === false || e.shade_ok === false ? `<span class="bad">${T('ne ustreza')}</span>`
     : e.ts_ok || e.shade_ok ? `<span class="ok">${T('ustreza')}</span>` : '';
   const maskCell = (e) => escapeHtml([e.mask, e.sn && 'SN ' + e.sn, e.owner].filter(Boolean).join(' · ')) || '–';
@@ -1786,7 +1792,7 @@ const HELP = {
   t_start: 'Začetek zatemnitve: prepustnost pade pod 90 % svetlega stanja. Vsebuje zakasnitev zaznave v senzorjih maske in odziv LCD.',
   t10: 'Čas od vklopa IR, ko prepustnost pade na 10 % svetlega stanja.',
   din_l: 'Svetlo stanje (odprta maska) v stopnjah DIN: N = 1 + 7/3 · log10(1/τ). »vpisano« = iz profila maske, »kalibracija« = glede na meritev brez maske.',
-  din_d: 'Temno stanje = svetlo stanje + izmerjeni ΔDIN. Merjeno v zadnji četrtini zajema, ko se maska ustali.',
+  din_d: 'Temno stanje = svetlo stanje + izmerjeni ΔDIN. Merjeno v zadnji četrtini zajema, ko se maska ustali. »> N« pomeni, da je temno stanje pod ~10 enotami ADC, torej temnejše od merilnega območja te meritve; takrat stopnja ni ocenjena.',
   ddin: 'Razlika med svetlim in temnim stanjem: ΔDIN = 7/3 · log10(τ₁/τ₂). Ni odvisna od razdalje med LED in senzorjem.',
   shade_set: 'Stopnja, nastavljena na maski med preizkusom. Ustreza, če je izmerjeno temno stanje v pasu ±0,5 DIN (meje prepustnosti po EN 169 / EN 379). Samodejna stopnja (ShadeTronic) mora biti izklopljena.',
   din_light: 'Znano svetlo stanje maske (podatek proizvajalca, npr. 2,0 za CLT, 2,5, 3, 4). Vsaka meritev se umeri sama: temno = svetlo + ΔDIN. Prazno = absolutni DIN iz kalibracije.',
@@ -1829,7 +1835,7 @@ const HELP_EN = {
   t_start: 'Darkening starts: transmittance falls below 90 % of the light state. Includes the detection delay of the helmet sensors and the LCD response.',
   t10: 'Time from IR on until the transmittance falls to 10 % of the light state.',
   din_l: 'Light state (open helmet) as a shade number: N = 1 + 7/3 · log10(1/τ). "entered" = from the helmet profile, "calibration" = against a measurement without the helmet.',
-  din_d: 'Dark state = light state + the measured ΔDIN. Measured in the last quarter of the capture, when the helmet has settled.',
+  din_d: 'Dark state = light state + the measured ΔDIN. Measured in the last quarter of the capture, when the helmet has settled. "> N" means the dark state is below ~10 ADC counts, darker than the measuring range of this test; the shade is not judged then.',
   ddin: 'Difference between light and dark state: ΔDIN = 7/3 · log10(τ₁/τ₂). Does not depend on the distance between LED and sensor.',
   shade_set: 'Shade set on the helmet during the test. Passes when the measured dark state is within ±0.5 (transmittance limits of EN 169 / EN 379). Automatic shade (ShadeTronic) must be off.',
   din_light: 'Known light state of the helmet (manufacturer data, e.g. 2.0 for CLT, 2.5, 3, 4). Every measurement calibrates itself: dark = light + ΔDIN. Empty = absolute shade from the calibration.',

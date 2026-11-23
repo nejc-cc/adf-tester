@@ -14,6 +14,14 @@ constexpr const char* PROF_FILE = "/cfg/profiles.json";
 constexpr const char* BUILTIN_FILE = "/cfg/builtin.json";  // built-in profiles already offered ("maker|model")
 constexpr size_t MAX_PROFILES = 60;
 
+// Measuring range of the dark state. The Pico reports the light state as i_l_na in 27k-range counts converted to nA
+// (VREF 3.0 V, 12 bit, Rf 27k); the dark state is read on SIG_HI (x101), in the 27k range when the capture started
+// there or switched to it. Below DARK_MIN_COUNTS above the zero the offset and the ADC steps decide the value and
+// the reading comes out lighter than the filter is (at ~30 uA light current: from about DIN 11.5 with light state 2).
+constexpr float NA_TO_COUNTS = 27000.0f / (3.0f / 4096.0f) * 1e-9f;
+constexpr float G_HL = 101.0f, K_RF = 10.0f;
+constexpr float DARK_MIN_COUNTS = 10.0f;
+
 std::mutex mtx;  // the web task writes, the main loop reads
 JsonDocument cur;
 JsonDocument profs;
@@ -241,6 +249,9 @@ void evaluate(JsonDocument& r, JsonVariantConst m, uint32_t ts_default) {
   r.remove("din_d_cal");
   r.remove("din_src");
   r.remove("eval");
+  r.remove("dark_over");
+  r.remove("d_od_max");
+  r.remove("din_d_min");
   const char* type = r["type"] | "";
   if (strcmp(type, "darken") && strcmp(type, "cycle")) return;  // the combined test has the darkening too
 
@@ -258,12 +269,28 @@ void evaluate(JsonDocument& r, JsonVariantConst m, uint32_t ts_default) {
     r["din_src"] = "cal";
   }
 
+  // dark state darker than the tester can read: only a lower bound for the shade
+  bool over = false;
+  const float i_l = r["i_l_na"] | 0.0f;
+  if (i_l > 0 && isfinite(d_od)) {
+    const bool tail_27k = !strcmp(r["range"] | "", "27k") || (r["range_switch"] | false);
+    const float light = i_l * NA_TO_COUNTS * G_HL / (tail_27k ? 1.0f : K_RF);  // light state in SIG_HI counts
+    const float od_max = log10f(light / DARK_MIN_COUNTS);
+    if (d_od > od_max) {
+      over = true;
+      r["dark_over"] = true;
+      r["d_od_max"] = roundf(od_max * 1000.0f) / 1000.0f;
+      const float din_l = r["din_l"] | NAN;
+      if (isfinite(din_l)) r["din_d_min"] = roundf((din_l + 7.0f / 3.0f * od_max) * 100.0f) / 100.0f;
+    }
+  }
+
   JsonDocument e;
   const float set = m["shade_set"] | 0.0f;
   const float din_d = r["din_d"] | NAN;
   if (set > 0) {
     e["shade_set"] = set;
-    if (isfinite(din_d)) e["shade_ok"] = fabsf(din_d - set) <= 0.5f;
+    if (isfinite(din_d) && !over) e["shade_ok"] = fabsf(din_d - set) <= 0.5f;
   }
   uint32_t ts_max = m["ts_max_us"] | 0;
   if (!ts_max) ts_max = ts_default;

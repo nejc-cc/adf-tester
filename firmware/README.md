@@ -375,6 +375,10 @@ ESP32 rezultatu zatemnitve doda oceno (ponovno, ko podatke o maski kasneje popra
 - **Znano svetlo stanje** (`din_light`): `din_l` = vpisana vrednost, `din_d` = `din_l` + izmerjeni ΔDIN, `din_src` = `"known"`.
   Vsaka meritev se tako umeri sama, razdalja med LED in senzorjem ni pomembna. Vrednosti iz kalibracije Pica ostanejo
   v `din_l_cal` / `din_d_cal`. Brez vpisanega svetlega stanja velja kalibracija (`din_src` = `"cal"`).
+- **Merilno območje temnega stanja**: temno stanje se bere na SIG_HI (×101). Ko bi bilo manj kot 10 enot ADC nad ničlo
+  (svetlo stanje iz `i_l_na`, območje 27 kΩ ali po preklopu nanj), dobi rezultat `dark_over` = true, `d_od_max`
+  (ΔOD, ki bi še dal 10 enot) in `din_d_min` = `din_l` + 7/3 · `d_od_max`. Vmesnik pokaže »> `din_d_min`«, `shade_ok` pa ni
+  nastavljen. Pri ~30 µA fototoka v svetlem stanju je meja ~DIN 11,5 za masko s svetlim stanjem 2.
 - **`eval`**: `shade_set` in `shade_ok` (|`din_d` − nastavljena| ≤ 0,5 DIN, pas prepustnosti po EN 169 / EN 379),
   `ts_max` in `ts_ok` (t_s ≤ meja; meja iz maske, sicer `nLim` z Nextiona). Za oceno stopnje mora biti ShadeTronic izklopljen.
 

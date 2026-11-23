@@ -212,6 +212,12 @@ void draw_result_graph(JsonDocument& r) {
 
 String fmt_shade(float s) { return fmt(s, fmodf(s, 1.0f) != 0.0f ? 1 : 0); }
 
+// dark state of a result or history entry; beyond the measuring range only its lower bound ("> 11,5")
+String dark_text(JsonVariantConst x) {
+  if ((x["dark_over"] | false) && !x["din_d_min"].isNull()) return "> " + fmt(x["din_d_min"] | NAN, 1);
+  return fmt(x["din_d"] | NAN, 1);
+}
+
 // green / red mark next to t_s from the evaluation the ESP32 added (t_s limit, set shade ± 0.5);
 // the explanation goes to tStat
 void show_verdict(JsonDocument& r) {
@@ -327,8 +333,10 @@ void show_result(JsonDocument& r) {
     const float set = r["eval"]["shade_set"] | 0.0f;
     // * = light state entered (mask profile), not measured against a calibration
     if (isfinite(din_l))
-      nex.text("tDin", "DIN " + fmt(din_l, 1) + (strcmp(r["din_src"] | "", "known") ? "" : "*") + " → " + fmt(din_d, 1) +
+      nex.text("tDin", "DIN " + fmt(din_l, 1) + (strcmp(r["din_src"] | "", "known") ? "" : "*") + " → " + dark_text(r) +
                            (set > 0 ? " (nast. " + fmt_shade(set) + ")" : String()));
+    else if (r["dark_over"] | false)
+      nex.text("tDin", "ΔDIN > " + fmt(7.0f / 3.0f * (float)(r["d_od_max"] | NAN), 1) + " (brez kalibracije)");
     else nex.text("tDin", "ΔDIN " + fmt(7.0f / 3.0f * (float)(st["d_od"][0] | NAN), 1) + " (brez kalibracije)");
   } else if (!strcmp(type, "open")) {
     nex.text("tTs", "50 % po " + fmt((float)(r["t_open50"] | NAN) / 1000.0f, 1, " ms"));
@@ -441,7 +449,8 @@ String summary(JsonObjectConst e) {
   if (!strcmp(type, "darken")) {
     String s = "t_s " + fmt(e["ts"] | NAN, 1, " µs");
     const float din_l = e["din_l"] | NAN;
-    if (isfinite(din_l)) s += " · DIN " + fmt(din_l, 1) + " → " + fmt(e["din_d"] | NAN, 1);
+    if (isfinite(din_l)) s += " · DIN " + fmt(din_l, 1) + " → " + dark_text(e);
+    else if (e["dark_over"] | false) s += " · ΔDIN > " + fmt(7.0f / 3.0f * (float)(e["d_od_max"] | NAN), 1);
     else s += " · ΔDIN " + fmt(7.0f / 3.0f * (float)(e["d_od"] | NAN), 1);
     return s;
   }
@@ -828,8 +837,9 @@ void wiz_result() {
     wiz_row("t_s " + fmt(last["stats"]["ts"][0] | NAN, 1, " µs") + (ts_max ? " (meja " + String(ts_max) + " µs)" : String()), -1,
             has_ts ? ((ev["ts_ok"] | true) ? COL_TEXT : COL_FAIL) : COL_TEXT);
     const float set = ev["shade_set"] | 0.0f;
-    wiz_row("Temno stanje DIN " + fmt(last["din_d"] | NAN, 1) + (set > 0 ? " (nastavljeno " + fmt_shade(set) + ")" : String()), -1,
+    wiz_row("Temno stanje DIN " + dark_text(last) + (set > 0 ? " (nastavljeno " + fmt_shade(set) + ")" : String()), -1,
             has_shade ? ((ev["shade_ok"] | true) ? COL_TEXT : COL_FAIL) : COL_TEXT);
+    if (last["dark_over"] | false) wiz_row("Zunaj merilnega območja: ni ocenjeno", -1);
     wiz_row("Graf in podrobnosti", 4);
     wiz_row("Naslednja maska istega modela", 5, COL_ACCENT);
     wiz_row("Nova maska", 6);

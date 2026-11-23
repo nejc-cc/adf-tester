@@ -21,6 +21,8 @@ uint32_t version();  // changes whenever the current mask or a profile changes (
 // Mask-dependent part of a darkening result, recomputed whenever the mask data change:
 // - with a known light state: din_l / din_d from it and the measured ΔDIN (the Pico's calibration values move to
 //   din_l_cal / din_d_cal), din_src = "known"; otherwise din_src = "cal" when the Pico calibrated
+// - dark state below the measuring range (fewer than ~10 SIG_HI counts above the zero): dark_over = true,
+//   d_od_max = the ΔOD that would still give those counts, din_d_min = din_l + 7/3 * d_od_max; no shade_ok then
 // - "eval": shade_set + shade_ok (|din_d - set| <= 0.5, the EN 169 / EN 379 band), ts_max + ts_ok
 // ts_default: limit when the mask has none (Nextion setting), 0 = none.
 void evaluate(JsonDocument& result, JsonVariantConst m, uint32_t ts_default);

@@ -47,7 +47,9 @@ String path_of(uint32_t id) { return "/m/" + String(id) + ".jsonl"; }
 
 // what the history lists: results, mask and verdict
 void fill_entry(JsonObject e, JsonVariantConst r, JsonVariantConst m) {
-  for (const char* k : {"mask", "sn", "owner", "din_src", "shade_set", "shade_ok", "ts_ok"}) e.remove(k);
+  for (const char* k : {"mask", "sn", "owner", "din_src", "shade_set", "shade_ok", "ts_ok", "dark_over", "din_d_min",
+                        "d_od_max"})
+    e.remove(k);
   String name = String((const char*)(m["maker"] | "")) + " " + (const char*)(m["model"] | "");
   name.trim();
   if (name.length()) e["mask"] = name;
@@ -68,6 +70,11 @@ void fill_entry(JsonObject e, JsonVariantConst r, JsonVariantConst m) {
     e["din_d"] = r["din_d"];
     e["d_od"] = r["stats"]["d_od"][0];
     if (r["din_src"].is<const char*>()) e["din_src"] = r["din_src"];
+    if (r["dark_over"] | false) {  // dark state beyond the measuring range: din_d_min is a lower bound
+      e["dark_over"] = true;
+      e["d_od_max"] = r["d_od_max"];
+      if (!r["din_d_min"].isNull()) e["din_d_min"] = r["din_d_min"];
+    }
     JsonVariantConst ev = r["eval"];
     if (!ev["shade_set"].isNull()) e["shade_set"] = ev["shade_set"];
     if (!ev["shade_ok"].isNull()) e["shade_ok"] = ev["shade_ok"];
