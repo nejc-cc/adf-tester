@@ -142,7 +142,9 @@ void poll_abort() {
   if (!proto_poll(doc)) return;
   const char* cmd = doc["cmd"] | "";
   if (!strcmp(cmd, "abort")) abort_requested = true;
-  else if (strcmp(cmd, "status") && strcmp(cmd, "ping")) out::error("busy", "Meritev poteka.");  // periodic polls: no answer
+  // periodic polls and START bookkeeping (the ESP32 sends btn_ext again when idle): no answer
+  else if (strcmp(cmd, "status") && strcmp(cmd, "ping") && strcmp(cmd, "button_ack") && strcmp(cmd, "btn_ext"))
+    out::error("busy", "Meritev poteka.");
 }
 
 void measure_light() {
