@@ -261,3 +261,8 @@ Brez krimpanja (2× LCM-100-SYNC + originalni kabel Nextiona + gotov Qwiic kabel
    - `pico/`: zajem ADC prek DMA, proženje IR na točnem vzorcu, preklop obsega in izračun časov (EN 379);
    - `esp32/`: WiFi, spletni vmesnik z izvozom, Nextion in senzor okolice.
    Prevedeno, na strojni opremi še nepreizkušeno. Strani za Nextion je treba narisati v Nextion Editorju po opisu.
+
+## Licenca
+
+Vse je odprto, z navedbo vira: firmware in programi MIT, elektronika CERN-OHL-P-2.0, ohišje in dokumentacija
+CC BY 4.0; pisava Inter na zaslonu je pod OFL 1.1, ikone pod Apache 2.0. Podrobno: [`LICENSE.md`](LICENSE.md).
