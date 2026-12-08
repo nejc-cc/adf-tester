@@ -9,6 +9,7 @@
 #include "net.h"
 #include "nextion.h"
 #include "pico_link.h"
+#include "roomlight.h"
 #include "store.h"
 #include "web.h"
 
@@ -35,6 +36,11 @@ JsonDocument last;                  // result on the main page: the latest one o
 bool have_last = false;
 bool full_view = false;             // graph: the transition, or the whole capture (touch on the graph)
 uint32_t limit_us = 0;              // t_s limit for the verdict, 0 = no verdict
+// display: brightness % and sleep after so many seconds without a touch (Nextion thsp; 0 = never). The web task
+// sets disp_new; the main loop saves it to NVS and sends it (Serial2 belongs to the main loop).
+int disp_dim = 100, disp_sleep = 0;
+volatile int disp_new_dim = -1, disp_new_sleep = -1;
+uint32_t disp_save_at = 0;  // NVS write a little after the last change (a slider sends many), never while measuring
 String idle_text = "Pripravljen";   // tStat while nothing runs (holds the verdict of the shown result)
 int icon_wifi = -1, icon_pico = -1; // pictures the main page shows now
 uint32_t hist_ids[HISTORY_ROWS] = {};
@@ -86,6 +92,9 @@ const char* short_error(const char* code) {
 }
 
 void send_cmd(const char* c) { pico.send((String("{\"cmd\":\"") + c + "\"}").c_str()); }
+// a command that uses the sensor: first the room light (roomlight.h), then the Pico
+bool measure_cmd(const char* c) { return roomlight::start(String("{\"cmd\":\"") + c + "\"}"); }
+bool sensor_taken() { return pico.busy() || roomlight::waiting(); }
 
 void xstr(int x, int y, int w, const String& s, uint16_t col, int align = 1) {
   nex.cmd("xstr " + String(x) + "," + String(y) + "," + String(w) + ",16,1," + String(col) + ",0," + String(align) +
@@ -700,7 +709,7 @@ void save_settings() {
 }
 
 void start_measure() {
-  if (pico.busy()) {
+  if (sensor_taken()) {
     status("Meritev že poteka");
     return;
   }
@@ -717,7 +726,7 @@ void start_measure() {
     }
     return;
   }
-  send_cmd(MODE_CMD[mode]);
+  if (!measure_cmd(MODE_CMD[mode])) status("Meritev že poteka");
 }
 
 // --- wizard: one mask from the maker to the result (firmware/README.md, "Čarovnik") -----------------------------
@@ -800,7 +809,7 @@ void wiz_apply() {
 }
 
 void wiz_run() {
-  if (pico.busy()) {
+  if (sensor_taken()) {
     status("Meritev že poteka");
     return;
   }
@@ -811,8 +820,8 @@ void wiz_run() {
   live_stop();
   show_main();
   had_error = false;
-  send_cmd("cycle");  // darkening + opening: the best check of a mask
   status("Merim ...");
+  measure_cmd("cycle");  // darkening + opening: the best check of a mask (after the room light, if that is on)
 }
 
 void wiz_result() {
@@ -1085,7 +1094,7 @@ void on_touch(uint8_t page, uint8_t id) {
     else if (id == 7) {
       show_main();
       status("Kalibracija: odstrani masko ...");
-      send_cmd("calibrate");
+      if (!measure_cmd("calibrate")) status("Meritev že poteka");
     } else if (id == 8) {  // tWifi row
       nex.page(P_WIFI);
       wifi_sig = "";
@@ -1120,6 +1129,17 @@ void on_touch(uint8_t page, uint8_t id) {
     else if (id >= 2 && id < 2 + 2 * HISTORY_ROWS) open_history((id - 2) / 2);  // hA_i = 2 + 2i, hB_i = 3 + 2i
   }
 }
+// brightness, sleep timer and wake on touch: the display forgets them when it restarts
+void apply_display() {
+  nex.cmd("dim=" + String(disp_dim));
+  nex.cmd("thsp=" + String(disp_sleep));  // 0 = never; the display accepts 3..65535 s
+  nex.cmd("thup=1");                       // a touch wakes it (that touch presses nothing, see Nextion::frame)
+}
+
+void on_display(uint8_t code) {
+  if (code == 0x88) apply_display();  // the display restarted on its own (e.g. a dip of the power bank)
+  if ((code == 0x87 || code == 0x88) && nex.current_page() == P_MAIN) show_main();  // it may have missed updates
+}
 }  // namespace
 
 void begin() {
@@ -1128,14 +1148,46 @@ void begin() {
   Preferences p;
   p.begin("ui", true);
   limit_us = p.getUInt("lim", 0);
+  disp_dim = constrain(p.getInt("dim", 100), 10, 100);
+  disp_sleep = constrain(p.getInt("sleep", 0), 0, 65535);
   p.end();
   nex.begin(on_touch);
+  nex.on_event(on_display);
+  apply_display();
   show_mode();
   status("Zagon ...");
 }
 
+void set_display(int dim, int sleep_s) {
+  disp_new_sleep = sleep_s <= 0 ? 0 : constrain(sleep_s, 3, 65535);
+  disp_new_dim = constrain(dim, 10, 100);
+}
+
+void display_json(JsonDocument& out) {
+  out["dim"] = disp_dim;
+  out["sleep_s"] = disp_sleep;
+  out["asleep"] = nex.asleep();
+  JsonArray rx = out["rx"].to<JsonArray>();
+  for (const auto& it : nex.rx_log()) rx.add(it.n > 1 ? it.s + "x" + String(it.n) : it.s);
+}
+
 void loop() {
   nex.loop();
+  if (disp_new_dim >= 0) {  // from the web page
+    disp_sleep = disp_new_sleep;
+    disp_dim = disp_new_dim;
+    disp_new_dim = -1;
+    apply_display();
+    disp_save_at = millis() + 3000;
+  }
+  if (disp_save_at && (int32_t)(millis() - disp_save_at) >= 0 && !pico.busy()) {
+    disp_save_at = 0;
+    Preferences p;
+    p.begin("ui", false);
+    p.putInt("dim", disp_dim);
+    p.putInt("sleep", disp_sleep);
+    p.end();
+  }
   static uint32_t next_second = 0;
   if ((int32_t)(millis() - next_second) >= 0) {
     next_second = millis() + 1000;
@@ -1157,6 +1209,10 @@ void loop() {
 
 void on_pico_event(JsonDocument& ev) {
   const char* e = ev["ev"] | "";
+  if (!strcmp(e, "button") && nex.asleep()) {  // START on the tester: someone is there, show what it does
+    nex.wake();
+    if (nex.current_page() == P_MAIN) show_main();
+  }
   if (!strcmp(e, "hello") || !strcmp(e, "pong")) {
     if (!had_error) status(idle_text);
   } else if (!strcmp(e, "busy")) {
@@ -1197,10 +1253,13 @@ void on_pico_event(JsonDocument& ev) {
 
 void on_saved(uint32_t id) { (void)id; }
 
+void notice(const String& s) { status(s); }
+
 uint32_t ts_limit() { return limit_us; }
 
 void refresh() {
   nex.reinit();
+  apply_display();
   show_main();
 }
 }  // namespace ui

@@ -85,6 +85,8 @@ input[type=number], input[type=text], input[type=password], select, textarea { f
 .note.err { color: var(--warn); }
 progress { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
 label.inl { display: inline-flex; gap: 6px; align-items: center; }
+label.doclang { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+label.chk.hx { display: inline-flex; gap: 4px; font-size: 14px; }
 .maskbox { border: 1px solid var(--hair); border-radius: 6px; background: var(--surface); padding: 8px 14px; }
 .maskbox summary { cursor: pointer; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .maskbox summary span { color: var(--ink2); font-size: 14px; }

@@ -9,8 +9,12 @@ class Nextion {
   using TouchFn = std::function<void(uint8_t page, uint8_t id)>;
   using ValFn = std::function<void(bool ok, int32_t v)>;
   using TxtFn = std::function<void(bool ok, const String& s)>;
+  using EventFn = std::function<void(uint8_t code)>;  // 0x86 went to sleep, 0x87 woke on a touch, 0x88 started
 
   void begin(TouchFn fn);
+  void on_event(EventFn fn) { event_ = fn; }
+  bool asleep() const { return asleep_; }
+  void wake();  // sleep=0 (no 0x87 follows: the caller redraws)
   void loop();
   void cmd(const String& c);
   void text(const char* obj, const String& s);
@@ -22,9 +26,24 @@ class Nextion {
   bool alive() const { return alive_; }
   void pause(bool p) { paused_ = p; }  // a .tft upload owns the UART: no commands, no reading
   void reinit();                       // after the display restarted (new .tft)
+  // Recent sleep-related traffic for /api/display: "86", "87", "88", "p1"/"p0" (answer to get sleep), "p-" (no
+  // answer), "t<page>.<id>.<ev>" (touch), "?<hex>" (a frame we do not know). Repeats are counted, not stored again.
+  struct LogItem {
+    String s;
+    uint16_t n;
+  };
+  const std::deque<LogItem>& rx_log() const { return log_; }
 
  private:
   TouchFn touch_;
+  EventFn event_;
+  bool asleep_ = false;
+  uint32_t woke_ms_ = 0;  // the touch that woke the display must not press what lies under the finger
+  uint32_t sleep_poll_ms_ = 0;
+  bool poll_dark_ = false;  // during this sleep, get sleep answered 1 or not at all
+  std::deque<LogItem> log_;
+  void note(const String& s);
+  void woke();              // the display is awake again without us sending sleep=0
   struct Pending {
     ValFn val;
     TxtFn txt;

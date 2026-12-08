@@ -12,6 +12,7 @@ let busy = false;
 let stateIsError = false;
 let yMode = 'din';
 let xMode = 'trans';
+let editFor = null;  // the measurement whose mask data the correction form ("Popravi podatke o maski") holds
 let renderPending = false;
 
 // ---------------------------------------------------------------- formatting
@@ -264,6 +265,8 @@ function summaryRows(m, pdf = false) {
   if (fin(meta.amb_c)) rows.push(['Okolica', fmt(meta.amb_c, 1, ' °C') + (fin(meta.amb_rh) ? `, ${fmt(meta.amb_rh, 0)} %` : '')]);
   if (fin(r.i_l_na)) rows.push(['Fototok svetlo', fmt(r.i_l_na / 1000, 2, ' µA')]);
   if (!pdf && meta.cfg && meta.cfg.leds_off) rows.push(['LED na modulih', L('ugasnjene', 'off')]);
+  if (meta.room_light) rows.push(['Luč v prostoru', meta.room_light === 'off' ? L('ugasnil tester', 'switched off by the tester')
+    : meta.room_light === 'was_off' ? L('že ugasnjena', 'already off') : L('ni bila ugasnjena (Home Assistant)', 'not switched off (Home Assistant)')]);
   if (mk.note) rows.push(['Opomba o maski', mk.note]);
   for (const e of m.errors) rows.push(['Napaka', errText(e)]);
   return rows;
@@ -288,6 +291,7 @@ function render() {
   renderRequirements(m);
   $('#editmask').hidden = !m.id;
   if (!m.id) $('#editbox').hidden = true;
+  else if (!$('#editbox').hidden && editFor !== m.id) editOpen(m);  // another measurement: the form gets its data
   setOpenView(type === 'cycle');
   drawChart();
   renderPoints();
@@ -539,6 +543,31 @@ function renderPoints() {
 }
 
 // ---------------------------------------------------------------- exports
+// Documents in a chosen language, also both: T(), L(), tdate() and csvFmt() follow `lang`, so it is switched only
+// while one document is written (synchronously, nothing else runs meanwhile) and set back at once.
+function inLang(l, fn) {
+  const keep = lang;
+  lang = l;
+  try { return fn(); } finally { lang = keep; }
+}
+const langSfx = () => (lang === 'en' ? ' (EN)' : '');  // English files carry (EN), so both fit side by side
+const DOCLANG_KEY = 'adf-doc-lang';
+function docLangs() {
+  const v = $('.doclang select').value;
+  return v === 'both' ? ['sl', 'en'] : [v === 'en' ? 'en' : 'sl'];
+}
+{  // the choice is shared by the export row and the history, and remembered
+  let v = null;
+  try { v = localStorage.getItem(DOCLANG_KEY); } catch { /* no storage */ }
+  for (const s of $$('.doclang select')) {
+    s.value = v || lang;
+    s.addEventListener('change', () => {
+      for (const o of $$('.doclang select')) o.value = s.value;
+      try { localStorage.setItem(DOCLANG_KEY, s.value); } catch { /* no storage */ }
+    });
+  }
+}
+
 let collect = null;  // while attachments for an e-mail are made: the files land here instead of downloading
 function download(blob, name) {
   if (collect) { collect.push({ blob, name }); return; }
@@ -550,9 +579,17 @@ function download(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
+// file names: "stranka, model, serijska številka" (model without maker and article number); one measurement adds its
+// type and number ("..., zatemnitev 199"), so files of one helmet stay apart
+const safeFile = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+function maskFileName(mk) {
+  return safeFile([mk.owner, mk.model, mk.sn].map((v) => String(v || '').trim()).filter(Boolean).join(', ')).slice(0, 120);
+}
 function baseName(m) {
-  const type = (m.result && m.result.type) || m.meta.type || 'meritev';
-  return `adf_${m.id || 'nova'}_${type}`;
+  const type = (m.result && m.result.type) || m.meta.type;
+  const what = `${type ? typeName(type).toLowerCase() : L('meritev', 'measurement')} ${m.id || L('nova', 'new')}`;
+  const head = maskFileName((m.meta && m.meta.mask) || {});
+  return safeFile(head ? `${head}, ${what}` : `ADF ${what}`);
 }
 
 function curveRows(m, open = false) {
@@ -624,7 +661,7 @@ function csvText(m) {
 
 function exportCsv() {
   if (!cur) return;
-  download(new Blob([csvText(cur)], { type: 'text/csv;charset=utf-8' }), baseName(cur) + '.csv');
+  download(new Blob([csvText(cur)], { type: 'text/csv;charset=utf-8' }), baseName(cur) + langSfx() + '.csv');
 }
 
 // --- XLSX: two sheets, inline strings, stored (uncompressed) ZIP
@@ -704,24 +741,82 @@ function exportXlsx() {
     { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${rel}"><sheets>${sheets.map((s, i) => `<sheet name="${xmlEsc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
     { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${n.map((i) => `<Relationship Id="rId${i}" Type="${rel}/worksheet" Target="worksheets/sheet${i}.xml"/>`).join('')}</Relationships>` },
     ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s.rows) })),
-  ]), baseName(cur) + '.xlsx');
+  ]), baseName(cur) + langSfx() + '.xlsx');
 }
 
 // --- PDF: A4 pages, Helvetica (WinAnsi), text and vector charts
-// WinAnsi has š ž but not č ć đ: the font's /Differences (pdfSave) puts those glyphs, and Δ ≤, on codes that
-// WinAnsi leaves unused or that the reports do not need (0x80 €, 0x88 ˆ, 0x98 ˜).
-const PDF_DIFF = '128 /Dcroat 129 /ccaron 136 /Delta 141 /Ccaron 143 /cacute 144 /Cacute 152 /lessequal 157 /dcroat';
-const WINANSI = { 'š': '\x9a', 'Š': '\x8a', 'ž': '\x9e', 'Ž': '\x8e', 'č': '\x81', 'Č': '\x8d', 'ć': '\x8f', 'Ć': '\x90', 'đ': '\x9d',
-  'Đ': '\x80', 'µ': '\xb5', '°': '\xb0', '±': '\xb1', '×': '\xd7', '–': '\x96', '’': '\x92', '»': '\xbb', '«': '\xab', '•': '\x95',
-  '−': '-', '→': '->', 'Δ': '\x88', 'Ω': 'Ohm', '≤': '\x98', 'τ': 't' };
-function pdfStr(s) {
-  let o = '';
+// Helvetica and Helvetica-Bold advance widths (Adobe AFM, 1/1000 em) for the WinAnsi codes 32..255. The fonts carry
+// them as /Widths, so every viewer lays the text out as pdfRun() counts it (without them a viewer took the width of
+// a glyph outside WinAnsi from its substitute font, and "Čas" printed with the a over the C).
+const HELV = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 350,
+  556, 350, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 350, 611, 350,
+  350, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 350, 500, 667,
+  278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333,
+  400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611,
+  667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278,
+  722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611,
+  556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500];
+const HELV_B = [
+  278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+  975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+  333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+  611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 350,
+  556, 350, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 350, 611, 350,
+  350, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 350, 500, 667,
+  278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333,
+  400, 584, 333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611,
+  722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278,
+  722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611,
+  556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278,
+  611, 611, 611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556];
+// WinAnsi has š ž but not č ć đ Δ ≤: the text gets the base letter (Δ two blanks) and the mark is drawn over it as
+// lines (pdfMarks), so it does not depend on the viewer's substitute font.
+const PDF_MARKS = { 'č': ['c', 'caron'], 'Č': ['C', 'Caron'], 'ć': ['c', 'acute'], 'Ć': ['C', 'Acute'], 'đ': ['d', 'dbar'],
+  'Đ': ['D', 'Dbar'], 'Δ': ['\xa0\xa0', 'delta'], '≤': ['<', 'le'] };
+const WINANSI = { 'š': '\x9a', 'Š': '\x8a', 'ž': '\x9e', 'Ž': '\x8e', 'µ': '\xb5', '°': '\xb0', '±': '\xb1', '×': '\xd7', '–': '\x96',
+  '’': '\x92', '»': '\xbb', '«': '\xab', '•': '\x95', '…': '\x85', '−': '-', '→': '->', 'Ω': 'Ohm', 'τ': 't' };
+
+// text -> WinAnsi bytes (o), the marks [kind, x, letter width] and the width w, all in em
+function pdfRun(s, bold = false) {
+  const W = bold ? HELV_B : HELV;
+  const marks = [];
+  let o = '', x = 0;
   for (const ch of String(s)) {
-    const m = WINANSI[ch];
-    const c = m !== undefined ? m : ch.charCodeAt(0) < 256 ? ch : '?';
-    o += c.replace(/[\\()]/g, (x) => '\\' + x);
+    const mk = PDF_MARKS[ch];
+    const c = mk ? mk[0] : WINANSI[ch] !== undefined ? WINANSI[ch] : ch.charCodeAt(0) < 256 ? ch : '?';
+    let w = 0;
+    for (const b of c) w += (W[b.charCodeAt(0) - 32] || 0) / 1000;
+    if (mk) marks.push([mk[1], x, w]);
+    o += c;
+    x += w;
   }
-  return `(${o})`;
+  return { o, marks, w: x };
+}
+
+// the marks of a text set at x, y in size pt, as black lines
+function pdfMarks(marks, x, y, size, bold) {
+  const paths = marks.map(([k, mx, mw]) => {
+    const p = (a, b) => `${(x + (mx + a) * size).toFixed(2)} ${(y + b * size).toFixed(2)}`;
+    const c = mw / 2;
+    return k === 'caron' ? `${p(c - 0.12, 0.75)} m ${p(c, 0.63)} l ${p(c + 0.12, 0.75)} l S`
+      : k === 'Caron' ? `${p(c - 0.13, 0.93)} m ${p(c, 0.81)} l ${p(c + 0.13, 0.93)} l S`
+      : k === 'acute' ? `${p(c - 0.03, 0.62)} m ${p(c + 0.1, 0.76)} l S`
+      : k === 'Acute' ? `${p(c - 0.03, 0.8)} m ${p(c + 0.1, 0.94)} l S`
+      : k === 'dbar' ? `${p(0.28, 0.6)} m ${p(0.58, 0.6)} l S`
+      : k === 'Dbar' ? `${p(0, 0.36)} m ${p(0.32, 0.36)} l S`
+      : k === 'delta' ? `${p(0.04, 0)} m ${p(c, 0.71)} l ${p(mw - 0.04, 0)} l h S`
+      : `${p(0.08, -0.1)} m ${p(0.5, -0.1)} l S`;  // le: the bar under <
+  });
+  return paths.length ? `q 0 0 0 RG ${((bold ? 0.09 : 0.065) * size).toFixed(2)} w 1 J 1 j ${paths.join(' ')} Q` : '';
 }
 
 // one page: text(x, y, size, s, bold), raw ops in .ops
@@ -729,7 +824,12 @@ function pdfPage() {
   const ops = [];
   return {
     ops,
-    text: (x, y, size, s, bold = false) => ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td ${pdfStr(s)} Tj ET`),
+    text: (x, y, size, s, bold = false) => {
+      const r = pdfRun(s, bold);
+      const tx = Math.round(x * 10) / 10, ty = Math.round(y * 10) / 10;
+      ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${tx} ${ty} Td (${r.o.replace(/[\\()]/g, (c) => '\\' + c)}) Tj ET`);
+      if (r.marks.length) ops.push(pdfMarks(r.marks, tx, ty, size, bold));
+    },
   };
 }
 
@@ -771,12 +871,14 @@ function pdfChart(pg, M, x0, y0, x1, y1) {
   ops.push(`0 0 0 rg 0.5 0.5 0.5 RG 0.6 w ${x0} ${y0} m ${x1} ${y0} l S`);
 }
 
-function pdfSave(pages, name) {
+const pdfSave = (pages, name) => download(new Blob([pdfBytes(pages)], { type: 'application/pdf' }), name);
+
+function pdfBytes(pages) {
   const n = pages.length;
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + 2 * i} 0 R`).join(' ')}] /Count ${n} >>`,
-    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [${PDF_DIFF}] >> >>`,
-    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [${PDF_DIFF}] >> >>`];
+    ...[['Helvetica', HELV], ['Helvetica-Bold', HELV_B]].map(([f, W]) =>
+      `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 255 /Widths [${W.join(' ')}] >>`)];
   pages.forEach((pg, i) => {
     const content = pg.ops.join('\n');
     objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * i} 0 R >>`);
@@ -790,20 +892,19 @@ function pdfSave(pages, name) {
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   const bytes = new Uint8Array(out.length);
   for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
-  download(new Blob([bytes], { type: 'application/pdf' }), name);
+  return bytes;
 }
 
 const TS_NOTE = 'Preklopni čas t_s po EN 379: integral relativne prepustnosti od vklopa IR do 3× temnega stanja.';
 
-// text width in pt, roughly as Helvetica: enough to wrap lines before the page edge
-const pdfWidth = (s, size) => [...String(s)].reduce((w, ch) => w + (/[0-9]/.test(ch) ? 0.556
-  : /[A-ZĆČŠŽĐ]/.test(ch) ? 0.667 : /[ .,:;'|!ijlft()\-]/.test(ch) ? 0.3 : /[mwMW]/.test(ch) ? 0.833 : 0.52), 0) * size;
-function pdfWrap(s, size, width) {
+// text width in pt, as the viewer lays it out (the fonts carry these widths)
+const pdfWidth = (s, size, bold = false) => pdfRun(s, bold).w * size;
+function pdfWrap(s, size, width, bold = false) {
   const out = [];
   let line = '';
   for (const word of String(s).split(' ')) {
     const next = line ? line + ' ' + word : word;
-    if (!line || pdfWidth(next, size) <= width) line = next;
+    if (!line || pdfWidth(next, size, bold) <= width) line = next;
     else { out.push(line); line = word; }
   }
   out.push(line);
@@ -818,7 +919,7 @@ function pdfWriter() {
   w.text = (x, size, s, bold = false) => w.pg().text(x, w.y, size, s, bold);
   // cells: [x, width, text, bold?]
   w.row = (cells, size = 9, gap = 2) => {
-    const lines = cells.map(([, width, text]) => pdfWrap(text, size, width));
+    const lines = cells.map(([, width, text, bold]) => pdfWrap(text, size, width, bold));
     const n = Math.max(...lines.map((l) => l.length));
     w.need(n * (size + 3));
     for (let i = 0; i < n; i++) {
@@ -847,16 +948,20 @@ function pdfRequirements(w, m, size = 8, overall = true) {
 }
 
 function exportPdf() {
-  if (!cur) return;
+  if (cur) pdfSave(pdfPages(cur), baseName(cur) + langSfx() + '.pdf');
+}
+
+// the PDF of one measurement (also for the ZIP from the history)
+function pdfPages(m) {
   const w = pdfWriter();
-  const type = (cur.result && cur.result.type) || cur.meta.type;
-  w.text(40, 18, `ADF tester: ${typeName(type) || T('meritev')}${cur.id ? ' #' + cur.id : ''}`, true);
+  const type = (m.result && m.result.type) || m.meta.type;
+  w.text(40, 18, `ADF tester: ${typeName(type) || T('meritev')}${m.id ? ' #' + m.id : ''}`, true);
   w.y -= 18;
-  w.text(40, 10, tdate(cur.meta.time));
+  w.text(40, 10, tdate(m.meta.time));
   w.y -= 25;
-  for (const [k, v] of summaryRows(cur, true)) w.row([[40, 205, T(k)], [250, 305, String(v)]], 10);
+  for (const [k, v] of summaryRows(m, true)) w.row([[40, 205, T(k)], [250, 305, String(v)]], 10);
   w.y -= 6;
-  pdfRequirements(w, cur);
+  pdfRequirements(w, m);
   // charts below, or on the next page (then with the whole page) when too little is left
   const fresh = w.y < 330;
   if (fresh) { w.pages.push(pdfPage()); w.y = 800; }
@@ -864,24 +969,24 @@ function exportPdf() {
   if (type === 'cycle') {  // both: the darkening and the opening
     const keep = xMode;
     xMode = 'trans';
-    const Md = chartModel(cur);
+    const Md = chartModel(m);
     xMode = 'open';
-    const Mo = chartModel(cur);
+    const Mo = chartModel(m);
     xMode = keep;
     const mid = 90 + (top - 90) / 2;
     if (Md) pdfChart(pg, Md, 70, mid + 22, 555, top);
     if (Mo) pdfChart(pg, Mo, 70, 90, 555, mid - 22);
   } else {
-    const M = chartModel(cur);
+    const M = chartModel(m);
     if (M) pdfChart(pg, M, 70, 90, 555, top);
   }
   pg.text(40, 40, 8, T(TS_NOTE));
-  pdfSave(w.pages, baseName(cur) + '.pdf');
+  return w.pages;
 }
 
 // --- mask report: the latest darkening, opening and threshold test of one mask (same serial number,
-// or the same model when there is none) on one page
-async function exportReport() {
+// or the same model when there is none) on one page; one file per language in langs
+async function exportReport(langs = docLangs()) {
   if (!cur) return setState(() => T('Najprej izberi meritev maske.'), true);
   const mk = (cur.meta && cur.meta.mask) || {};
   const name = maskName(mk);
@@ -898,7 +1003,10 @@ async function exportReport() {
   const meas = {};
   for (const [t, id] of Object.entries(ids)) meas[t] = id === cur.id ? cur : await fetchMeas(id);
   if (!cur.id && curType) meas[curType] = cur;
+  for (const l of langs) inLang(l, () => writeReport(mk, name, meas));
+}
 
+function writeReport(mk, name, meas) {
   const w = pdfWriter();
   const line = (k, v) => w.row([[40, 170, T(k)], [215, 340, String(v)]], 9, 1);
   w.text(40, 16, T('Zapisnik preizkusa samodejnega varilnega filtra'), true);
@@ -944,10 +1052,9 @@ async function exportReport() {
     w.y -= 8;
   }
   w.pg().text(40, 30, 8, T(TS_NOTE));
-  const tag = (mk.sn || name || L('maska', 'helmet')).replace(/[^\w.-]+/g, '_');
-  pdfSave(w.pages, `${L('zapisnik', 'report')}_${tag}.pdf`);
+  pdfSave(w.pages, `${maskFileName(mk) || safeFile(`${L('Zapisnik', 'Report')} ${name}`)}${langSfx()}.pdf`);
 }
-$('#report').addEventListener('click', exportReport);
+$('#report').addEventListener('click', () => exportReport());
 
 // ---------------------------------------------------------------- e-mail
 // The tester sends over SMTP; its settings come from the SD card (smtp.txt, prejemniki.txt), see firmware/README.md.
@@ -977,6 +1084,7 @@ const MAIL_ERR = {
   measuring: ['Med meritvijo pošiljanje ni mogoče.', 'Not possible while measuring.'],
   size: ['Priloge so prevelike (največ 1,5 MB).', 'The attachments are too large (1.5 MB at most).'],
   to: ['Izberi vsaj enega prejemnika.', 'Pick at least one recipient.'],
+  lang: ['Izberi vsaj en jezik.', 'Pick at least one language.'],
 };
 const mailErr = (code) => L(...(MAIL_ERR[code] || ['Pošiljanje ni uspelo.', 'Sending failed.']));
 
@@ -1059,6 +1167,11 @@ async function openMail() {
     l.append(cb, ' ' + t);
     return l;
   }));
+  let langs = null;
+  try { langs = JSON.parse(localStorage.getItem('adf-mail-lang') || 'null'); } catch { /* no storage */ }
+  if (!Array.isArray(langs) || !langs.length) langs = [lang];
+  $('#ml_sl').checked = langs.includes('sl');
+  $('#ml_en').checked = langs.includes('en');
   $('#mailwhat').textContent = mailSubject(cur);
   const ready = mailReady(c);
   mailState(ready ? '' : L('E-pošta ni nastavljena (Nastavitve → E-pošta).', 'E-mail is not set up (Settings → E-mail).'), !ready);
@@ -1084,17 +1197,27 @@ async function sendMail() {
   const boxes = $$('#mailto input');
   const to = boxes.filter((x) => x.checked).map((x) => x.value);
   if (!to.length) return mailState(mailErr('to'), true);
-  try { localStorage.setItem('adf-mail-to', JSON.stringify(boxes.filter((x) => x.checked).map((x) => mailCfg.to[+x.value]))); } catch { /* no storage */ }
+  // the documents and the text in each language ticked (Slovenian first); the subject in the first one
+  const langs = ['sl', 'en'].filter((l) => $('#ml_' + l).checked);
+  if (!langs.length) return mailState(mailErr('lang'), true);
+  try {
+    localStorage.setItem('adf-mail-to', JSON.stringify(boxes.filter((x) => x.checked).map((x) => mailCfg.to[+x.value])));
+    localStorage.setItem('adf-mail-lang', JSON.stringify(langs));
+  } catch { /* no storage */ }
   const files = [];
   collect = files;
   try {
-    if ($('#ma_pdf').checked) exportPdf();
-    if ($('#ma_csv').checked) exportCsv();
-    if ($('#ma_rep').checked) await exportReport();
+    for (const l of langs) {
+      if ($('#ma_pdf').checked) inLang(l, exportPdf);
+      if ($('#ma_csv').checked) inLang(l, exportCsv);
+    }
+    if ($('#ma_rep').checked) await exportReport(langs);
   } finally { collect = null; }
   $('#mailgo').disabled = true;
   mailState(L('Pošiljam …', 'Sending …'));
-  const res = await postMail(to, mailSubject(cur), mailBody(cur, $('#mailtext').value), files);
+  const note = $('#mailtext').value.trim();
+  const text = (note ? note + '\n\n' : '') + langs.map((l) => inLang(l, () => mailBody(cur, ''))).join('\n\n----------\n\n');
+  const res = await postMail(to, inLang(langs[0], () => mailSubject(cur)), text, files);
   if (!res.ok) {
     mailState(mailErr(res.code), true);
     $('#mailgo').disabled = false;
@@ -1149,6 +1272,7 @@ async function loadHistory() {
 function updateBulk() {
   const n = histSel.size;
   $('#hexport').disabled = $('#hdelete').disabled = !n || bulkBusy;
+  $('#hmerge').disabled = n < 2 || bulkBusy;
   if (!bulkBusy) $('#hselnote').textContent = n ? L(`Izbranih: ${n}`, `Selected: ${n}`) : '';
   const all = $('#hselall');
   if (all) {
@@ -1196,23 +1320,37 @@ function historyCsv(list) {
   return '\ufeff' + lines.join('\r\n');
 }
 
-// ZIP: summary of all ticked measurements plus the full CSV of each (fetched one by one from the ESP32)
+// ZIP: summary of all ticked measurements plus the CSV and / or PDF of each (fetched one by one from the ESP32)
 async function exportSelected() {
   const list = histList.filter((e) => histSel.has(e.id));
   if (!list.length || bulkBusy) return;
+  const csv = $('#hx_csv').checked, pdf = $('#hx_pdf').checked;
   bulkBusy = true;
   updateBulk();
-  const files = [], failed = [];
+  const ms = [], failed = [];
   try {
     for (let i = 0; i < list.length; i++) {
       $('#hselnote').textContent = L(`Prenašam ${i + 1}/${list.length} …`, `Fetching ${i + 1}/${list.length} …`);
       const m = await fetchMeas(list[i].id);
-      if (m) files.push({ name: baseName(m) + '.csv', data: csvText(m) });
+      if (m) ms.push(m);
       else failed.push(list[i].id);
     }
-    files.unshift({ name: L('povzetek.csv', 'summary.csv'), data: historyCsv(list) });
     const day = new Date().toISOString().slice(0, 10);
-    download(zipStore(files, 'application/zip'), `adf_${L('izvoz', 'export')}_${day}.zip`);
+    const keep = [xMode, yMode];
+    [xMode, yMode] = ['trans', 'din'];  // the PDF charts as in the mask report, whatever the chart shows now
+    try {
+      for (const l of docLangs()) {  // one ZIP per language
+        inLang(l, () => {
+          const files = [{ name: L('povzetek.csv', 'summary.csv'), data: historyCsv(list) }];
+          for (const m of ms) {
+            const base = baseName(m) + langSfx();
+            if (csv) files.push({ name: base + '.csv', data: csvText(m) });
+            if (pdf) files.push({ name: base + '.pdf', data: pdfBytes(pdfPages(m)) });
+          }
+          download(zipStore(files, 'application/zip'), `adf_${L('izvoz', 'export')}_${day}.zip`);
+        });
+      }
+    } finally { [xMode, yMode] = keep; }
   } finally {
     bulkBusy = false;
     updateBulk();
@@ -1235,7 +1373,95 @@ async function deleteSelected() {
   $('#hselnote').textContent = T('Brišem …');
   setTimeout(loadHistory, 3000);  // the "deleted" event reloads sooner
 }
+// Several measurements of one mask: one label goes into their serial-number field, so the mask report and the search
+// put them together. The label is a serial number already among them, or ADF-<first id>. Empty mask fields that are
+// the same for the whole helmet (owner, article number ...) are filled from the others; existing values stay.
+const editWait = new Map();  // id -> resolve, settled by the "mask_edited" event
+const nMeas = (n) => `${n} ${L([3, 4].includes(n % 100) ? 'meritve' : n % 100 === 2 ? 'meritvi' : 'meritev', n === 1 ? 'measurement' : 'measurements')}`;
+const MERGE_FILL = [['maker', 'proizvajalec', 'maker'], ['model', 'model', 'model'], ['art', 'številka artikla', 'article number'],
+  ['owner', 'lastnik', 'owner'], ['din_light', 'svetlo stanje', 'light state'], ['ts_max_us', 'meja t_s', 't_s limit']];
+const emptyField = (v) => v === undefined || v === null || v === '';
+async function mergeSelected() {
+  const list = histList.filter((e) => histSel.has(e.id)).sort((a, b) => a.id - b.id);
+  if (list.length < 2 || bulkBusy) return;
+  const sns = [...new Set(list.map((e) => e.sn).filter(Boolean))];
+  if (sns.length > 1) {
+    $('#hselnote').textContent = L(`Izbrane meritve imajo različne serijske številke (${sns.join(', ')}); združim jih lahko le pod eno.`,
+      `The selected measurements have different serial numbers (${sns.join(', ')}); they can only go under one.`);
+    return;
+  }
+  const names = [...new Set(list.map((e) => e.mask || '–'))];
+  if (names.length > 1 && !confirm(L(`Izbrane meritve so različnih mask (${names.join(', ')}). Vseeno združim?`,
+    `The selected measurements are of different helmets (${names.join(', ')}). Merge anyway?`))) return;
+  bulkBusy = true;
+  updateBulk();
+  let msg = '', done = 0, edited = 0, sn = '';
+  try {
+    const metas = [];  // the mask data of each one
+    for (const e of list) {
+      $('#hselnote').textContent = L(`Berem ${metas.length + 1}/${list.length} …`, `Reading ${metas.length + 1}/${list.length} …`);
+      const m = await fetchMeas(e.id);
+      if (!m) { msg = L(`Meritve #${e.id} ni bilo mogoče naložiti.`, `Could not load measurement #${e.id}.`); return; }
+      metas.push({ id: e.id, mask: (m.meta && m.meta.mask) || {} });
+    }
+    // values for empty fields: from the ones that have a serial number first, then the newest
+    const order = [...metas].sort((a, b) => (!!b.mask.sn - !!a.mask.sn) || b.id - a.id);
+    const fill = {};
+    for (const [k] of MERGE_FILL) {
+      const src = order.find((x) => !emptyField(x.mask[k]));
+      if (src) fill[k] = src.mask[k];
+    }
+    const plan = (label) => metas.map((x) => {
+      const next = { ...x.mask, sn: label };
+      const filled = MERGE_FILL.filter(([k]) => emptyField(next[k]) && !emptyField(fill[k]));
+      for (const [k] of filled) next[k] = fill[k];
+      return { ...x, next, filled, change: x.mask.sn !== label || filled.length > 0 };
+    });
+    if (sns.length === 1 && list.every((e) => e.sn === sns[0]) && !plan(sns[0]).some((p) => p.change)) {
+      msg = L(`Izbrane meritve so že pod serijsko številko ${sns[0]} in imajo vse podatke maske; ni kaj spremeniti.`,
+        `The selected measurements are already under serial number ${sns[0]} and have all helmet data; nothing to change.`);
+      done = list.length;
+      return;
+    }
+    let label = prompt(L(`Serijska številka ali oznaka za ${nMeas(list.length)} (vpiše se v polje Serijska številka):`,
+      `Serial number or label for ${nMeas(list.length)} (goes into the serial number field):`), sns[0] || `ADF-${list[0].id}`);
+    if (label === null || !(label = label.trim())) return;
+    sn = label;
+    const steps = plan(sn);
+    const filledNames = new Set();
+    for (const p of steps) {
+      if (!p.change) { done++; continue; }
+      $('#hselnote').textContent = L(`Združujem ${done + 1}/${list.length} …`, `Merging ${done + 1}/${list.length} …`);
+      const ok = new Promise((res) => {
+        editWait.set(p.id, res);
+        setTimeout(() => res(false), 8000);
+      });
+      const r = await postJson('/api/editmask?id=' + p.id, p.next).catch(() => null);
+      if (!r || !r.ok) {
+        editWait.delete(p.id);
+        msg = T(r && r.status === 409 ? 'Meritev poteka, poskusi pozneje.' : 'Popravek ni uspel.');
+        break;
+      }
+      if (!(await ok)) { msg = L(`Meritev #${p.id} ni bila popravljena.`, `Measurement #${p.id} was not changed.`); break; }
+      editWait.delete(p.id);
+      for (const [, sl, en] of p.filled) filledNames.add(L(sl, en));
+      done++;
+      edited++;
+    }
+    if (!msg) {
+      msg = L(`Združeno pod ${sn}: ${nMeas(list.length)}, popravljenih ${edited}.`, `Merged under ${sn}: ${nMeas(list.length)}, ${edited} changed.`);
+      if (filledNames.size) msg += ' ' + L(`Dopolnjeno: ${[...filledNames].join(', ')}.`, `Filled in: ${[...filledNames].join(', ')}.`);
+    }
+  } finally {
+    bulkBusy = false;
+    if (done === list.length) histSel.clear();
+    await loadHistory();  // before the message: loadHistory() resets the note under the table
+    if (cur && list.some((e) => e.id === cur.id)) fetchMeas(cur.id).then((m) => { if (m && cur && cur.id === m.id) { cur = m; render(); } });
+    if (msg) $('#hselnote').textContent = msg;
+  }
+}
 $('#hexport').addEventListener('click', exportSelected);
+$('#hmerge').addEventListener('click', mergeSelected);
 $('#hdelete').addEventListener('click', deleteSelected);
 
 function renderHistory() {
@@ -1290,7 +1516,125 @@ function fillSettings() {
   }
   fillDevNotes();
   loadMail();
+  loadDisplay();
+  loadRoomLight();
 }
+
+// room light through Home Assistant (ESP32 /api/roomlight); address and token typed here or from ha.txt on the card
+async function loadRoomLight(keepNote = false) {
+  let d = null;
+  try { d = await (await fetch('/api/roomlight')).json(); } catch { /* old firmware or no connection */ }
+  if (!d) { $('#rlnote').textContent = L('Nastavitev luči ni bilo mogoče prebrati.', 'Could not read the room light settings.'); return null; }
+  $('#rl_en').checked = !!d.en;
+  $('#rl_url').value = d.url || '';
+  $('#rl_tok').placeholder = d.token ? L('shranjen', 'stored') : L('ni shranjen', 'not stored');
+  $('#rl_ent').value = d.entity || '';
+  $('#rl_ca_del').hidden = !d.ca;
+  $('#rl_wait').value = d.wait_ms;
+  $('#rl_back').value = d.back_s;
+  if (keepNote) return d;
+  const parts = [d.url ? `Home Assistant: ${d.url}` : L('Naslov Home Assistanta ni nastavljen.', 'No Home Assistant address.'),
+    d.token ? L('žeton shranjen', 'token stored') : L('žetona ni', 'no token')];
+  if (d.ca) parts.push(L(`certifikat CA: ${d.ca}`, `CA certificate: ${d.ca.replace('velja do', 'valid until')}`));
+  if (d.loaded) parts.push(L(`s kartice: ${d.loaded}`, `from the card: ${d.loaded}`));
+  if (d.off) parts.push(L('luč je ugasnil tester', 'the tester switched the light off'));
+  if (d.err) parts.push(L(`zadnja napaka: ${d.err}`, `last error: ${d.err}`));
+  $('#rlnote').textContent = parts.join(' · ');
+  return d;
+}
+$('#rl_save').addEventListener('click', async () => {
+  const body = { en: $('#rl_en').checked, url: $('#rl_url').value.trim(), entity: $('#rl_ent').value.trim(),
+    wait_ms: +$('#rl_wait').value, back_s: +$('#rl_back').value };
+  const tok = $('#rl_tok').value.trim();
+  if (tok) body.token = tok;  // empty: the tester keeps the stored token
+  const r = await postJson('/api/roomlight', body).catch(() => null);
+  let err = '';
+  if (r && !r.ok) err = (await r.json().catch(() => ({}))).error || '';
+  if (!r || !r.ok) {
+    $('#rlnote').textContent = err === 'url' ? L('Naslov ni veljaven (http://naslov:8123).', 'Invalid address (http://host:8123).')
+      : err === 'token' ? L('Žeton ni veljaven (brez presledkov in posebnih znakov).', 'Invalid token (no spaces or special characters).')
+      : L('Shranjevanje ni uspelo.', 'Saving failed.');
+    return;
+  }
+  $('#rl_tok').value = '';
+  $('#rlnote').textContent = T('Shranjeno.');
+  await new Promise((res) => setTimeout(res, 400));  // the tester applies it between requests to Home Assistant
+  await loadRoomLight(true);
+});
+// the CA of a Home Assistant with its own certificate: PEM or DER file -> PEM (certificates only)
+async function sendCa(pem) {
+  const r = await postJson('/api/roomlight', { ca: pem }).catch(() => null);
+  const err = r && !r.ok ? (await r.json().catch(() => ({}))).error : '';
+  if (!r || !r.ok) {
+    $('#rlnote').textContent = err === 'key' ? L('To je zasebni ključ, ne certifikat. Ključa ne nalagaj.', 'That is a private key, not a certificate. Do not upload the key.')
+      : err === 'ca' ? L('Datoteka ni veljaven certifikat.', 'The file is not a valid certificate.')
+      : L('Shranjevanje ni uspelo.', 'Saving failed.');
+    return;
+  }
+  await new Promise((res) => setTimeout(res, 400));
+  await loadRoomLight();
+}
+$('#rl_ca').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const text = new TextDecoder().decode(bytes);
+  if (/PRIVATE KEY/.test(text)) {
+    $('#rlnote').textContent = L('To je zasebni ključ, ne certifikat. Ključa ne nalagaj.', 'That is a private key, not a certificate. Do not upload the key.');
+    return;
+  }
+  let pem = (text.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) || []).join('\n');
+  if (!pem && bytes[0] === 0x30) {  // DER
+    let bin = '';
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    pem = `-----BEGIN CERTIFICATE-----\n${btoa(bin).match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----`;
+  }
+  if (!pem) { $('#rlnote').textContent = L('Datoteka ni veljaven certifikat.', 'The file is not a valid certificate.'); return; }
+  await sendCa(pem);
+});
+$('#rl_ca_del').addEventListener('click', () => sendCa(''));
+$('#rl_check').addEventListener('click', async () => {
+  const before = await loadRoomLight(true);
+  const t0 = before && before.check ? before.check.time : 0;
+  const r = await postJson('/api/roomlight', { check: true }).catch(() => null);
+  if (!r || !r.ok) { $('#rlnote').textContent = L('Preverjanje ni uspelo.', 'The check failed.'); return; }
+  $('#rlnote').textContent = L('Sprašujem Home Assistant …', 'Asking Home Assistant …');
+  for (let i = 0; i < 20; i++) {  // the tester asks in the background (up to ~7 s without an answer)
+    await new Promise((res) => setTimeout(res, 500));
+    const d = await loadRoomLight(true);
+    if (d && d.check && d.check.time !== t0) {
+      $('#rlnote').textContent = d.check.ok
+        ? L(`Povezava deluje: luč je ${d.check.txt === 'on' ? 'prižgana' : d.check.txt === 'off' ? 'ugasnjena' : d.check.txt}.`,
+          `Connection works: the light is ${d.check.txt}.`)
+        : L(`Ne deluje: ${d.check.txt}`, `Not working: ${d.check.txt}`);
+      return;
+    }
+  }
+  $('#rlnote').textContent = L('Tester ni odgovoril.', 'The tester did not answer.');
+});
+
+// display brightness and sleep (ESP32 /api/display); the slider changes the brightness while it moves
+async function loadDisplay() {
+  let d = null;
+  try { d = await (await fetch('/api/display')).json(); } catch { /* old firmware or no connection */ }
+  if (!d) { $('#dispnote').textContent = L('Nastavitev zaslona ni bilo mogoče prebrati.', 'Could not read the display settings.'); return; }
+  $('#dim').value = d.dim;
+  $('#dimval').textContent = d.dim + ' %';
+  $('#dsleep').value = String(d.sleep_s);
+  if ($('#dsleep').value !== String(d.sleep_s)) $('#dsleep').add(new Option(`${d.sleep_s} s`, String(d.sleep_s), true, true));
+  $('#dispnote').textContent = d.asleep ? L('Zaslon zdaj spi.', 'The display is asleep now.') : '';
+}
+let dispTimer = null;
+function sendDisplay() {
+  clearTimeout(dispTimer);
+  dispTimer = setTimeout(async () => {
+    const r = await postJson('/api/display', { dim: +$('#dim').value, sleep_s: +$('#dsleep').value }).catch(() => null);
+    $('#dispnote').textContent = r && r.ok ? T('Shranjeno.') : L('Shranjevanje ni uspelo.', 'Saving failed.');
+  }, 250);
+}
+$('#dim').addEventListener('input', () => { $('#dimval').textContent = $('#dim').value + ' %'; sendDisplay(); });
+$('#dsleep').addEventListener('change', sendDisplay);
 
 // "used / total" in the unit that suits the total (LittleFS ~1 MB in KB, a card in GB)
 const spaceText = (used, total) => {
@@ -1762,13 +2106,17 @@ $('#m_delprof').addEventListener('click', async () => {
 });
 
 // correcting the mask data of the measurement shown
+function editOpen(m) {
+  fillMask('e', (m.meta && m.meta.mask) || {});
+  $('#e_state').textContent = '';
+  editFor = m.id;
+}
 $('#editmask').addEventListener('click', () => {
   const box = $('#editbox');
   box.hidden = !box.hidden;
   if (!box.hidden) {
     box.open = true;
-    fillMask('e', (cur && cur.meta && cur.meta.mask) || {});
-    $('#e_state').textContent = '';
+    if (cur) editOpen(cur);
   }
 });
 $('#editform').addEventListener('input', (ev) => {
@@ -2215,7 +2563,7 @@ document.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-cmd]');
   if (b) sendCmd(b.dataset.cmd);
   const e = ev.target.closest('[data-exp]');
-  if (e) ({ csv: exportCsv, xlsx: exportXlsx, pdf: exportPdf })[e.dataset.exp]();
+  if (e) for (const l of docLangs()) inLang(l, { csv: exportCsv, xlsx: exportXlsx, pdf: exportPdf }[e.dataset.exp]);
 });
 
 // s: text or a function giving it (so it can follow a language switch)
@@ -2282,6 +2630,11 @@ function onEvent(ev) {
     case 'done': setBusy(false); if (!stateIsError) setState(() => T('Pripravljen')); break;
     case 'saved': if (cur) { cur.id = ev.id; render(); } break;
     case 'mail': onMailEvent(ev); break;
+    case 'roomlight':  // the tester waits for the room light before it measures
+      if (ev.state === 'wait') { setBusy(true); setState(() => T('Ugašam luč v prostoru …')); }
+      else if (ev.state === 'cancel') { setBusy(false); setState(() => ev.msg || T('Pripravljen'), !!ev.msg); }
+      else if (ev.state === 'error') setState(ev.msg, true);
+      break;
     case 'deleted': if (!$('#tab-hist').hidden) loadHistory(); break;
     case 'config': cfg = ev.cfg; $('#cfgnote').textContent = T('Shranjeno.'); if (!$('#tab-set').hidden) fillSettings(); break;
     case 'light': {
@@ -2294,6 +2647,7 @@ function onEvent(ev) {
       `Calibrated: without helmet ${fmt(ev.iopen_na / 1000, 2, ' µA')}.`); break;
     case 'mask_changed': loadMask(); break;  // changed on the display
     case 'mask_edited':
+      if (editWait.has(ev.id)) { editWait.get(ev.id)(!!ev.ok); break; }  // a merge in the history
       if (cur && cur.id === ev.id) {
         $('#e_state').textContent = T(ev.ok ? 'Popravek shranjen.' : 'Popravek ni uspel.');
         if (ev.ok) fetchMeas(ev.id).then((m) => { if (m && cur && cur.id === m.id) { cur = m; render(); } });

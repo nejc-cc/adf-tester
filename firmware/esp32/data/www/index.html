@@ -71,6 +71,7 @@
     </div>
     <div class="chart" id="chartbox"><canvas id="chart"></canvas><div class="tip" id="tip" hidden></div></div>
     <div class="exports">
+      <label class="doclang">Jezik<select><option value="sl">slovensko</option><option value="en">angleško</option><option value="both">oba</option></select></label>
       <span>Izvoz:</span>
       <button data-exp="csv">CSV</button>
       <button data-exp="xlsx">XLSX</button>
@@ -163,6 +164,10 @@
     <div class="row"><label class="inl">Išči<input type="text" id="hfilter" placeholder="maska, serijska št., stranka, vrsta"></label></div>
     <div class="row" id="hbulk">
       <button type="button" id="hexport" disabled>Izvozi izbrane (ZIP)</button>
+      <label class="chk hx"><input type="checkbox" id="hx_csv" checked> CSV</label>
+      <label class="chk hx"><input type="checkbox" id="hx_pdf" checked> PDF</label>
+      <label class="doclang">Jezik<select><option value="sl">slovensko</option><option value="en">angleško</option><option value="both">oba</option></select></label>
+      <button type="button" id="hmerge" disabled>Združi v eno masko</button>
       <button type="button" id="hdelete" class="ghost" disabled>Izbriši izbrane</button>
       <span class="state" id="hselnote"></span>
     </div>
@@ -233,6 +238,38 @@
           <span class="note" id="live_raw"></span>
         </div>
         <div class="chart live" id="livebox"><canvas id="livechart"></canvas></div>
+      </fieldset>
+      <fieldset>
+        <legend>Zaslon</legend>
+        <label>Osvetlitev <span id="dimval"></span><input type="range" id="dim" min="10" max="100" step="5"></label>
+        <label>Ugasni po<select id="dsleep"><option value="0">nikoli</option><option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="1800">30 min</option></select></label>
+        <p class="note">Zaslon ugasne, ko se ga toliko časa nihče ne dotakne, in se zbudi ob dotiku ali tipki START na
+          testerju. Dotik, ki ga zbudi, ne pritisne ničesar. Nastavitev se shrani na testerju.</p>
+        <p class="note" id="dispnote"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Luč v prostoru</legend>
+        <label class="chk"><input type="checkbox" id="rl_en"> Pred meritvijo ugasni luč v prostoru</label>
+        <label>Naslov Home Assistanta<input type="text" id="rl_url" placeholder="http://homeassistant.local:8123" spellcheck="false" autocomplete="off"></label>
+        <label>Dolgotrajni žeton<input type="password" id="rl_tok" spellcheck="false" autocomplete="new-password"></label>
+        <label>Certifikat CA (https z lastnim certifikatom)<input type="file" id="rl_ca" accept=".crt,.pem,.cer,.der"></label>
+        <label>Luč v Home Assistantu<input type="text" id="rl_ent" placeholder="light.ime_luci" spellcheck="false" autocomplete="off"></label>
+        <label>Po ugašanju počakaj (ms)<input type="number" id="rl_wait" min="0" max="10000" step="100"></label>
+        <label>Prižgi nazaj, ko toliko s ni nove meritve<input type="number" id="rl_back" min="0" max="3600" step="1"></label>
+        <div class="row">
+          <button type="button" id="rl_save">Shrani</button>
+          <button type="button" id="rl_check">Preveri povezavo</button>
+          <button type="button" id="rl_ca_del" hidden>Odstrani certifikat CA</button>
+        </div>
+        <p class="note">Tester pred meritvijo (tudi s tipko START) prek Home Assistanta ugasne luč, če gori, počaka, da
+          Home Assistant javi, da je ugasnjena, in še nastavljeni čas, nato meri. Ko nove meritve toliko časa ni, luč
+          prižge nazaj, a samo, če jo je ugasnil sam. Žeton ustvariš v Home Assistantu (Profil → Varnost → Dolgotrajni žetoni
+          za dostop) in ga prilepiš sem. Tester ga shrani in ga nikoli ne pošlje nazaj; prazno polje pusti shranjenega.
+          Stran gre prek HTTP, zato žeton vpisuj samo v domačem omrežju. Če Home Assistant uporablja https s certifikatom
+          lastnega CA, izberi še datoteko certifikata tega CA (samo certifikat, nikoli zasebnega ključa). Namesto tega lahko naslov in žeton zapišeš na
+          kartico SD v datoteko ha.txt (vrstice url=…, token=…, po želji entity=…), ki jo tester ob zagonu prebere in
+          izbriše.</p>
+        <p class="note" id="rlnote"></p>
       </fieldset>
       <fieldset>
         <legend>WiFi</legend>
@@ -739,6 +776,10 @@
       <label class="chk"><input type="checkbox" id="ma_pdf" checked> PDF meritve</label>
       <label class="chk"><input type="checkbox" id="ma_csv" checked> CSV meritve</label>
       <label class="chk"><input type="checkbox" id="ma_rep"> Zapisnik maske (PDF)</label>
+    </div>
+    <div class="mailgroup"><b>Jezik prilog in besedila</b>
+      <label class="chk"><input type="checkbox" id="ml_sl"> slovensko</label>
+      <label class="chk"><input type="checkbox" id="ml_en"> angleško</label>
     </div>
     <label>Opomba<textarea id="mailtext" rows="3"></textarea></label>
     <p class="note" id="mailstate" aria-live="polite"></p>

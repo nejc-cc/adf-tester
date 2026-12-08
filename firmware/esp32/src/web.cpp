@@ -14,6 +14,7 @@
 #include "net.h"
 #include "ota.h"
 #include "pico_link.h"
+#include "roomlight.h"
 #include "store.h"
 #include "ui.h"
 #include "www_files.h"
@@ -70,6 +71,23 @@ bool allowed(const char* cmd) {
     if (!strcmp(cmd, c)) return true;
   return false;
 }
+
+// commands that use the sensor go through the room light (roomlight.h) first
+bool uses_sensor(const char* cmd) {
+  static const char* const s[] = {"darken", "open", "cycle", "threshold", "light", "calibrate"};
+  for (auto c : s)
+    if (!strcmp(cmd, c)) return true;
+  return false;
+}
+
+void pico_cmd(const String& json) {
+  JsonDocument d;
+  deserializeJson(d, json);
+  const char* cmd = d["cmd"] | "";
+  if (!strcmp(cmd, "abort")) roomlight::cancel();
+  if (!uses_sensor(cmd)) return pico.send(json.c_str());
+  if (!roomlight::start(json)) broadcast("{\"ev\":\"error\",\"code\":\"busy\",\"msg\":\"Meritev že poteka.\"}");
+}
 }  // namespace
 
 void begin() {
@@ -90,7 +108,7 @@ void begin() {
   server.addHandler(new AsyncCallbackJsonWebHandler("/api/cmd", [](AsyncWebServerRequest* r, JsonVariant& j) {
     const char* cmd = j["cmd"] | "";
     if (!allowed(cmd)) return r->send(400, "application/json", "{\"error\":\"cmd\"}");
-    if (pico.busy() && strcmp(cmd, "abort") && strcmp(cmd, "status") && strcmp(cmd, "ping"))
+    if ((pico.busy() || roomlight::waiting()) && strcmp(cmd, "abort") && strcmp(cmd, "status") && strcmp(cmd, "ping"))
       return r->send(409, "application/json", "{\"error\":\"busy\"}");
     String s;
     serializeJson(j, s);
@@ -104,6 +122,19 @@ void begin() {
     String s;
     serializeJson(d, s);
     enqueue({Action::PicoCmd, s});
+    r->send(202, "application/json", "{}");
+  }));
+  // display brightness and sleep timer (ui::set_display; the main loop sends and saves them)
+  server.on("/api/display", HTTP_GET, [](AsyncWebServerRequest* r) {
+    JsonDocument d;
+    ui::display_json(d);
+    String s;
+    serializeJson(d, s);
+    r->send(200, "application/json", s);
+  });
+  server.addHandler(new AsyncCallbackJsonWebHandler("/api/display", [](AsyncWebServerRequest* r, JsonVariant& j) {
+    if (!j["dim"].is<int>() || !j["sleep_s"].is<int>()) return r->send(400, "application/json", "{\"error\":\"value\"}");
+    ui::set_display(j["dim"].as<int>(), j["sleep_s"].as<int>());
     r->send(202, "application/json", "{}");
   }));
   server.addHandler(new AsyncCallbackJsonWebHandler("/api/wifi", [](AsyncWebServerRequest* r, JsonVariant& j) {
@@ -181,6 +212,7 @@ void begin() {
 
   ota::routes(server);
   mail::routes(server);
+  roomlight::routes(server);
   server.serveStatic("/m/", store.files(), "/m/").setCacheControl("no-cache");
   // web UI from the firmware (embed_www.py), gzipped
   for (const WwwFile& f : WWW_FILES) {
@@ -207,7 +239,7 @@ void loop() {
       queue_.pop_front();
     }
     switch (a.kind) {
-      case Action::PicoCmd: pico.send(a.a.c_str()); break;
+      case Action::PicoCmd: pico_cmd(a.a); break;
       case Action::Delete: {
         std::vector<uint32_t> ids;
         for (int from = 0; from < (int)a.a.length();) {

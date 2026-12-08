@@ -83,6 +83,45 @@ ničlami in izbriše:
   SMTP uporabnika samo za tester, da ga lahko prekličeš.
 - **Nastavitve → E-pošta** pokaže nastavitve in pošlje preizkusno sporočilo izbranemu prejemniku.
 
+### Luč v prostoru
+Tester lahko pred meritvijo prek Home Assistanta ugasne luč v prostoru (`esp32/src/roomlight.cpp`). Velja za vse ukaze,
+ki uporabljajo senzor (`darken`, `open`, `cycle`, `threshold`, `light`, `calibrate`), s spleta, z zaslona, iz
+čarovnika in s tipko START:
+
+1. ESP32 prebere stanje (`GET /api/states/<entity>`). Če je `on`, pokliče `<domena>/turn_off`, čaka, da Home Assistant
+   javi `off` (največ 4 s), in nato še `wait_ms` (privzeto 1000 ms, luč lahko pojema). Če je že `off`, meri takoj.
+2. Pošlje meritev Picu. V vrstici `meta` meritve je `room_light`: `off` (ugasnil jo je tester), `was_off` (je že bila
+   ugasnjena) ali `error` (Home Assistant ni odgovoril ali luči ni ugasnil; meritev vseeno poteče, zaslon in spletna
+   stran to javita).
+3. Ko je senzor prost (`busy` in READY) in `back_s` sekund (privzeto 5) ni nove meritve, pokliče `<domena>/turn_on`,
+   a samo, če je luč ugasnil sam. Neuspeh ponovi vsakih 10 s, največ 6-krat. Če se ESP32 vmes ponovno zažene (OTA,
+   napaka), to ve iz RTC pomnilnika in luč prižge 15 s po zagonu; po izpadu napajanja ne.
+
+Domena je del imena entitete pred piko (`light`, `switch`, ...). Naslov in žeton (Home Assistant: Profil → Varnost →
+Dolgotrajni žetoni za dostop) vpišeš na spletu v **Nastavitve → Luč v prostoru**. ESP32 ju shrani v NVS (imenski prostor
+`ha`), žetona pa spletni strani nikoli ne vrne; prazno polje za žeton pusti shranjenega. Stran gre prek HTTP, zato žeton
+vpisuj samo v domačem omrežju. Namesto tega ju lahko zapišeš na kartico SD; ESP32 datoteko ob zagonu prebere, prepiše z
+ničlami in izbriše, kot pri e-pošti:
+
+    ha.txt
+    url=http://192.168.3.10:8123
+    token=<dolgotrajni žeton>
+    entity=light.luc_delavnica
+
+`url` brez `http://` dobi `http://`; `https://` preveri s korenskimi certifikati iz `mail_ca.h` (Let's Encrypt, DigiCert)
+in s certifikatom CA, ki ga naložiš na spletu (**Certifikat CA**: datoteka PEM ali DER, samo certifikat; NVS ključ `ca`).
+To potrebuješ, če ima Home Assistant certifikat lastnega CA; naslov se mora ujemati s certifikatom (ime ali IP v SAN). Na spletu so še vklop, entiteta, `wait_ms`, `back_s` in **Preveri
+povezavo** (samo prebere stanje luči). `GET /api/roomlight` vrne nastavitve, ali je žeton nastavljen (žetona ne), `off`
+(luč je ugasnil tester), `waiting`, zadnjo napako in rezultat preverjanja; `POST /api/roomlight`
+`{"en","url","token","entity","wait_ms","back_s"}` shrani (brez `token` ali s praznim ostane shranjeni; napačen naslov
+ali žeton vrne 400 `{"error":"url"}` / `{"error":"token"}`), `{"ca":"<PEM>"}` nastavi certifikat CA (`""` ga odstrani;
+zasebni ključ vrne 400 `{"error":"key"}`, neveljaven certifikat `{"error":"ca"}`), `{"check":true}` preveri.
+
+**Tipka START**: ko je funkcija vklopljena, ESP32 Picu pošlje `{"cmd":"btn_ext","on":true}` (ob vsakem zagonu Pica in
+spremembi nastavitve, nikoli med meritvijo). Pico ob tipki potem ne meri sam, ampak javi
+`{"ev":"button","act":"darken","ext":true}`; ESP32 odgovori `{"cmd":"button_ack"}` in meritev zažene, ko je temno. Če
+potrdila ni v 1 s po sprostitvi tipke (star ali zataknjen ESP32), Pico izmeri sam kot prej.
+
 ## Protokol Pico ↔ ESP32
 
 UART 921600 baud, 8N1. Vsako sporočilo je ena vrstica JSON, zaključena z `\n`.
@@ -104,6 +143,8 @@ Isti ukazi delujejo tudi na USB serijskem portu Pica (115200), kar olajša preiz
 | `abort` | – | prekine meritev |
 | `live` | `wled` (bool), `gain` (`"auto"`/`"hi"`/`"lo"`), `flash` (true = en IR blisk), `stop` (true) | živi pogled senzorja: `{"ev":"live",...}` vsakih 50 ms, glej spodaj |
 | `bootsel` | – | Pico se ponovno zažene v USB nalagalnik |
+| `btn_ext` | `on` (bool) | tipko START prevzame ESP32 (luč v prostoru), ne shrani se; brez odgovora |
+| `button_ack` | – | ESP32 bo meritev s tipke zagnal sam; brez odgovora |
 
 ### Nastavitve (`config`)
 
@@ -134,7 +175,10 @@ Isti ukazi delujejo tudi na USB serijskem portu Pica (115200), kar olajša preiz
   povprečen čez 1 ms, ko IR drži masko temno). `stats` ima še `t_open*`, `hold_ms` in `n_opened`. Napaki `hold_open`
   (r_hold_max > 0,3: maska se je med držanjem odprla) in `no_open_some` (ni dosegla 90 % v `open_ms`).
 - `{"ev":"error","code":"...","msg":"..."}`: sporočilo je v slovenščini in gre lahko neposredno na zaslon.
-- `{"ev":"button"}`: pritisnjena tipka START (Pico sam začne meritev `btn`).
+- `{"ev":"button","act":"darken"}`: pritisnjena tipka START (Pico sam začne meritev `btn`; z `btn_ext` doda
+  `"ext":true` in počaka na ESP32, glej Luč v prostoru). Tipka velja šele, ko je bil START po zagonu
+  Pica vsaj 0,5 s sproščen. Pri počasnem vklopu napajanja Pico namreč teče prej, kot ima ESP32 svojih 3,3 V, in zaščitna
+  dioda nenapajanega GP10 prek R20 vleče START na 0. Prej je to ob vsakem vklopu sprožilo meritev.
 - `{"ev":"live","ms":...,"lo":...,"hi":...,"vb":...,"range":"27k","i_na":...,"sat":false,"wled":true,"flash":true}`:
   živi pogled. `lo`/`hi` sta kodi ADC (povprečje čez 10 ms, ena perioda utripanja luči), `vb` je VBIAS v kodah,
   ocenjen iz obeh kanalov (SIG_HI = VB + 101 × (SIG_LO − VB)). `i_na` je fototok brez ničle, zato vsebuje svetlobo okolice.
@@ -177,6 +221,16 @@ Hibrid: strani in gumbe narišeš v Nextion Editorju po tem opisu, graf riše ES
 Grafika (ozadja, tabela komponent, paleta), brief za Claude Design in postopek v Editorju: [`nextion/CLAUDE_DESIGN.md`](nextion/CLAUDE_DESIGN.md).
 Pri vseh gumbih vklopi **Send Component ID** ob dogodku *Touch Release*. ESP32 komponente prepozna po
 številki strani in ID-ju, zato naj bodo ID-ji točno takšni.
+
+**Osvetlitev in spanje** (spletni vmesnik, Nastavitve → Zaslon): ESP32 ju hrani v NVS (`ui`: `dim`, `sleep`) in zaslonu
+pošlje `dim=…`, `thsp=…` (sekunde brez dotika, 0 = nikoli) in `thup=1` ob zagonu, po nalaganju .tft in ko se zaslon sam
+ponovno zažene (sporočilo 0x88). Zaslon zaspi sam in javi 0x86; ob dotiku se zbudi in naj bi javil 0x87, a ta na
+NX4832K035 ne pride zanesljivo, zato ESP32 med spanjem vsako sekundo vpraša `get sleep` (serijski promet zaslona ne
+zbudi, `usup` ostane 0) in za zbujanje šteje šele spremembo (1 ali brez odgovora, nato 0) ali katerikoli dotik. GET
+`/api/display` vrne v `rx` zadnjih 24 tovrstnih sporočil zaslona (86, 87, 88, p1/p0/p- odgovori na `get sleep`,
+t<stran>.<id>.<dogodek>, ?<hex> neznano), ponovitve s števcem `x<n>`. Dotika, ki zbudi zaslon, zaslon sam ne pošlje kot pritisk (za vsak primer ga ESP32 po 0x87
+800 ms prezre); glavno stran nato nariše znova. Tipka START na testerju zaslon zbudi z `sleep=0`, meritev, začeta s
+spleta, pa ne.
 
 ### Stran 0 `main`
 
@@ -323,12 +377,27 @@ Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu
   odpiranje) in PDF (A4 z grafom; pri skupni meritvi z grafoma zatemnitve in odpiranja).
   **Zapisnik maske (PDF)** združi zadnjo zatemnitev, odpiranje in prag iste maske (ista serijska številka, brez nje isti
   model) z oceno. Obseg TIA je samo v CSV/XLSX (surovi podatki), v PDF in zapisniku ga ni. Vse nastane v brskalniku,
-  zato internet ni potreben.
+  zato internet ni potreben. **Jezik** (slovensko, angleško ali oba) velja za dokumente, ne glede na jezik vmesnika;
+  angleške datoteke imajo pripono ` (EN)` (CSV angleško: vejica in decimalna pika). Ista izbira je pri izvozu iz zgodovine.
+  Ime datoteke je `stranka, model, serijska številka` iz podatkov maske (model brez proizvajalca in številke artikla,
+  prazni deli izpadejo); zapisnik maske ima samo to, ena meritev doda še vrsto in številko (`…, zatemnitev 199.pdf`),
+  brez podatkov maske `ADF zatemnitev 199.pdf`. Priloge e-pošte obdržijo šumnike (RFC 2231 `filename*`, RFC 2047 v
+  `name`, za stare programe še `filename` brez šumnikov).
+  PDF uporablja Helvetico z WinAnsi in tabelo širin; č, ć, đ, Δ in ≤ so osnovna črka z narisano strešico oz. črto, zato
+  niso odvisni od nadomestne pisave v bralniku.
 - **Zgodovina**: shranjene meritve z masko in oceno, iskanje po maski, serijski številki, stranki ali vrsti
   (kartica microSD ali LittleFS, glej Kartica microSD). S kljukicami (Shift + klik izbere razpon, kljukica v glavi vse
-  prikazane) **Izvozi izbrane (ZIP)**: `povzetek.csv` z vrstico za vsako meritev in celoten CSV vsake meritve;
+  prikazane) **Izvozi izbrane (ZIP)**: `povzetek.csv` z vrstico za vsako meritev ter po izbiri CSV in/ali PDF vsake
+  meritve (graf v PDF je vedno prehod v DIN, kot v zapisniku); pri jeziku »oba« nastaneta dva ZIP-a.
+  **Združi v eno masko** (vsaj dve izbrani): meritve iste maske brez serijske številke dobijo skupno oznako v polju
+  Serijska številka (predlog ADF-<številka prve meritve> ali serijska številka, ki jo ena od njih že ima; različnih ne
+  združi). Prazna polja maske, ki veljajo za celo masko (proizvajalec, model, številka artikla, lastnik, svetlo stanje,
+  meja t_s), dopolni iz drugih izbranih meritev (najprej tistih s serijsko številko, nato najnovejših); obstoječih
+  vrednosti ne spreminja. Zapisnik maske in iskanje jih nato vzameta skupaj; vsaka popravljena meritev se ob tem
+  ponovno oceni (`/api/editmask`). Če so vse že pod isto številko in popolne, nič ne spremeni in to tudi napiše.
   **Izbriši izbrane** po potrditvi. Med meritvijo brisanje ni mogoče (pisanje v flash bi ustavilo povezavo s Picom).
-- **Po e-pošti**: PDF in CSV meritve ter zapisnik maske pošlje tester prejemnikom s seznama (glej E-pošta).
+- **Po e-pošti**: PDF in CSV meritve ter zapisnik maske pošlje tester prejemnikom s seznama (glej E-pošta). Jezik prilog
+  in besedila: slovensko, angleško ali oboje (priloge v obeh jezikih, besedilo najprej slovensko, nato angleško).
 - **Nastavitve**: parametri Pica, meritev svetlobe, kalibracija brez maske, živi pogled senzorja, WiFi, ponovni zagon Pica,
   e-pošta in posodobitve.
 - **Navodila**: postavitev maske s skico (pogled od zgoraj), nastavitve na maski, podatki o maski, izbira meritve,
@@ -388,4 +457,6 @@ ESP32 rezultatu zatemnitve doda oceno (ponovno, ko podatke o maski kasneje popra
 | `/api/mask` | POST (JSON) | nova trenutna maska |
 | `/api/profiles` | POST `{"op":"save","profile":{...}}` / `{"op":"delete","maker","model"}` | profili |
 | `/api/editmask?id=N` | POST (JSON) | popravek maske shranjene meritve (prepiše `meta`, `result` in vnos v zgodovini) |
+| `/api/display` | GET / POST `{"dim":10–100,"sleep_s":0 ali 3–65535}` | osvetlitev zaslona in spanje (GET doda `asleep` in dnevnik `rx`) |
+| `/api/roomlight` | GET / POST `{"en","url","token","entity","wait_ms","back_s"}` ali `{"check":true}` | luč v prostoru prek Home Assistanta (glej zgoraj) |
 | `/api/m?id=N` ali `?ids=N,M,…` | DELETE | brisanje ene ali več meritev (ena prepis kazala); 409 med meritvijo; ko konča, dogodek `{"ev":"deleted","n":…}` |

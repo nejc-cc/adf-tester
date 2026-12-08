@@ -237,13 +237,71 @@ String mailbox(const String& s) {
   return encode_header(name) + " <" + addr_of(s) + ">";
 }
 
+// Attachment names come from the browser in UTF-8 ("Stranka, model, SN, zatemnitev 199.pdf"): characters that are
+// not allowed in file names become spaces, the rest stays; at most 200 bytes, the extension kept, no character split
 String clean_name(const String& n) {
   String o;
-  for (size_t i = 0; i < n.length() && o.length() < 80; i++) {
-    const char c = n[i];
-    o += isalnum((uint8_t)c) || c == '.' || c == '_' || c == '-' ? c : '_';
+  for (size_t i = 0; i < n.length(); i++) {
+    const uint8_t c = n[i];
+    if (c < 0x20 || strchr("\"\\/:*?<>|", c)) {
+      if (o.length() && !o.endsWith(" ")) o += ' ';
+    } else {
+      o += (char)c;
+    }
+  }
+  o.trim();
+  if (o.length() > 200) {
+    const int dot = o.lastIndexOf('.');
+    const String ext = dot > 0 && o.length() - dot <= 6 ? o.substring(dot) : String();
+    size_t j = 200 - ext.length();
+    while (j > 0 && ((uint8_t)o[j] & 0xC0) == 0x80) j--;
+    o = o.substring(0, j) + ext;
   }
   return o.length() ? o : String("priloga");
+}
+
+// the same name in ASCII for mail programs that do not read the UTF-8 one: č -> c, š -> s, ž -> z ..., others _
+String ascii_name(const String& n) {
+  static const struct {
+    uint16_t cp;
+    char a;
+  } MAP[] = {{0x10C, 'C'}, {0x10D, 'c'}, {0x106, 'C'}, {0x107, 'c'}, {0x160, 'S'}, {0x161, 's'}, {0x17D, 'Z'},
+             {0x17E, 'z'}, {0x110, 'D'}, {0x111, 'd'}, {0xC4, 'A'}, {0xE4, 'a'}, {0xD6, 'O'}, {0xF6, 'o'},
+             {0xDC, 'U'}, {0xFC, 'u'}, {0xB5, 'u'}};
+  String o;
+  for (size_t i = 0; i < n.length();) {
+    const uint8_t c = n[i];
+    if (c < 0x80) {
+      o += (char)c;
+      i++;
+      continue;
+    }
+    const size_t len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+    uint32_t cp = len == 4 ? c & 0x07 : len == 3 ? c & 0x0F : c & 0x1F;
+    for (size_t k = 1; k < len && i + k < n.length(); k++) cp = cp << 6 | ((uint8_t)n[i + k] & 0x3F);
+    char a = '_';
+    for (const auto& m : MAP)
+      if (m.cp == cp) a = m.a;
+    o += a;
+    i += len;
+  }
+  return o;
+}
+
+// RFC 2231 value (filename*=UTF-8''...): letters, digits and a few signs stay, the rest becomes %XX
+String pct_name(const String& n) {
+  String o;
+  for (size_t i = 0; i < n.length(); i++) {
+    const uint8_t c = n[i];
+    if (isalnum(c) || strchr("!#$&+-.^_`|~", c)) {
+      o += (char)c;
+    } else {
+      char b[4];
+      snprintf(b, sizeof b, "%%%02X", c);
+      o += b;
+    }
+  }
+  return o;
 }
 
 const char* mime_of(const String& name) {
@@ -448,9 +506,12 @@ bool send(String& msg) {
     ok = s.write((const uint8_t*)out, b64_lines((const uint8_t*)text.c_str() + i, min(BLOCK, text.length() - i), out));
   for (const Att& a : job.att) {
     if (!ok) break;
-    String ah = "--" + boundary + "\r\nContent-Type: " + mime_of(a.name) + "; name=\"" + a.name +
-                "\"\r\nContent-Disposition: attachment; filename=\"" + a.name +
-                "\"\r\nContent-Transfer-Encoding: base64\r\n";
+    // a name with č, š, ž: RFC 2047 in name= (older Outlook), RFC 2231 in filename*=, ASCII in filename=
+    const bool plain = is_ascii(a.name);
+    String ah = "--" + boundary + "\r\nContent-Type: " + mime_of(a.name) + "; name=\"" +
+                (plain ? a.name : encode_header(a.name)) + "\"\r\nContent-Disposition: attachment; filename=\"" +
+                ascii_name(a.name) + "\"" + (plain ? String() : String(";\r\n filename*=UTF-8''") + pct_name(a.name)) +
+                "\r\nContent-Transfer-Encoding: base64\r\n";
     ok = s.line(ah);
     for (size_t i = 0; ok && i < a.len; i += BLOCK)
       ok = s.write((const uint8_t*)out, b64_lines(job.arena + a.off + i, min(BLOCK, a.len - i), out));
@@ -508,6 +569,8 @@ String status_json() {
 
 String err_json(const char* code) { return String("{\"error\":\"") + code + "\"}"; }
 }  // namespace
+
+bool take_card_file(const char* prefix, std::vector<String>& lines) { return take_file(prefix, lines); }
 
 void begin() {
   std::vector<String> lines;

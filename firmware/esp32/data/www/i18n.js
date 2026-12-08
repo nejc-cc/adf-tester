@@ -32,7 +32,21 @@ const EN = {
   'Nova maska': 'New helmet', 'Naprej': 'Next', 'Nazaj': 'Back',
   // e-mail
   'Po e-pošti': 'By e-mail', 'Pošlji po e-pošti': 'Send by e-mail', 'Prejemniki': 'Recipients', 'Priloge': 'Attachments',
-  'PDF meritve': 'Measurement PDF', 'CSV meritve': 'Measurement CSV', 'Pošlji': 'Send', 'Zapri': 'Close', 'E-pošta': 'E-mail',
+  'PDF meritve': 'Measurement PDF', 'CSV meritve': 'Measurement CSV', 'Jezik prilog in besedila': 'Language of the attachments and text',
+  'Jezik': 'Language', 'slovensko': 'Slovenian', 'angleško': 'English', 'oba': 'both',
+  'Združi v eno masko': 'Merge into one helmet',
+  'Zaslon': 'Display', 'Osvetlitev': 'Brightness', 'Ugasni po': 'Sleep after', 'nikoli': 'never',
+  'Zaslon ugasne, ko se ga toliko časa nihče ne dotakne, in se zbudi ob dotiku ali tipki START na testerju. Dotik, ki ga zbudi, ne pritisne ničesar. Nastavitev se shrani na testerju.':
+    'The display goes dark when nobody touches it for that long and wakes on a touch or the START button on the tester. The touch that wakes it presses nothing. The setting is stored on the tester.', 'Pošlji': 'Send', 'Zapri': 'Close', 'E-pošta': 'E-mail',
+  'Luč v prostoru': 'Room light', 'Pred meritvijo ugasni luč v prostoru': 'Switch the room light off before a measurement',
+  'Naslov Home Assistanta': 'Home Assistant address', 'Dolgotrajni žeton': 'Long-lived token',
+  'Certifikat CA (https z lastnim certifikatom)': 'CA certificate (https with your own certificate)',
+  'Odstrani certifikat CA': 'Remove the CA certificate',
+  'Luč v Home Assistantu': 'Light in Home Assistant', 'Po ugašanju počakaj (ms)': 'Wait after switching off (ms)',
+  'Prižgi nazaj, ko toliko s ni nove meritve': 'Switch on again after this many s without a new measurement',
+  'Preveri povezavo': 'Check the connection', 'Shrani': 'Save', 'Ugašam luč v prostoru …': 'Switching the room light off …',
+  'Tester pred meritvijo (tudi s tipko START) prek Home Assistanta ugasne luč, če gori, počaka, da Home Assistant javi, da je ugasnjena, in še nastavljeni čas, nato meri. Ko nove meritve toliko časa ni, luč prižge nazaj, a samo, če jo je ugasnil sam. Žeton ustvariš v Home Assistantu (Profil → Varnost → Dolgotrajni žetoni za dostop) in ga prilepiš sem. Tester ga shrani in ga nikoli ne pošlje nazaj; prazno polje pusti shranjenega. Stran gre prek HTTP, zato žeton vpisuj samo v domačem omrežju. Če Home Assistant uporablja https s certifikatom lastnega CA, izberi še datoteko certifikata tega CA (samo certifikat, nikoli zasebnega ključa). Namesto tega lahko naslov in žeton zapišeš na kartico SD v datoteko ha.txt (vrstice url=…, token=…, po želji entity=…), ki jo tester ob zagonu prebere in izbriše.':
+    'Before a measurement (also with the START button) the tester switches the light off through Home Assistant if it is on, waits until Home Assistant reports it off plus the set time, then measures. When no new measurement comes for that long, it switches the light on again, but only if it switched it off itself. Create the token in Home Assistant (Profile → Security → Long-lived access tokens) and paste it here. The tester stores it and never sends it back; an empty field keeps the stored one. The page uses HTTP, so enter the token only on your home network. If Home Assistant uses https with a certificate from your own CA, also choose the certificate file of that CA (only the certificate, never the private key). Instead, you can write the address and token to the SD card, file ha.txt (lines url=…, token=…, optionally entity=…), which the tester reads at start-up and deletes.',
   'Preizkusno sporočilo': 'Test message', 'Pošlji preizkusno sporočilo': 'Send a test message',
   'Popravi podatke o maski': 'Correct helmet data', 'Podatki o maski te meritve': 'Helmet data of this measurement',
   'Shrani popravek': 'Save correction', 'Tabela točk': 'Data points', 'Razlaga meritev': 'How the tests work',
@@ -144,7 +158,7 @@ function noteText(s) { return lang === 'en' ? NOTE_EN[s] || s : s; }
 
 // static texts of index.html: collected once, switched in place
 const I18N_SKIP = '#conn, #masksum, #m_state, #e_state, #state, #mtitle, #summary, #ptable, #htable, #lightnote, #live_val, ' +
-  '#live_rel, #live_raw, #wifinote, #devnote, #bootnote, #hselnote,#fwstate, #cfgnote, #m_hint, #e_hint, #live_go, #m_prof, #e_prof, #helptip, ' +
+  '#live_rel, #live_raw, #wifinote, #devnote, #bootnote, #hselnote,#fwstate, #cfgnote, #dispnote, #dimval, #rlnote, #m_hint, #e_hint, #live_go, #m_prof, #e_prof, #helptip, ' +
   '[data-lang], script, style, code';
 let i18nNodes = null;
 function i18nCollect() {

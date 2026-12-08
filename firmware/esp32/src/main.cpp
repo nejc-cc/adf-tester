@@ -11,6 +11,7 @@
 #include "ota.h"
 #include "pico_link.h"
 #include "pins.h"
+#include "roomlight.h"
 #include "store.h"
 #include "ui.h"
 #include "web.h"
@@ -68,6 +69,7 @@ String meta_json(const char* type) {
   JsonDocument m;
   mask::current(m);
   d["mask"] = m;
+  roomlight::meta(d);  // whether the room light was switched off for it
   String s;
   serializeJson(d, s);
   return s;
@@ -127,6 +129,7 @@ void on_pico_event(const char* line, JsonDocument& ev) {
   led_update();
   web::broadcast(line);
   ui::on_pico_event(ev);
+  roomlight::on_pico_event(ev);  // START handed over by the Pico (after the display woke up), Pico restarts
 }
 }  // namespace
 
@@ -138,7 +141,8 @@ void setup() {
   LittleFS.begin(true);
   bootlog::stage(bootlog::STORE);
   store.begin();
-  mail::begin();  // SMTP settings and recipients from the card
+  roomlight::begin();  // Home Assistant settings (address and token also from ha.txt on the card)
+  mail::begin();       // SMTP settings and recipients from the card
   bootlog::stage(bootlog::MASK);
   mask::begin();
   bootlog::stage(bootlog::NET);
@@ -162,6 +166,7 @@ void loop() {
   net::loop();
   web::loop();
   mail::loop();
+  roomlight::loop();
   ota::loop();
   mask::loop();
   // ask the Pico for its status (cassette temperature) while idle
