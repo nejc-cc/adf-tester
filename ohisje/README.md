@@ -1,267 +1,284 @@
-# Ohišje ADF testerja
+**English** | [Slovensko](README.sl.md)
 
-Trenutna različica je **glava** (`glava/`): varilno masko natakneš na natisnjeno glavo, tiskanina leži v glavi
-na višini oči, pred masko pa stoji stojalo s ploščico LED. Prejšnja različica (stolp, `fusion/`) je opisana na koncu.
+# ADF tester enclosure
 
-## Glava
+The current version is the **head** (`glava/`): you put the welding helmet on a printed head, the PCB lies in the head
+at eye level, and the LED plate stands on a stand in front of the helmet. The previous version (tower, `fusion/`) is
+described at the end.
 
-- **Glava** je preprosto „jajce“ na vratu. Na višini traku nosilca meri 200 × 160 mm (obseg ~57 cm).
-  Masko natakneš z njenim naglavnim nosilcem, kot da bi jo nosil, zato paše katerakoli maska.
-  Glava je iz treh kosov: spodnji del z vratom in nogo, polica na višini oči in kupola.
-  Kupola ima v pasu traku obroč, teme pa je polno, zato zdrži zategnjen nosilec in se natisne brez podpor.
-- **Tiskanina** leži na **saneh** na polici. Skozi izrez v obrazu jo z **vretenom** pod polico premakneš do
-  **100 mm** naprej, da se pena na **nosu** okoli BPW21 dotakne notranje leče ADF. Gumb vretena je zadaj
-  na glavi, zato ga dosežeš tudi z nataknjeno masko.
-- **Ploščica LED** stoji pred masko na **stojalu**:
-  - bela LED sveti skozi cevko (Ø16 mm), ki se s peno dotakne zunanje leče, zato pride svetloba samo skozi
-    vidno okno, ne na senzorje ADF. Cevka je dolga 45 mm, da ploščica ostane pred lupino tudi pri maskah, kjer
-    je leča globoko v lupini (Optrel Panoramaxx);
-  - IR LED (32,5 mm narazen) svetita naravnost v kaseto mimo cevke.
-- Ker sta obe strani okna zatesnjeni, škatla ni potrebna. Če firmware javi svetlobo okolice, zatesni utora
-  nožic BPW21 (glej Sestava, korak 6) ali čez vse pokrij črno krpo.
-- **Nextion** je v svojem ohišju na dveh nogicah (nagib 65°), kabel podaljšaš do glave.
+## Head
 
-Model je v Fusionu v dokumentu **Nosilec - glava** (mapa *ADF tester*). Vedno ga lahko znova zgradiš s skriptami
-v `glava/` iz uporabniških parametrov (*Modify → Change Parameters*).
+- The **head** is a simple "egg" on a neck. At the height of the headgear band it measures 200 × 160 mm (circumference
+  ~57 cm). You put the helmet on with its own headgear, as if you were wearing it, so any helmet fits.
+  The head is made of three pieces: the lower part with the neck and foot, the shelf at eye level, and the dome.
+  The dome has a ring at band level and a solid crown, so it withstands tightened headgear and prints without supports.
+- The **PCB** lies on a **sled** on the shelf. A **lead screw** under the shelf moves it through a cutout in the face up
+  to **100 mm** forward, so that the foam on the **nose** around the BPW21 touches the inner lens of the ADF. The lead
+  screw knob is at the back of the head, so you can reach it even with the helmet on.
+- The **LED plate** stands on a **stand** in front of the helmet:
+  - the white LED shines through a tube (Ø16 mm) that touches the outer lens with foam, so the light only gets through
+    the viewing window and not onto the ADF sensors. The tube is 45 mm long so that the plate stays in front of the
+    shell even on helmets where the lens sits deep in the shell (Optrel Panoramaxx);
+  - the IR LEDs (32.5 mm apart) shine straight into the cassette, past the tube.
+- Since both sides of the window are sealed, no box is needed. If the firmware reports ambient light, seal the grooves
+  for the BPW21 leads (see Assembly, step 6) or cover everything with a black cloth.
+- The **Nextion** sits in its own housing on two small feet (65° tilt); extend its cable to the head.
 
-### Deli
+The model is in Fusion, in the document **Nosilec - glava** (folder *ADF tester*). You can always rebuild it with the
+scripts in `glava/` from the user parameters (*Modify → Change Parameters*).
 
-Datoteke STEP so v `glava/step/`, postavljene tako, kot stojijo v sestavu. V slicerju jih obrni, kot piše v stolpcu Tisk.
+### Parts
 
-| Del | STEP | Tisk | Opomba |
+The STEP files are in `glava/step/`, positioned as they sit in the assembly. In the slicer, orient them as given in the
+Print column.
+
+| Part | STEP | Print | Note |
 |---|---|---|---|
-| Glava spodaj | `glava_spodaj.step` | pokonci, noga na mizi, brez podpor | 4 stebrički pod robom z vložki, zaobljeni v steno (r 3 mm), blok za vreteno zadaj z utorom za zatič, ležaj vretena v obrazu, izhod kablov zadaj na vratu, vrat zaobljen v nogo, noga s 4 luknjami |
-| Polica | `polica.step` | ravno | vodili za sani (lastovičji rep, 45° spodaj, brez podpor), dolga reža za voziček, reža za zatič zadaj, 2 luknji za kable, 2 bloka za kupolo z utoroma za matici od zgoraj, 4 robovi, ki zataknejo kupolo |
-| Kupola | `kupola.step` | rob na mizi, **brez podpor** (glej spodaj) | obroč v pasu traku, polno teme nad stropom pod 35°, izrez v obrazu za sani, luknji za vijaka na sencih |
-| Sani | `sani.step` | ravno | stranska robova dna kot lastovičji rep (1 mm navpično, nato 45°), sprednja vogala ob nosu odrezana (do leče seže samo nos), 5 distančnikov (H1–H5) z žepi za matice na spodnji strani, spodnja polovica nosu z utoroma za nožici in utoroma za matici s strani, reža s kanalom za glavo vijaka vozička |
-| Nos | `nos.step` | delilna ploskev na mizi | zgornja polovica komore za BPW21, 2 ugreza za vijake |
-| Vreteno | `vreteno.step` | pokonci, gumb na mizi, z robom (brim) | trapezni navoj TR16×4 **levi**, rukavec Ø10 spredaj, utor za zatič (sprednja stena pod 45°, da ni previsa), narebren gumb Ø30 |
-| Voziček | `vozicek.step` | sprednje čelo na mizi (navoj pokonci) | matica vretena, stolpič skozi polico z luknjo za vijak in utorom za matico s strani |
-| Zatič | `zatic.step` | ravno | ploščica 2 mm z ravnimi kraki (vilice), drži vreteno v bloku |
-| Ploščica LED | `ploscica_led.step` | obrni (zadnja stran na mizo), **brez podpor** (glej spodaj) | zaobljena prosta vogala (R20), žep za belo LED, cevka (45 mm), luknji za IR LED (spredaj posneti 3,5 mm za širši snop), 2 vložka za pokrovček zadaj (po diagonali), jeziček z vodoravnim vložkom za steber in rebrom, ki v reži stebra drži ploščico navpično |
-| Pokrovček LED | `pokrovcek_led.step` | ravno | 4 mm, nosi belo LED, 2 luknji po diagonali |
-| Stojalo LED | `stojalo_led.step` | pokonci, z robom (brim) | noga z rezama (±40 mm naprej-nazaj), steber z režo (±25 mm po višini; reža je 10 mm daljša na vsakem koncu, da v njej drsi rebro ploščice) |
-| Nextion spredaj | `nextion_spredaj.step` | obrni (čelo na mizo) | okno nad aktivnim poljem, 4 stebrički do stranskih sten s **kratkimi** vložki (3 mm) |
-| Nextion zadaj | `nextion_zadaj.step` | dno na mizi | 4 ugrezi za vijake, izrez za kabel na strani konektorja |
-| Nextion nogica | `nextion_nogica.step` | na bok, **natisni 2×** | poševna reža za spodnji rob ohišja |
-| Test vodil | `test_vodila.step` | ravno, **natisni najprej** | 5 kratkih kanalov vodil (zračnost 0,10 / 0,15 / 0,20 / 0,25 / 0,30 mm, vtisnjena spredaj) in 30 mm kos sani |
-| Test navoja | `test_navoja.step` | navoj pokonci, vse naenkrat, **natisni najprej** | 30 mm kos vretena (levi TR16×4) na šestrobem podstavku in 5 matic 12 mm (zračnost 0,15 / 0,20 / 0,25 / 0,30 / 0,35 mm, vtisnjena zgoraj) |
+| Head, lower part | `glava_spodaj.step` | upright, foot on the bed, no supports | 4 bosses with inserts under the rim, filleted into the wall (r 3 mm), lead screw block at the back with a groove for the pin, lead screw bearing in the face, cable exit at the back of the neck, neck filleted into the foot, foot with 4 holes |
+| Shelf | `polica.step` | flat | rails for the sled (dovetail, 45° underneath, no supports), long slot for the carriage, slot for the pin at the back, 2 cable holes, 2 blocks for the dome with nut slots from above, 4 lips that locate the dome |
+| Dome | `kupola.step` | rim on the bed, **no supports** (see below) | ring at band level, solid crown above a 35° ceiling, cutout in the face for the sled, holes for the screws at the temples |
+| Sled | `sani.step` | flat | side edges of the base shaped as a dovetail (1 mm vertical, then 45°), front corners next to the nose cut off (only the nose reaches the lens), 5 standoffs (H1–H5) with nut pockets on the underside, lower half of the nose with grooves for the leads and nut slots from the side, slot with a channel for the head of the carriage screw |
+| Nose | `nos.step` | parting face on the bed | upper half of the BPW21 chamber, 2 counterbores for screws |
+| Lead screw | `vreteno.step` | upright, knob on the bed, with a brim | TR16×4 trapezoidal thread, **left-hand**, Ø10 journal at the front, groove for the pin (front wall at 45° to avoid an overhang), ribbed Ø30 knob |
+| Carriage | `vozicek.step` | front face on the bed (thread vertical) | lead screw nut, riser through the shelf with a screw hole and a nut slot from the side |
+| Pin | `zatic.step` | flat | 2 mm plate with straight prongs (fork), holds the lead screw in the block |
+| LED plate | `ploscica_led.step` | flipped (back face on the bed), **no supports** (see below) | rounded free corners (R20), pocket for the white LED, tube (45 mm), holes for the IR LEDs (chamfered 3.5 mm at the front for a wider beam), 2 inserts for the cap at the back (diagonally), tab with a horizontal insert for the post and a rib that keeps the plate vertical in the slot of the post |
+| LED cap | `pokrovcek_led.step` | flat | 4 mm, carries the white LED, 2 holes diagonally |
+| LED stand | `stojalo_led.step` | upright, with a brim | foot with slots (±40 mm forward-back), post with a slot (±25 mm in height; the slot is 10 mm longer at each end so that the rib of the plate can slide in it) |
+| Nextion front | `nextion_spredaj.step` | flipped (front face on the bed) | window over the active area, 4 bosses joined to the side walls with **short** inserts (3 mm) |
+| Nextion rear | `nextion_zadaj.step` | base on the bed | 4 counterbores for screws, cable cutout on the connector side |
+| Nextion foot | `nextion_nogica.step` | on its side, **print 2×** | angled slot for the lower edge of the housing |
+| Rail test | `test_vodila.step` | flat, **print first** | 5 short rail channels (clearance 0.10 / 0.15 / 0.20 / 0.25 / 0.30 mm, debossed at the front) and a 30 mm piece of the sled |
+| Thread test | `test_navoja.step` | thread vertical, all at once, **print first** | 30 mm piece of the lead screw (left-hand TR16×4) on a hexagonal base and five 12 mm nuts (clearance 0.15 / 0.20 / 0.25 / 0.30 / 0.35 mm, debossed on top) |
 
-Material: PETG. **Nos, ploščico LED in pokrovček natisni v črni barvi**, da ne prepuščajo svetlobe. Črna je
-dobra izbira tudi za glavo.
+Material: PETG. **Print the nose, the LED plate and the cap in black** so that they don't let light through. Black is
+a good choice for the head as well.
 
-**Ploščica LED** se natisne brez podpor, če jo položiš z zadnjo stranjo na mizo (v Bambu Studiu *Lay on face* na
-ravno zadnjo ploskev, cevka gleda navzgor). Podpore izklopi:
-- strop žepa za belo LED je 45° posnetje (2,5 mm) do odprtine cevke, mostova sta le še v vogalih žepa in na dnu
-  lukenj za vložka (Ø4);
-- kanal za kabel ima streho pod 45°, ugreza IR LED imata 45° stopnico, luknja za vložek v jezičku je kapljica
-  (konica navzgor).
+The **LED plate** prints without supports if you lay it with its back face on the bed (in Bambu Studio, *Lay on face*
+on the flat back face, tube pointing up). Turn supports off:
+- the ceiling of the white LED pocket is a 45° chamfer (2.5 mm) up to the tube opening; the only bridges left are in the
+  corners of the pocket and at the bottom of the insert holes (Ø4);
+- the cable channel has a 45° roof, the IR LED counterbores have a 45° step, and the insert hole in the tab is a
+  teardrop (tip up).
 
-**Kupola** je narejena za tisk brez podpor znotraj:
-- **Teme:** glava je zgoraj preveč ploska, da bi se strop pod temenom natisnil sam. Votlina se zato 20 mm nad trakom
-  konča s „streho“, ki se od stene dvigne pod 35° (previs največ 55°) do kratkega slemena ~12 mm pod vrhom.
-  Teme nad streho je v modelu polno, slicer ga zapolni s polnilom. Polno teme hkrati utrdi kupolo proti zategnjenemu
-  nosilcu.
-- **Obroč:** v pasu traku, od vrha izreza do 18 mm nad trakom, je stena debelejša za 3 mm. Obroč porazdeli pritisk
-  nosilca in nad izrezom v obrazu deluje kot preklada. Spodnji rob ima 45° posnetje.
-- **Izrez v obrazu** ima zgornja vogala posneta pod 45°, zato nad njim ostane most ~42 mm.
-  Podporo potrebuje samo ta most (*Support on build plate only* ali ročno pobarvana podpora).
-- **Slicer:** model ima 602 cm³, z 10–15 % polnila (gyroid) bo kupola tehtala ~300–400 g (točno pokaže slicer).
-  Prag za podpore (*Threshold angle*) naj bo 30° (privzeto v Bambu Studiu). Če uporabljaš višjega, nastavi
-  `crown_slope` na 40° in `crown_z0` na 10 mm. Streha bo strmejša, kupola pa nekaj težja.
+The **dome** is designed to print without supports inside:
+- **Crown:** the head is too flat on top for the ceiling under the crown to print by itself. The cavity therefore ends
+  20 mm above the band with a "roof" that rises from the wall at 35° (overhang at most 55°) to a short ridge ~12 mm
+  below the top. The crown above the roof is solid in the model, and the slicer fills it with infill. The solid crown
+  also stiffens the dome against tightened headgear.
+- **Ring:** at band level, from the top of the cutout to 18 mm above the band, the wall is 3 mm thicker. The ring
+  spreads the pressure of the headgear and acts as a lintel above the cutout in the face. Its lower edge has a 45°
+  chamfer.
+- **Face cutout:** its upper corners are chamfered at 45°, which leaves a ~42 mm bridge above it.
+  Only this bridge needs support (*Support on build plate only* or a hand-painted support).
+- **Slicer:** the model is 602 cm³; with 10–15% infill (gyroid) the dome will weigh ~300–400 g (the slicer shows the
+  exact figure). Set the support threshold (*Threshold angle*) to 30° (the Bambu Studio default). If you use a higher
+  one, set `crown_slope` to 40° and `crown_z0` to 10 mm. The roof will be steeper and the dome somewhat heavier.
 
-**Vodila** držijo sani kot lastovičji rep:
-- **Zakaj:** pri polnem hodu je ~100 mm sani zunaj obraza in le ~65 mm med vodili (vodili segata 82 mm pred os
-  glave). Vodili sani držita navzdol po vsej dolžini, zato se nos povesi za največ ~0,3 mm. Voziček sani samo
-  potiska.
-- **Oblika:** rob dna sani je spodaj 1 mm navpičen (`rail_land`), nato gre pod 45° navznoter do vrha dna.
-  Vodilo mu sledi z režo `rail_cl` pravokotno na ploskve. Sani se dvignejo za največ `rail_cl` × 1,41,
-  vstran se premaknejo za `rail_cl` na vsako stran.
-- **Testni kos:** preden tiskaš polico in sani, natisni `test_vodila.step` (~30 min, v istem materialu).
-  Kos sani potisni v vseh pet kanalov. Izberi najožjega, v katerem drsi brez zatikanja, in nastavi `rail_cl`
-  (privzeto 0,25 mm). Nato znova zgradi polico in sani. Na X1-C je bil 20. 11. 2026 dober kanal 0,15 mm,
-  zato je `rail_cl` zdaj 0,15 mm.
+The **rails** hold the sled as a dovetail:
+- **Why:** at full travel ~100 mm of the sled is outside the face and only ~65 mm between the rails (the rails reach
+  82 mm in front of the head axis). The rails hold the sled down along their whole length, so the nose sags by at most
+  ~0.3 mm. The carriage only pushes the sled.
+- **Shape:** the edge of the sled base is vertical for 1 mm at the bottom (`rail_land`), then runs inward at 45° up to
+  the top of the base. The rail follows it with a gap of `rail_cl`, measured perpendicular to the faces. The sled can
+  lift by at most `rail_cl` × 1.41 and shift sideways by `rail_cl` to each side.
+- **Test piece:** before printing the shelf and the sled, print `test_vodila.step` (~30 min, in the same material).
+  Push the sled piece into all five channels. Pick the narrowest one in which it slides without catching, and set
+  `rail_cl` (default 0.25 mm). Then rebuild the shelf and the sled. On the X1-C, the 0.15 mm channel was good on
+  20 November 2026, so `rail_cl` is now 0.15 mm.
 
-**Vreteno** premika sani od zadaj:
-- **Pogon:** vreteno teče pod polico po osi glave, v bloku zadaj in v ležaju v obrazu. Voziček na vretenu sega
-  s stolpičem skozi režo v polici in je privit na sani.
-- **Hitrost:** en obrat premakne sani za 4 mm, ves hod (100 mm) je 25 obratov. Navoj je samozaporen, zato
-  sani ostanejo, kjer jih pustiš.
-- **Smer:** navoj je levi, zato gredo sani naprej, ko gumb vrtiš v smeri urinega kazalca (gledano od zadaj).
-- **Zatič:** vreteno drži v obeh smereh. Sprednja stena utora je pod 45°, da se vreteno natisne brez previsa.
-  Zato ima zatič ravne krake (vilice): utor se jih dotakne samo ob straneh, v višini osi, in ga ne more
-  izriniti navzgor. Zračnost je 0,2 mm v vsako smer.
-- **Zračnost:** matica vozička ima v navoju zračnost 0,25 mm (`thread_cl`), zato ima vreteno ~0,7 mm
-  mrtvega hoda (pri zamenjavi smeri ~60° gumba). Mrtvi hod tu ne moti, ker vrtiš, dokler nos ne nasede na
-  steklo, zato je bolje ohlapno kot tesno.
-- **Testni kos:** boki navoja so pri tisku pokonci le 15° od vodoravne in se malo povesijo. Koliko zračnosti
-  to poje, je odvisno od tiskalnika in materiala, zato pred vretenom in vozičkom natisni `test_navoja.step`
-  (v istem materialu, vseh 6 kosov naenkrat). Matice privij na kos vretena. Izberi najtesnejšo, ki gre z roko
-  gladko čez ves navoj, prištej 0,10 mm (voziček je 18 mm dolg, testna matica 12 mm, pravo vreteno je dolgo)
-  in nastavi `thread_cl`. Nato znova zgradi voziček. Mrtvi hod je pri 0,15 mm ~0,5 mm, pri 0,35 mm ~0,9 mm.
-  Na X1-C je bila 20. 11. 2026 testna matica 0,15 mm dobra, voziček s 0,15 mm pa se je na pravem vretenu
-  zatikal, zato je `thread_cl` zdaj 0,25 mm.
-- **Tisk vretena:** ~205 mm visoko, zato uporabi rob (brim) in 3–4 stene. Tako bo tudi navoj poln.
+The **lead screw** moves the sled from the back:
+- **Drive:** the lead screw runs under the shelf along the head axis, in the block at the back and in the bearing in the
+  face. The carriage on the lead screw reaches with its riser through the slot in the shelf and is screwed to the sled.
+- **Speed:** one turn moves the sled by 4 mm; the full travel (100 mm) is 25 turns. The thread is self-locking, so the
+  sled stays where you leave it.
+- **Direction:** the thread is left-hand, so the sled moves forward when you turn the knob clockwise (viewed from the
+  back).
+- **Pin:** holds the lead screw in both directions. The front wall of the groove is at 45° so that the lead screw prints
+  without an overhang. That is why the pin has straight prongs (a fork): the groove touches them only at the sides, at
+  the height of the axis, and cannot push the pin up. The clearance is 0.2 mm in each direction.
+- **Clearance:** the carriage nut has 0.25 mm of thread clearance (`thread_cl`), so the lead screw has ~0.7 mm of
+  backlash (~60° of the knob when reversing). Backlash doesn't matter here, because you turn until the nose rests on
+  the glass, so loose is better than tight.
+- **Test piece:** printed upright, the thread flanks are only 15° from horizontal and sag a little. How much clearance
+  this eats up depends on the printer and the material, so before the lead screw and the carriage, print
+  `test_navoja.step` (in the same material, all 6 pieces at once). Screw the nuts onto the lead screw piece. Pick the
+  tightest one that runs smoothly by hand over the whole thread, add 0.10 mm (the carriage is 18 mm long, the test nut
+  12 mm, and the real lead screw is long) and set `thread_cl`. Then rebuild the carriage. The backlash is ~0.5 mm at
+  0.15 mm and ~0.9 mm at 0.35 mm. On the X1-C on 20 November 2026, the 0.15 mm test nut was good, but a carriage with
+  0.15 mm bound on the real lead screw, so `thread_cl` is now 0.25 mm.
+- **Printing the lead screw:** it is ~205 mm tall, so use a brim and 3–4 walls. That way the thread will be solid too.
 
-### Material za sestavo
+### Assembly materials
 
-- **Vložki M3** (CNC Kitchen), luknje Ø4,0 mm (`ins_d`):
-  - 7 standardnih (5,7 mm): 4 glava spodaj, 2 + 1 ploščica LED;
-  - 4 kratki (3 mm): Nextion spredaj (standardni bi segel skoraj do čela).
-- **Matice M3**, 10 kosov: 2 polica, 5 + 2 sani, 1 voziček.
-  - Vsi utori in žepi so široki 5,8 mm in debeli 2,6 mm (`nut_s`, `nut_h`).
-  - Paše 6-kotna (ISO 4032: ključ 5,5 mm, debelina 2,4 mm) ali 4-kotna matica (DIN 562: 5,5 mm, 1,8 mm), lahko tudi mešano.
-  - 6-kotno vstavi s ploskvijo ob dno utora. Nobena se v utoru ne more zavrteti.
-- **Vijaki M3 × 10**, 16 kosov: 4 polica, 2 kupola, 5 tiskanina, 2 nos, 1 voziček, 2 pokrovček LED.
-- **M3 × 20**, 5 kosov: 1 ploščica na steber (s podložko), 4 Nextion.
-- Vijaki za ploščo: 4 za nogo glave in 2 s podložkama za stojalo. Dolžina je odvisna od plošče.
-- **EVA pena** 3–5 mm:
-  - obroček na nos: 28 × 22 mm, luknja Ø8;
-  - obroček na cevko: Ø16, luknja Ø10,5.
-- Obojestranski (termični) trak za belo LED.
+- **M3 heat-set inserts** (CNC Kitchen), holes Ø4.0 mm (`ins_d`):
+  - 7 standard (5.7 mm): 4 lower head part, 2 + 1 LED plate;
+  - 4 short (3 mm): Nextion front (a standard one would reach almost to the front face).
+- **M3 nuts**, 10 pcs: 2 shelf, 5 + 2 sled, 1 carriage.
+  - All nut slots and pockets are 5.8 mm wide and 2.6 mm thick (`nut_s`, `nut_h`).
+  - A hex nut (ISO 4032: 5.5 mm across flats, 2.4 mm thick) or a square nut (DIN 562: 5.5 mm, 1.8 mm) fits, mixed is fine too.
+  - Insert a hex nut with a flat against the bottom of the slot. Neither kind can turn in the slot.
+- **M3 × 10 screws**, 16 pcs: 4 shelf, 2 dome, 5 PCB, 2 nose, 1 carriage, 2 LED cap.
+- **M3 × 20**, 5 pcs: 1 LED plate to the post (with a washer), 4 Nextion.
+- Screws for the base plate: 4 for the head foot and 2 with washers for the stand. The length depends on the base plate.
+- **EVA foam** 3–5 mm:
+  - ring for the nose: 28 × 22 mm, hole Ø8;
+  - ring for the tube: Ø16, hole Ø10.5.
+- Double-sided (thermal) tape for the white LED.
 
-### Sestava
+### Assembly
 
-1. **Vložki** (spajkalnik, ~240 °C za PETG):
-   - 4 od zgoraj v stebričke spodnjega dela;
-   - 2 v zadnjo stran ploščice LED in 1 s strani v jeziček;
-   - 4 kratke v stebričke Nextiona spredaj.
-2. **Matice:**
-   - 2 od zgoraj v utora blokov police;
-   - 2 s strani v utora nosu sani;
-   - 1 s strani v utor stolpiča vozička (potisni do konca);
-   - Če matica pade iz utora, jo pritrdi s kapljico lepila ali koščkom traku.
-3. **Polica, sani in voziček** (na mizi):
-   - polico postavi na dve škatlici, da bo voziček visel pod njo;
-   - 5 matic vstavi v žepe na spodnji strani sani. Sani potisni v vodili s sprednje strani police (od zgoraj ne
-     gredo, ker jih vodili držita) čisto nazaj. Matice v žepih ostanejo, ker jih od spodaj zapre polica;
-   - voziček od spodaj potisni s stolpičem v dolgo režo police;
-   - vijak M3 × 10 od zgoraj spusti v kanal na sredini sani, 2 mm pred zadnjim koncem kanala. Skozi polico ga
-     privij v matico stolpiča (voziček pri tem drži od spodaj).
-4. **Polica** na spodnji del: 4 × M3 × 10. Voziček zdaj visi v glavi.
-5. **Vreteno:**
-   - potisni ga od zadaj skozi blok v glavi do vozička;
-   - privij ga skozi voziček (~30 obratov), dokler rukavec ne zdrsne v ležaj v obrazu. Sani pri tem drži z roko;
-   - zatič spusti skozi režo zadaj v polici v blok, da objame utor vretena. Če ne zdrsne do konca, vreteno malo
-     premakni naprej-nazaj.
-6. **Tiskanina** na sani:
-   - nožici BPW21 položi v utora na nosu sani, tiskanino privij s 5 × M3 × 10 (H1–H5);
-   - privij **nos** (2 × M3 × 10) in s tem stisneš nožici;
-   - utora za nožici od zadaj zatesni s črnim kitom ali trakom;
-   - na čelo nosu prilepi obroček iz pene.
-7. **Kabli:**
-   - napajanje in Nextion gredo skozi stranski luknji v polici, po vratu navzdol in ven zadaj;
-   - kabla LED (J5, J6) in NTC (J4) gredo s sanmi naprej skozi obraz. Pusti dovolj kabla za 100 mm hoda.
-8. **Kupola:** posadi jo na polico čez 4 robove in privij 2 × M3 × 10 na sencih.
-9. **Plošča:** vrtanje je v tabeli spodaj. Nogo glave privij s 4 vijaki, stojalo z 2 vijakoma in podložkama skozi reži.
-10. **Ploščica LED:**
-   - belo LED z obojestranskim trakom prilepi na pokrovček (zadnja stran LED na pokrovček, kabel navzdol);
-   - pokrovček privij z 2 × M3 × 10, da LED sede v žep;
-   - IR LED potisni od zadaj (prirobnica v ugrez);
-   - jeziček prisloni na steber, da rebro sede v režo, in ga privij z M3 × 20 in podložko skozi režo.
+1. **Inserts** (soldering iron, ~240 °C for PETG):
+   - 4 from above into the bosses of the lower part;
+   - 2 into the back of the LED plate and 1 from the side into the tab;
+   - 4 short ones into the bosses of the Nextion front.
+2. **Nuts:**
+   - 2 from above into the slots of the shelf blocks;
+   - 2 from the side into the slots of the sled nose;
+   - 1 from the side into the slot of the carriage riser (push it all the way in);
+   - If a nut falls out of its slot, secure it with a drop of glue or a bit of tape.
+3. **Shelf, sled and carriage** (on the bench):
+   - put the shelf on two small boxes so that the carriage can hang beneath it;
+   - put 5 nuts into the pockets on the underside of the sled. Slide the sled into the rails from the front of the shelf
+     (it won't go in from above, because the rails hold it) all the way back. The nuts stay in their pockets because the
+     shelf closes them from below;
+   - push the carriage riser from below into the long slot of the shelf;
+   - drop an M3 × 10 screw from above into the channel in the middle of the sled, 2 mm in front of the rear end of the
+     channel. Screw it through the shelf into the riser nut (hold the carriage from below while doing so).
+4. **Shelf** onto the lower part: 4 × M3 × 10. The carriage now hangs inside the head.
+5. **Lead screw:**
+   - push it from the back through the block in the head up to the carriage;
+   - screw it through the carriage (~30 turns) until the journal slides into the bearing in the face. Hold the sled by
+     hand while doing so;
+   - drop the pin through the slot at the back of the shelf into the block so that it straddles the lead screw groove.
+     If it doesn't slide all the way down, move the lead screw back and forth a little.
+6. **PCB** onto the sled:
+   - lay the BPW21 leads into the grooves on the sled nose and screw the PCB down with 5 × M3 × 10 (H1–H5);
+   - screw on the **nose** (2 × M3 × 10), which clamps the leads;
+   - seal the lead grooves from the back with black putty or tape;
+   - stick the foam ring onto the front face of the nose.
+7. **Cables:**
+   - power and Nextion go through the side holes in the shelf, down the neck and out at the back;
+   - the LED (J5, J6) and NTC (J4) cables go forward with the sled through the face. Leave enough cable for 100 mm of
+     travel.
+8. **Dome:** seat it on the shelf over the 4 lips and screw in 2 × M3 × 10 at the temples.
+9. **Base plate:** the drilling is in the table below. Screw down the head foot with 4 screws, and the stand with
+   2 screws and washers through the slots.
+10. **LED plate:**
+   - stick the white LED onto the cap with double-sided tape (back of the LED on the cap, cable down);
+   - screw on the cap with 2 × M3 × 10 so that the LED sits in the pocket;
+   - push the IR LEDs in from the back (flange into the counterbore);
+   - put the tab against the post so that the rib sits in the slot, and screw it on with M3 × 20 and a washer through
+     the slot.
 11. **Nextion:**
-   - tiskanino položi v sprednji del;
-   - kabel položi v izrez;
-   - zadnji del privij s 4 × M3 × 20.
+   - lay the PCB into the front part;
+   - lay the cable into the cutout;
+   - screw on the rear part with 4 × M3 × 20.
 
-### Uporaba
+### Use
 
-1. Gumb zadaj vrti v nasprotni smeri urinega kazalca (gledano od zadaj), da umakneš sani nazaj.
-2. Masko z dvignjenim vizirjem natakni na glavo, nastavi trak in spusti vizir.
-3. Gumb vrti v smeri urinega kazalca, dokler se pena nosu rahlo ne dotakne notranje leče.
-   En obrat je 4 mm, sani ostanejo na mestu brez zaklepa.
-4. Stojalo pomakni proti maski, da se pena na cevki dotakne zunanje leče.
-   Višino ploščice nastaviš z vijakom na stebru. Rebro na jezičku jo drži navpično (pravokotno na os BPW21),
-   zato je nagiba ni treba nastavljati.
-5. Nastavitev sani in stojala velja za to masko. Pri drugi maski jo ponovi.
+1. Turn the knob at the back counterclockwise (viewed from the back) to retract the sled.
+2. With the visor raised, put the helmet on the head, adjust the band and lower the visor.
+3. Turn the knob clockwise until the nose foam lightly touches the inner lens.
+   One turn is 4 mm; the sled stays in place without a lock.
+4. Slide the stand toward the helmet until the foam on the tube touches the outer lens.
+   You set the height of the plate with the screw on the post. The rib on the tab keeps the plate vertical
+   (perpendicular to the BPW21 axis), so there is no tilt to adjust.
+5. The sled and stand setting applies to this helmet. Repeat it for another helmet.
 
-### Plošča in vrtanje
+### Base plate and drilling
 
-Plošča naj bo velika vsaj **450 × 200 mm**, material in debelina sta poljubna.
-- Os glave je na sredini širine, 90 mm od zadnjega roba.
-- Mere v tabeli so od osi glave. Pri X je + desno, gledano od spredaj; pri Y je − naprej, proti stojalu.
+The base plate should be at least **450 × 200 mm**; material and thickness are up to you.
+- The head axis is in the middle of the width, 90 mm from the rear edge.
+- Dimensions in the table are from the head axis. For X, + is right, viewed from the front; for Y, − is forward,
+  toward the stand.
 
-| Luknja | X | Y |
+| Hole | X | Y |
 |---|---|---|
-| Noga glave (4×) | ±55 | ±65 |
-| Stojalo (2×) | −63 in −33 | −239 |
+| Head foot (4×) | ±55 | ±65 |
+| Stand (2×) | −63 and −33 | −239 |
 
-Stojalo je levo od osi, gledano od spredaj, ker je steber ob levem robu ploščice. V rezah se premakne ±40 mm.
+The stand is to the left of the axis, viewed from the front, because the post is at the left edge of the LED plate. It
+moves ±40 mm in the slots.
 
-### Parametri (izbor)
+### Parameters (selection)
 
-| Parameter | Privzeto | Pomen |
+| Parameter | Default | Meaning |
 |---|---|---|
-| `head_l`, `head_w` | 200 / 160 mm | glava na višini traku (obseg ~57 cm) |
-| `eye_z` | 190 mm | višina oči (os BPW21) nad ploščo |
-| `band_dz`, `crown_h` | 35 / 85 mm | trak nad očmi, teme nad trakom |
-| `travel` | 100 mm | hod sani iz obraza |
-| `screw_dz`, `knob_d`, `thread_cl` | 16 / 30 / 0,25 mm | vreteno: os pod polico, premer gumba, zračnost navoja v vozičku (preizkusi s `test_navoja`) |
-| `dome_lip` | 3 mm | višina robov na polici, ki zataknejo kupolo |
-| `sled_pos` | 0 mm | prikazan položaj sani (samo za ogled) |
-| `bpw_gap`, `bpw_len`, `bpw_z` | 5 / 3,7 / 0,25 mm | BPW21: od roba tiskanine do prirobnice, od zadnje strani prirobnice do čela okna, os nad tiskanino |
-| `nose_w`, `nose_ch`, `nose_ap` | 28 / 12 / 7 mm | širina nosu, komora za BPW21 in odprtina pred oknom |
-| `notch_up`, `notch_ch` | 28 / 10 mm | izrez v obrazu nad očmi (za kable na konektorjih) in posneta zgornja vogala |
-| `ring_t`, `ring_up` | 3 / 18 mm | obroč v kupoli: odebelitev stene in koliko sega nad trak |
-| `crown_z0`, `crown_slope` | 20 mm / 35° | streha pod polnim temenom: začetek nad trakom in nagib od vodoravne |
-| `tube_l`, `tube_od`, `tube_id` | 45 / 16 / 10,5 mm | cevka bele LED (25 mm je bilo za Panoramaxx 15 mm prekratko) |
-| `ir_dx` | 32,5 mm | razmik IR LED |
-| `led_y`, `led_dz` | 235 / 0 mm | prikazan položaj ploščice LED pred osjo glave in nad očmi |
-| `post_adj`, `sfoot_slot` | 25 / 80 mm | nastavitev stojala po višini (±) in dolžina rež v nogi |
-| `nx_tilt` | 65° | nagib Nextiona na nogicah |
-| `rail_cl`, `rail_land` | 0,15 / 1 mm | vodila: reža lastovičjega repa (pravokotno na ploskve) in navpični del spodaj |
-| `slide` | 0,4 mm | zračnost drsnih delov (voziček v reži, zatič) |
-| `ins_d`, `ins_l`, `ins_ls` | 4,0 / 6 / 3 mm | vložki M3: luknja, standardni (luknja `ins_l` + 1 mm), kratki |
-| `nut_s`, `nut_h` | 5,8 / 2,6 mm | utori in žepi za matice M3: širina in debelina |
+| `head_l`, `head_w` | 200 / 160 mm | head at band height (circumference ~57 cm) |
+| `eye_z` | 190 mm | eye height (BPW21 axis) above the base plate |
+| `band_dz`, `crown_h` | 35 / 85 mm | band above the eyes, crown above the band |
+| `travel` | 100 mm | sled travel out of the face |
+| `screw_dz`, `knob_d`, `thread_cl` | 16 / 30 / 0.25 mm | lead screw: axis below the shelf, knob diameter, thread clearance in the carriage (try it with `test_navoja`) |
+| `dome_lip` | 3 mm | height of the lips on the shelf that locate the dome |
+| `sled_pos` | 0 mm | displayed sled position (for viewing only) |
+| `bpw_gap`, `bpw_len`, `bpw_z` | 5 / 3.7 / 0.25 mm | BPW21: from the PCB edge to the flange, from the back of the flange to the window face, axis above the PCB |
+| `nose_w`, `nose_ch`, `nose_ap` | 28 / 12 / 7 mm | nose width, BPW21 chamber and aperture in front of the window |
+| `notch_up`, `notch_ch` | 28 / 10 mm | face cutout above the eyes (for the cables on the connectors) and its chamfered upper corners |
+| `ring_t`, `ring_up` | 3 / 18 mm | ring in the dome: wall thickening and how far it extends above the band |
+| `crown_z0`, `crown_slope` | 20 mm / 35° | roof under the solid crown: start above the band and slope from horizontal |
+| `tube_l`, `tube_od`, `tube_id` | 45 / 16 / 10.5 mm | white LED tube (25 mm was 15 mm too short for the Panoramaxx) |
+| `ir_dx` | 32.5 mm | IR LED spacing |
+| `led_y`, `led_dz` | 235 / 0 mm | displayed LED plate position in front of the head axis and above the eyes |
+| `post_adj`, `sfoot_slot` | 25 / 80 mm | stand height adjustment (±) and length of the slots in the foot |
+| `nx_tilt` | 65° | Nextion tilt on its feet |
+| `rail_cl`, `rail_land` | 0.15 / 1 mm | rails: dovetail gap (perpendicular to the faces) and vertical part at the bottom |
+| `slide` | 0.4 mm | clearance of sliding parts (carriage in the slot, pin) |
+| `ins_d`, `ins_l`, `ins_ls` | 4.0 / 6 / 3 mm | M3 inserts: hole, standard (hole `ins_l` + 1 mm), short |
+| `nut_s`, `nut_h` | 5.8 / 2.6 mm | M3 nut slots and pockets: width and thickness |
 
-**BPW21:** mere ohišja so iz datasheeta (`BPW_21_EN.pdf` proizvajalca, stran 8; ni v repozitoriju):
-- od zadnje strani prirobnice do čela pokrova 3,0–3,4 mm, steklo okna izstopa še do 0,3 mm, zato `bpw_len` = 3,7 mm;
-- prirobnica Ø9,0–9,5 mm, jeziček sega 0,65–0,85 mm čeznjo (do polmera 5,6 mm), zato je komora Ø12 mm;
-- okno Ø5,8–6,0 mm.
+**BPW21:** the package dimensions are from the datasheet (the manufacturer's `BPW_21_EN.pdf`, page 8; not in the
+repository):
+- from the back of the flange to the front face of the can 3.0–3.4 mm, and the window glass protrudes up to another
+  0.3 mm, so `bpw_len` = 3.7 mm;
+- flange Ø9.0–9.5 mm, the tab extends 0.65–0.85 mm beyond it (to a radius of 5.6 mm), so the chamber is Ø12 mm;
+- window Ø5.8–6.0 mm.
 
-`bpw_gap` je ocenjen s fotografije, ker je odvisen od tega, kje so nožice upognjene. Izmeri, koliko je zadnja stran
-prirobnice pred robom tiskanine (privzeto 5 mm). Komora ima zadaj 1 mm rezerve, spredaj pa 0,8–1,5 mm. Če se mera
-razlikuje za več, popravi parameter in znova zgradi sani in nos.
+`bpw_gap` is estimated from a photo, because it depends on where the leads are bent. Measure how far the back of the
+flange is in front of the PCB edge (default 5 mm). The chamber has 1 mm of reserve at the back and 0.8–1.5 mm at the
+front. If your measurement differs by more than that, correct the parameter and rebuild the sled and the nose.
 
-Mere Nextiona so iz `NX4832K035_dimension.pdf`:
-- tiskanina 100,5 × 54,94 mm, luknje Ø3,2 v rastru 94,1 × 48,54 mm;
-- aktivno polje 73,44 × 48,96 mm je za 2,42 mm zamaknjeno proti strani s konektorjem.
+The Nextion dimensions are from `NX4832K035_dimension.pdf`:
+- PCB 100.5 × 54.94 mm, holes Ø3.2 on a 94.1 × 48.54 mm grid;
+- the 73.44 × 48.96 mm active area is offset by 2.42 mm toward the connector side.
 
-### Skripte
+### Scripts
 
-- `glava/lib.py` ima skupne funkcije, parametre, obliko glave (eliptični prerezi, loft) ter lego tiskanine in ploščice.
-- Vsak del ima svojo skripto (`glava_spodaj.py`, `polica.py`, `kupola.py`, `sani.py`, `nos.py`, `vreteno.py` (vreteno in zatič),
-  `vozicek.py`, `ploscica.py`, `pokrovcek.py`, `stojalo.py`, `nextion_spredaj.py`, `nextion_zadaj.py`, `nextion_stojalo.py`,
-  `test_vodila.py`, `test_navoja.py`).
-- `run_part.py` zgradi del, ki ga nastaviš v `PART`; stari del se pri tem izbriše. Vrednosti `PART`:
-  - `vse`: vsi deli;
-  - `tiskanina`: model tiskanine za preverjanje trkov, potrebuje `hardware/ADF_tester.step`, ki ni v gitu;
-  - `izvoz_step`: izvoz STEP.
-- Skripto zaženeš v Fusionu (*Utilities → Scripts and Add-Ins → Create*, Python) ali pa me prosi, da jo zaženem.
-- Po spremembi parametra znova zaženi skripto dela. Nekatere mere (vodila, bloki, stebrički) so izračunane
-  iz oblike glave ob gradnji.
-- Model BPW21 v STEP iz KiCada je še upognjen pokonci, zato preverjanje trkov pri nosu javi trk. To je pričakovano.
+- `glava/lib.py` contains the shared functions, the parameters, the head shape (elliptical sections, loft) and the
+  positions of the PCB and the LED plate.
+- Each part has its own script (`glava_spodaj.py`, `polica.py`, `kupola.py`, `sani.py`, `nos.py`, `vreteno.py` (lead
+  screw and pin), `vozicek.py`, `ploscica.py`, `pokrovcek.py`, `stojalo.py`, `nextion_spredaj.py`, `nextion_zadaj.py`,
+  `nextion_stojalo.py`, `test_vodila.py`, `test_navoja.py`).
+- `run_part.py` builds the part you set in `PART`; the old part is deleted in the process. `PART` values:
+  - `vse`: all parts;
+  - `tiskanina`: PCB model for interference checking; needs `hardware/ADF_tester.step`, which is not in git;
+  - `izvoz_step`: STEP export.
+- You run a script in Fusion (*Utilities → Scripts and Add-Ins → Create*, Python), or ask Claude to run it.
+- After changing a parameter, run the part's script again. Some dimensions (rails, blocks, bosses) are computed
+  from the head shape at build time.
+- In the STEP from KiCad the BPW21 model is still bent upright, so the interference check reports a collision at the
+  nose. This is expected.
 
-## Prejšnja različica: stolp (`fusion/`)
+## Previous version: tower (`fusion/`)
 
-Stolp s tiskanino pokonci (BPW21 na vrhu, okno gleda navzgor) na podstavku. Masko ali kaseto položiš na vrh
-stolpa z EVA peno okoli senzorja. Zaslon Nextion je v svojem ohišju na kablu. Model je v Fusionu (dokument
-**ADF Tester**), gradijo ga skripte v `fusion/`.
+A tower with the PCB upright (BPW21 at the top, window facing up) on a base. You lay the helmet or the cassette on top
+of the tower, with EVA foam around the sensor. The Nextion display is in its own housing on a cable. The model is in
+Fusion (document **ADF Tester**) and is built by the scripts in `fusion/`.
 
-| Del | Tisk (orientacija) | Opomba |
+| Part | Print (orientation) | Note |
 |---|---|---|
-| Sprednja lupina | na sprednji ploskvi, odprta stran gor | zgornja stena z odprtino za BPW21, sprednji distančniki z vložki, luknja za trimer RV1 |
-| Zadnja lupina | na zadnji ploskvi | zadnji distančniki, ugrezi za glave vijakov zadaj |
-| Podstavek | na glavo (zgornja plošča na mizi) | odprtina za kable, navoja za uvodnici M20 × 1,5 zadaj, reže za senzor okolice desno |
-| Dno podstavka | ravno | žepi za kvadratne matice spodaj |
+| Front shell | on the front face, open side up | top wall with an opening for the BPW21, front standoffs with inserts, hole for trimmer RV1 |
+| Rear shell | on the rear face | rear standoffs, counterbores for screw heads at the back |
+| Base | upside down (top plate on the bed) | cable opening, threads for M20 × 1.5 cable glands at the back, slots for the ambient light sensor on the right |
+| Base bottom | flat | pockets for square nuts underneath |
 
-Sestava:
-1. Vstavi 9 vložkov M3.
-2. Tiskanino privij na zadnje distančnike (H5: M3 × 10 od spredaj).
-3. Nadeni sprednjo lupino. Od zadaj privij 4 × M3 × 12 (H1–H4).
-4. Uvodnici M20 × 1,5 privij v navoja podstavka (`gland_clear` za prileganje).
-   Stolp privij na podstavek s 4 × M3 × 10.
-5. Dno privij s 4 × M3 × 35 v kvadratne matice.
+Assembly:
+1. Insert 9 M3 inserts.
+2. Screw the PCB onto the rear standoffs (H5: M3 × 10 from the front).
+3. Fit the front shell. Screw in 4 × M3 × 12 from the back (H1–H4).
+4. Screw the M20 × 1.5 cable glands into the threads of the base (`gland_clear` for the fit).
+   Screw the tower onto the base with 4 × M3 × 10.
+5. Screw on the bottom with 4 × M3 × 35 into the square nuts.
 
-`fusion/lib.py` vsebuje skupne funkcije, `front.py`, `rear.py`, `base.py` in `plate.py` pa posamezne dele;
-`run_part.py` zgradi del, nastavljen v `PART`.
+`fusion/lib.py` contains the shared functions, and `front.py`, `rear.py`, `base.py` and `plate.py` the individual parts;
+`run_part.py` builds the part set in `PART`.

@@ -4,11 +4,12 @@ usage:  python render_png.py            (needs Pillow + numpy; KiCad's python ha
 
 design/*.dc.html (Main, Settings, Numpad, Wifi, History, Mask, Profiles, Keyboard) are the Claude Design components
 (canvas "ADF tester Nextion UI"); each takes a `variant` prop: normal / pressed / preview.
-Every picture is rendered by headless Edge (or Chrome) at exactly 480 x 320, grayscale
+Every picture is rendered in English (img/<name>_en.png, the default on the display) and in Slovenian
+(img/<name>.png, the labels as written in the design sources) by headless Edge (or Chrome) at exactly 480 x 320, grayscale
 antialiasing, then truncated to RGB565 (R, B & 0xF8, G & 0xFC) so the PNG shows what the
 display shows. The checks at the end guard what the Nextion pages rely on.
 """
-import os, re, subprocess, sys, tempfile, time
+import json, os, re, subprocess, sys, tempfile, time
 import numpy as np
 from PIL import Image
 
@@ -25,6 +26,34 @@ PICTURES = [("main_0", "Main", "normal"), ("main_1", "Main", "pressed"),
             ("mask_0", "Mask", "normal"), ("mask_1", "Mask", "pressed"),  # picture ids 17, 18 (after the icons)
             ("profiles_0", "Profiles", "normal"), ("profiles_1", "Profiles", "pressed"),  # 19, 20
             ("keyboard_0", "Keyboard", "normal"), ("keyboard_1", "Keyboard", "pressed")]  # 21, 22
+
+# English labels: the design sources are written in Slovenian, the English pictures replace these texts
+EN = {
+    # Main
+    "Meri": "Start", "Način": "Mode", "Nova": "New",
+    # History
+    "Zadnje meritve": "Recent measurements",
+    # Keyboard
+    "presledek": "space", "Počisti": "Clear",
+    # Mask
+    "Maska": "Helmet", "Profil": "Profile", "Svetlo stanje": "Light state",
+    "DIN v odprtem stanju, – = kalibracija": "Shade when open, – = calibration",
+    "Nastavljena stopnja": "Shade set", "DIN na maski (ShadeTronic izklop.)": "Shade on the helmet (ShadeTronic off)",
+    "Brez maske": "No helmet", "Serijsko številko in opombo": "Enter the serial number and note",
+    "vpišeš v spletnem vmesniku.": "in the web interface.",
+    # Numpad
+    "Potrdi": "Confirm", "Prekliči": "Cancel",
+    # Settings
+    "Nastavitve": "Settings", "Tok IR": "IR current", "Utripanje": "Modulation", "Hz, 0 = trajno": "Hz, 0 = steady",
+    "Vklop": "Duty cycle", "% časa, 5–95": "% of time, 5–95", "Ponovitve": "Repetitions",
+    "zamik prožilca": "trigger delay", "Meja t_s": "t_s limit", "µs, 0 = izklop": "µs, 0 = off",
+    "Kalibracija": "Calibration", "Shrani": "Save",
+    # Wifi
+    "Domače omrežje": "Home network", "Stanje": "Status", "Naslov": "Address", "Ime naprave": "Device name",
+    "Poveži telefon": "Connect a phone", "z ADF-Tester": "to ADF-Tester", "Odpri spletni": "Open the web",
+    "vmesnik": "interface", "Dostopna točka ADF-Tester": "Access point ADF-Tester",
+    "geslo adf-tester · deluje poleg domačega omrežja": "password adf-tester · runs next to the home network",
+}
 
 # small pictures (id 10-16) cut out of design/Icons.dc.html: name -> (x, y, w, h)
 ICONS = [("ic_wifi", (8, 8, 20, 20)), ("ic_ap", (36, 8, 20, 20)), ("ic_wifioff", (64, 8, 20, 20)),
@@ -74,6 +103,14 @@ const look = k => k === 'true' ? true : k === 'false' ? false
 document.body.innerHTML = document.getElementById('t').innerHTML
   .replace(/\\{{\\{{\\s*([\\w.$]+)\\s*\\}}\\}}/g, (_, k) => String(look(k)));
 document.querySelectorAll('sc-if').forEach(e => {{ if (e.getAttribute('value') !== 'true') e.remove(); }});
+const TR = {tr};
+if (TR) {{
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {{
+    const t = n.nodeValue.trim();
+    if (t && TR[t] !== undefined) n.nodeValue = n.nodeValue.replace(t, TR[t]);
+  }}
+}}
 // marker right of the picture: green when the Inter web font loaded, red when it did not
 document.fonts.ready.then(() => {{
   const ok = [...document.fonts].some(f => f.family.replace(/"/g, '') === 'Inter' && f.status === 'loaded');
@@ -93,13 +130,14 @@ def browser():
     sys.exit("no Edge or Chrome found")
 
 
-def page_for(source, variant):
+def page_for(source, variant, lang="sl"):
     src = open(os.path.join(DESIGN, source + ".dc.html"), encoding="utf-8").read()
     helmet = re.search(r"<helmet>(.*?)</helmet>", src, re.S).group(1)
     head = "\n".join(re.findall(r"<link [^>]*>", helmet))
     markup = re.search(r"</helmet>(.*?)</x-dc>", src, re.S).group(1)
     logic = re.search(r"<script type=\"text/x-dc\"[^>]*>(.*?)</script>", src, re.S).group(1)
-    return PAGE.format(head=head, markup=markup, logic=logic, variant=variant)
+    tr = json.dumps(EN, ensure_ascii=False) if lang == "en" else "null"
+    return PAGE.format(head=head, markup=markup, logic=logic, variant=variant, tr=tr)
 
 
 def render(exe, html, png, tmp, need_font=True):
@@ -145,16 +183,18 @@ def main():
     os.makedirs(IMG, exist_ok=True)
     pics = {}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # Edge may still hold its profile
-        for name, source, variant in PICTURES:
-            pics[name] = render(exe, page_for(source, variant), os.path.join(IMG, name + ".png"), tmp)
-            print("img/%s.png" % name)
+        for sfx, lang in (("", "sl"), ("_en", "en")):
+            for name, source, variant in PICTURES:
+                pics[name + sfx] = render(exe, page_for(source, variant, lang), os.path.join(IMG, name + sfx + ".png"), tmp)
+                print("img/%s%s.png" % (name, sfx))
         sheet = render(exe, page_for("Icons", "normal"), os.path.join(tmp, "icons.png"), tmp, need_font=False)
         for name, (x, y, w, h) in ICONS:
             Image.fromarray(sheet[y:y + h, x:x + w].copy(), "RGB").save(os.path.join(IMG, name + ".png"), optimize=True)
             print("img/%s.png" % name)
     bad = 0
-    for source in ("Main", "Settings", "Numpad", "Wifi", "History", "Mask", "Profiles", "Keyboard"):
-        a, b = source.lower() + "_0", source.lower() + "_1"
+    for source, sfx in [(s, x) for x in ("", "_en") for s in ("Main", "Settings", "Numpad", "Wifi", "History", "Mask",
+                                                                 "Profiles", "Keyboard")]:
+        a, b = source.lower() + "_0" + sfx, source.lower() + "_1" + sfx
         diff = (pics[a] != pics[b]).any(axis=2)
         n = outside(diff, BUTTONS[source])
         print("%s vs %s: %d px differ outside the buttons" % (a, b, n))
@@ -165,7 +205,7 @@ def main():
                 if n:
                     print("  %s: field %s has %d px not equal to bco %s" % (name, (x, y, w, h), n, col))
                     bad += n
-    for name in ("main_0", "main_1"):
+    for name in ("main_0", "main_1", "main_0_en", "main_1_en"):
         n = int(pics[name][120:].any(axis=2).sum())
         if n:
             print("  %s: %d px not black in the graph area" % (name, n))

@@ -1,126 +1,130 @@
-# Grafika za Nextion – navodila za Claude Design
+**English** | [Slovensko](CLAUDE_DESIGN.sl.md)
 
-Zaslon: **Nextion NX4832K035_011** (Enhanced, 3,5", 480 × 320, ležeče, 32 MB flash). Strani in ID-ji
-komponent so določeni v `firmware/README.md` (razdelek *Nextion*); ta dokument opisuje, kako zanje
-narediš grafiko.
+# Graphics for the Nextion – instructions for Claude Design
 
-**Design je narejen:** [ADF tester Nextion UI](https://claude.ai/artifact/3xEUoqQZKfhaFKCnuXnmA1)
-(Claude Design, zaseben). Koordinate, pisave in paleta so v [`komponente.md`](komponente.md).
-Brief spodaj ostaja za nov design ali večje spremembe.
+Display: **Nextion NX4832K035_011** (Enhanced, 3.5", 480 × 320, landscape, 32 MB flash). The pages and component
+IDs are defined in `firmware/README.md` (section *Nextion*); this document describes how to make the graphics
+for them.
 
-## Kaj potrebuješ
+**The design is done:** [ADF tester Nextion UI](https://claude.ai/artifact/3xEUoqQZKfhaFKCnuXnmA1)
+(Claude Design, private). Coordinates, fonts and the palette are in [`komponente.md`](komponente.md).
+The brief below remains for a new design or larger changes.
 
-| Kaj | Kdo naredi | Opomba |
+## What you need
+
+| What | Who makes it | Note |
 |---|---|---|
-| 10 slik ozadja (480 × 320) in 7 ikon, PNG brez prosojnosti | Claude Design → `render_png.py` | `main`, `settings`, `numpad`, `wifi`, `history`, vsaka `_0` in `_1`, ter ikone stanja (ID slik 0–16) |
-| Tabela komponent (x, y, w, h, pisava, barve) | Claude Design | iz nje vpisuješ atribute v Nextion Editorju |
-| Paleta (hex + RGB565 decimalno) | Claude Design | Nextion barve vpisuješ kot RGB565 število |
-| Pisave `.zi` (0 = 24 px, 1 = 16 px, 2 = 16 px Regular, 3 = 40 px) | ti, v Nextion Editorju (*Tools → Font Generator*, najmanj 16 px) | iz pisave **Inter Medium**, kodiranje **utf-8**, znaki v [`komponente.md`](komponente.md) |
-| Nextion Editor (Windows, brezplačen) | – | nov projekt za NX4832K035_011 (R ali C po tvojem modelu), *Horizontal* |
-| Prenos `.tft` | – | microSD kartica (najlažje) ali USB-TTL 5 V |
+| 10 background images (480 × 320) and 7 icons, PNG without transparency | Claude Design → `render_png.py` | `main`, `settings`, `numpad`, `wifi`, `history`, each `_0` and `_1`, plus the status icons (image IDs 0–16) |
+| Component table (x, y, w, h, font, colours) | Claude Design | you enter the attributes in the Nextion Editor from it |
+| Palette (hex + RGB565 decimal) | Claude Design | in the Nextion you enter colours as an RGB565 number |
+| Fonts `.zi` (0 = 24 px, 1 = 16 px, 2 = 16 px Regular, 3 = 40 px) | you, in the Nextion Editor (*Tools → Font Generator*, at least 16 px) | from the **Inter Medium** font, encoding **utf-8**, characters in [`komponente.md`](komponente.md) |
+| Nextion Editor (Windows, free) | – | new project for NX4832K035_011 (R or C depending on your model), *Horizontal* |
+| Transferring the `.tft` | – | microSD card (easiest) or USB-TTL 5 V |
 
-**Zakaj tako:** serija Enhanced (K) **ne pozna prosojnosti**. Ikone, napisi in okvirji gumbov so zato
-narisani v celozaslonsko ozadje. Gumbi uporabljajo *crop image*: v normalnem stanju pokažejo izrez iz
-`_0`, ob pritisku pa izrez istega pravokotnika iz `_1`. Dinamična besedila izriše Nextion s svojo
-pisavo na enobarvni ploskvi (`sta = solid color`, `bco` = barva ploskve), zato zanje ni treba rezati slik.
+**Why this way:** the Enhanced series (K) **has no transparency**. Icons, labels and button frames are therefore
+drawn into the full-screen background. Buttons use *crop image*: in the normal state they show a crop from
+`_0`, and when pressed a crop of the same rectangle from `_1`. The Nextion draws dynamic texts with its own
+font on a solid-colour area (`sta = solid color`, `bco` = colour of the area), so no images need to be cut for them.
 
-**Ikone:** Material Design Icons (Pictogrammers) ali Google Material Symbols. Obe sta pod Apache 2.0,
-zato sta primerni tudi za objavo na GitHubu (v repozitorij priloži licenco in navedbo vira). Ker so ikone
-vrisane v ozadje, na zaslonu ne potrebuješ ikonske pisave.
+**Icons:** Material Design Icons (Pictogrammers) or Google Material Symbols. Both are under Apache 2.0,
+so both are also suitable for publishing on GitHub (include the licence and the attribution in the repository). Because
+the icons are drawn into the background, you do not need an icon font on the display.
 
-**Pisava:** za objavo kot open source ne uporabi sistemskih pisav (Arial, Segoe UI), ker so lastniške.
-Inter je pod SIL OFL 1.1; v repozitorij priloži `OFL.txt`.
+**Font:** for publishing as open source, do not use system fonts (Arial, Segoe UI), because they are proprietary.
+Inter is under SIL OFL 1.1; include `OFL.txt` in the repository.
 
-## Postopek
+## Procedure
 
-1. Na claude.ai odpri Claude Design in prilepi **brief** spodaj (vse med črtama).
-2. Ko ti je oblikovanje všeč: *Export → Handoff to Claude Code* v ta projekt (ali *Standalone HTML* /
-   `.zip` v `firmware/nextion/design/`). Claude Design PNG izvoza nima.
-3. PNG točno 480 × 320 brez alfa kanala naredi `render_png.py` (glej [`komponente.md`](komponente.md)) in jih shrani v
-   `firmware/nextion/img/`. Preveri tudi, da sta `_0` in `_1` enaki povsod zunaj gumbov.
-4. V Nextion Editorju:
-   1. Uvozi slike v vrstnem redu ID 0–16 (tabela v [`komponente.md`](komponente.md)).
-   2. Ustvari pisave in strani `main` (0), `settings` (1), `numpad` (2), `wifi` (3) in `history` (4). Ozadje strani je `sta = image`, `pic` po tabeli.
-   3. Komponente dodajaj **v vrstnem redu ID-jev** (ID dobijo po vrstnem redu dodajanja). Koordinate in barve so v [`komponente.md`](komponente.md).
-   4. Gumbi: `sta = crop image`, `picc` = ozadje strani, `picc2` = pritisnjeno, besedilo prazno. Preklopniki: `picc0` / `picc1`.
-   5. Številkam (`nIr` …) prilepi skripto za tipkovnico in jim nastavi `vscope = global` (vse v `komponente.md`).
-   6. *Send Component ID* ob *Touch Release* vklopi, kjer je v tabeli (stolpec *Send ID*). V `Program.s` je `bauds=115200`.
-   7. *Compile* in naloži `.tft`.
-5. `.HMI`, slike in pisave shrani v `firmware/nextion/`.
+1. On claude.ai, open Claude Design and paste the **brief** below (everything between the two lines).
+2. When you like the design: *Export → Handoff to Claude Code* into this project (or *Standalone HTML* /
+   `.zip` into `firmware/nextion/design/`). Claude Design has no PNG export.
+3. `render_png.py` makes the PNGs of exactly 480 × 320 without an alpha channel (see [`komponente.md`](komponente.md)) and
+   saves them in `firmware/nextion/img/`. Also check that `_0` and `_1` are identical everywhere outside the buttons.
+4. In the Nextion Editor:
+   1. Import the images in the order of ID 0–16 (table in [`komponente.md`](komponente.md)).
+   2. Create the fonts and the pages `main` (0), `settings` (1), `numpad` (2), `wifi` (3) and `history` (4). The page background is `sta = image`, `pic` per the table.
+   3. Add the components **in the order of their IDs** (they get their ID in the order they are added). Coordinates and colours are in [`komponente.md`](komponente.md).
+   4. Buttons: `sta = crop image`, `picc` = page background, `picc2` = pressed, text empty. Toggles: `picc0` / `picc1`.
+   5. Paste the keyboard script into the numbers (`nIr` …) and set `vscope = global` on them (all in `komponente.md`).
+   6. Turn on *Send Component ID* on *Touch Release* where the table says so (column *Send ID*). `Program.s` has `bauds=115200`.
+   7. *Compile* and load the `.tft`.
+5. Save the `.HMI`, the images and the fonts in `firmware/nextion/`.
 
 ---
 
-## Brief za Claude Design
+## Brief for Claude Design
 
 ```text
-Oblikuj uporabniški vmesnik za zaslon na dotik Nextion NX4832K035 (3,5", 480 × 320 px, ležeče)
-za merilnik časa zatemnitve avtomatskih varilnih mask (ADF tester po EN 379). Orodje je za delavnico,
-jezik vmesnika je slovenščina. Videz: temna tema, pregledno, veliki gumbi, delavniško-tehnično, brez okraskov.
+Design the user interface for a Nextion NX4832K035 touch display (3.5", 480 × 320 px, landscape)
+for a meter of the darkening time of automatic welding helmets (ADF tester per EN 379). The tool is for a workshop,
+the interface language is Slovenian. Look: dark theme, clear, large buttons, workshop-technical, no decoration.
 
-TEHNIČNE OMEJITVE (obvezno)
-1. Vsak zaslon je artboard točno 480 × 320 CSS px, brez skaliranja, vse koordinate celoštevilske.
-   Vsak artboard naj bo svoj element <section class="screen" id="IME" style="width:480px;height:320px">.
-2. Zaslon je 16-biten (RGB565): samo ravne barve. Brez prelivov, senc, zameglitve, prosojnosti in
-   polprosojnih prekrivanj. Tanke črte naj bodo poravnane na piksle.
-3. Zaslon ne pozna prosojnosti. Vse statično (ikone, napisi, enote, okvirji, gumbi z napisi) nariši v ozadje.
-4. Za vsako stran naredi DVA celozaslonska artboarda:
-   - IME_0: vse v normalnem stanju (preklopnik izklopljen),
-   - IME_1: vsi gumbi narisani pritisnjeni (preklopnik vklopljen).
-   IME_0 in IME_1 morata biti piksel za pikslom enaka povsod razen znotraj pravokotnikov gumbov.
-   Zaslon ob pritisku izreže pravokotnik gumba iz IME_1.
-5. Polja za dinamično besedilo in številke so v obeh artboardih prazna enobarvna ploskev (brez besedila).
-   Zaslon besedilo izriše sam. Primere besedil pokaži le v dodatnem artboardu IME_preview.
-6. Pisava: Inter Medium. Dinamična besedila bodo v Inter 24 px (pisava 0), 16 px (pisava 1)
-   ali 12 px (pisava 2, manj pomembni podatki). Statične napise nariši z Inter.
-7. Ikone: Material Design Icons (Pictogrammers, Apache 2.0) kot inline SVG, 24 ali 32 px.
-   Predlogi: play (meri), swap-horizontal (način), cog (nastavitve), content-save (shrani),
-   arrow-left (nazaj), crosshairs-gps (kalibracija), wifi, thermometer, timer-outline (t_s),
-   brightness-6 (DIN), led-on (IR tok), sine-wave (utripanje), percent, repeat, clock-fast (ETS).
-8. Gumbi najmanj 56 × 44 px (dotik, tudi z rokavicami). Razmik med gumbi najmanj 8 px.
-9. Zaslon stoji ob temni merilni škatli: ozadje temno, svetle ploskve le, kjer so nujne.
+TECHNICAL CONSTRAINTS (mandatory)
+1. Each screen is an artboard of exactly 480 × 320 CSS px, no scaling, all coordinates integer.
+   Each artboard should be its own element <section class="screen" id="NAME" style="width:480px;height:320px">.
+2. The display is 16-bit (RGB565): flat colours only. No gradients, shadows, blur, transparency or
+   semi-transparent overlays. Thin lines should be aligned to pixels.
+3. The display has no transparency. Draw everything static (icons, labels, units, frames, buttons with labels)
+   into the background.
+4. For each page make TWO full-screen artboards:
+   - NAME_0: everything in the normal state (toggle off),
+   - NAME_1: all buttons drawn pressed (toggle on).
+   NAME_0 and NAME_1 must be identical pixel for pixel everywhere except inside the button rectangles.
+   On a press, the display crops the button rectangle from NAME_1.
+5. Fields for dynamic text and numbers are an empty solid-colour area in both artboards (no text).
+   The display draws the text itself. Show example texts only in an additional artboard NAME_preview.
+6. Font: Inter Medium. Dynamic texts will be in Inter 24 px (font 0), 16 px (font 1)
+   or 12 px (font 2, less important data). Draw static labels with Inter.
+7. Icons: Material Design Icons (Pictogrammers, Apache 2.0) as inline SVG, 24 or 32 px.
+   Suggestions: play (measure), swap-horizontal (mode), cog (settings), content-save (save),
+   arrow-left (back), crosshairs-gps (calibration), wifi, thermometer, timer-outline (t_s),
+   brightness-6 (DIN), led-on (IR current), sine-wave (modulation), percent, repeat, clock-fast (ETS).
+8. Buttons at least 56 × 44 px (touch, also with gloves). Spacing between buttons at least 8 px.
+9. The display stands next to a dark measuring box: dark background, light areas only where necessary.
 
-FIKSNE BARVE GRAFA (določene v firmware, ne spreminjaj, preostala paleta naj se ujema z njimi)
-ozadje grafa #000000, mreža #212021, oznake osi #848684, krivulja #FFFF00 (rumena),
-navpične oznake časov #00FFFF (cian).
-Za vsako barvo palete podaj hex in RGB565 decimalno: (R>>3)<<11 | (G>>2)<<5 | (B>>3).
+FIXED GRAPH COLOURS (set in the firmware, do not change; the rest of the palette should match them)
+graph background #000000, grid #212021, axis labels #848684, curve #FFFF00 (yellow),
+vertical time markers #00FFFF (cyan).
+For each palette colour give hex and RGB565 decimal: (R>>3)<<11 | (G>>2)<<5 | (B>>3).
 
-STRAN 0 "main" (artboarda main_0, main_1, main_preview)
-- Območje grafa x 0–479, y 120–319 mora biti v main_0 in main_1 popolnoma črno (#000000) in prazno.
-  Graf z osmi in oznakami riše mikrokrmilnik.
-- Vse komponente so v pasu y 0–119:
-  | ime      | tip    | ID | vsebina / najdaljši primer |
-  | tStat    | besedilo | 1 | stanje: "Pripravljen", "Merim 3/8", "Kalibrirano: brez maske 123,4 µA" |
-  | tTs      | besedilo | 2 | "t_s 2,3 ± 0,1 µs" (glavni rezultat) |
-  | t3x      | besedilo | 3 | "3× temno 45,6 ± 1,2 µs" |
-  | tDin     | besedilo | 4 | "DIN 3,0 → 11,2" ali "ΔDIN 8,2 (brez kalibracije)" |
-  | tTemp    | besedilo | 5 | "Kaseta 23,4 °C  okolica 22,1 °C 45 %" (manj pomembno, lahko 16 px) |
-  | bMeasure | gumb   | 6 | začni meritev – najbolj opazen gumb |
-  | bMode    | gumb   | 7 | zamenjaj način |
-  | bSet     | gumb   | 8 | nastavitve (lahko samo ikona) |
-  | tMode    | besedilo | 9 | ime načina: "Zatemnitev", "Odpiranje", "Prag občutljivosti" |
-  Pri načinih "Odpiranje" in "Prag" polja tTs/t3x/tDin pokažejo npr. "50 % po 12,3 ms", "Prag 85,0 mA".
+PAGE 0 "main" (artboards main_0, main_1, main_preview)
+- The graph area x 0–479, y 120–319 must be completely black (#000000) and empty in main_0 and main_1.
+  The microcontroller draws the graph with axes and labels.
+- All components are in the band y 0–119:
+  | name     | type   | ID | content / longest example |
+  | tStat    | text   | 1 | status: "Ready" ("Pripravljen"), "Measuring 3/8" ("Merim 3/8"), "Calibrated: no helmet 123.4 µA" ("Kalibrirano: brez maske 123,4 µA") |
+  | tTs      | text   | 2 | "t_s 2.3 ± 0.1 µs" (main result) |
+  | t3x      | text   | 3 | "3× dark 45.6 ± 1.2 µs" ("3× temno 45,6 ± 1,2 µs") |
+  | tDin     | text   | 4 | "DIN 3.0 → 11.2" or "ΔDIN 8.2 (not calibrated)" ("ΔDIN 8,2 (brez kalibracije)") |
+  | tTemp    | text   | 5 | "Cassette 23.4 °C  ambient 22.1 °C 45 %" ("Kaseta 23,4 °C  okolica 22,1 °C 45 %") (less important, may be 16 px) |
+  | bMeasure | button | 6 | start a measurement – the most prominent button |
+  | bMode    | button | 7 | change the mode |
+  | bSet     | button | 8 | settings (may be just an icon) |
+  | tMode    | text   | 9 | mode name: "Darkening" ("Zatemnitev"), "Opening" ("Odpiranje"), "Sensitivity threshold" ("Prag občutljivosti") |
+  In the "Opening" and "Threshold" ("Prag") modes, the fields tTs/t3x/tDin show e.g. "50 % after 12.3 ms" ("50 % po 12,3 ms"),
+  "Threshold 85.0 mA" ("Prag 85,0 mA").
 
-STRAN 1 "settings" (artboarda settings_0, settings_1, settings_preview)
-  | ime    | tip       | ID | vsebina |
-  | nIr    | številka  | 1 | tok IR LED, 0–300, enota mA |
-  | nHz    | številka  | 2 | frekvenca utripanja IR, 0–20000 Hz (0 = trajno) |
-  | nDuty  | številka  | 3 | razmerje vklopa, 5–95 % |
-  | nReps  | številka  | 4 | število ponovitev, 1–16 |
-  | cEts   | preklopnik | 5 | "Zamik prožilca (ETS)", izklop/vklop |
-  | bSave  | gumb      | 6 | "Shrani" (shrani in nazaj) |
-  | bCal   | gumb      | 7 | "Kalibracija" (meritev brez maske) |
-  | tWifi  | besedilo  | 8 | do 60 znakov: "WiFi DomaceOmrezje, 192.168.1.57 (adf-tester.local)" ali
-  |        |           |   | "WiFi ADF-Tester (geslo adf-tester), 192.168.4.1" – 16 px, po potrebi v dveh vrsticah |
-  | bBack  | gumb      | 9 | "Nazaj" (brez shranjevanja) |
-  Napise in enote ob številkah nariši v ozadje. Polja s številkami naj bodo videti tapljiva:
-  ob dotiku se odpre numerična tipkovnica zaslona.
+PAGE 1 "settings" (artboards settings_0, settings_1, settings_preview)
+  | name   | type      | ID | content |
+  | nIr    | number    | 1 | IR LED current, 0–300, unit mA |
+  | nHz    | number    | 2 | IR modulation frequency, 0–20000 Hz (0 = steady) |
+  | nDuty  | number    | 3 | duty cycle, 5–95 % |
+  | nReps  | number    | 4 | number of repetitions, 1–16 |
+  | cEts   | toggle    | 5 | "Trigger shift (ETS)" ("Zamik prožilca (ETS)"), off/on |
+  | bSave  | button    | 6 | "Save" ("Shrani") (save and back) |
+  | bCal   | button    | 7 | "Calibration" ("Kalibracija") (measurement without a helmet) |
+  | tWifi  | text      | 8 | up to 60 characters: "WiFi HomeNetwork, 192.168.1.57 (adf-tester.local)" or
+  |        |           |   | "WiFi ADF-Tester (password adf-tester), 192.168.4.1" ("WiFi ADF-Tester (geslo adf-tester), 192.168.4.1") – 16 px, in two lines if needed |
+  | bBack  | button    | 9 | "Back" ("Nazaj") (without saving) |
+  Draw the labels and units next to the numbers into the background. The number fields should look tappable:
+  a touch opens the display's numeric keyboard.
 
-PREDAJA
-1. Artboardi main_0, main_1, main_preview, settings_0, settings_1, settings_preview.
-2. Tabela komponent (markdown in JSON) za obe strani:
-   page, ime, tip, id, x, y, w, h, pisava (0/1/2), pco (barva besedila, RGB565 dec),
-   bco (barva ploskve, RGB565 dec), xcen (0 levo / 1 sredina / 2 desno), ycen,
-   za gumbe picc / picc2, za preklopnik picc0 / picc1.
-   ID-ji slik: main_0 = 0, main_1 = 1, settings_0 = 2, settings_1 = 3.
-3. Paleta (ime, hex, RGB565 dec) in seznam uporabljenih ikon (ime MDI).
+HANDOFF
+1. Artboards main_0, main_1, main_preview, settings_0, settings_1, settings_preview.
+2. Component table (markdown and JSON) for both pages:
+   page, name, type, id, x, y, w, h, font (0/1/2), pco (text colour, RGB565 dec),
+   bco (area colour, RGB565 dec), xcen (0 left / 1 centre / 2 right), ycen,
+   for buttons picc / picc2, for the toggle picc0 / picc1.
+   Image IDs: main_0 = 0, main_1 = 1, settings_0 = 2, settings_1 = 3.
+3. Palette (name, hex, RGB565 dec) and a list of the icons used (MDI name).
 ```

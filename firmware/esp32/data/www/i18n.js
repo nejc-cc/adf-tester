@@ -4,8 +4,8 @@
 // Static text in index.html is translated in place by i18nApply(); paragraphs with markup come in
 // two versions (data-lang="sl" / data-lang="en").
 
-let lang = 'sl';
-try { lang = localStorage.getItem('adf-lang') === 'en' ? 'en' : 'sl'; } catch { /* no storage */ }
+let lang = 'en';  // English unless Slovenian was chosen (the SL / EN buttons store the choice)
+try { lang = localStorage.getItem('adf-lang') === 'sl' ? 'sl' : 'en'; } catch { /* no storage */ }
 
 const EN = {
   // tabs, header
@@ -36,6 +36,7 @@ const EN = {
   'Jezik': 'Language', 'slovensko': 'Slovenian', 'angleško': 'English', 'oba': 'both',
   'Združi v eno masko': 'Merge into one helmet',
   'Zaslon': 'Display', 'Osvetlitev': 'Brightness', 'Ugasni po': 'Sleep after', 'nikoli': 'never',
+  'Jezik zaslona': 'Display language',
   'Zaslon ugasne, ko se ga toliko časa nihče ne dotakne, in se zbudi ob dotiku ali tipki START na testerju. Dotik, ki ga zbudi, ne pritisne ničesar. Nastavitev se shrani na testerju.':
     'The display goes dark when nobody touches it for that long and wakes on a touch or the START button on the tester. The touch that wakes it presses nothing. The setting is stored on the tester.', 'Pošlji': 'Send', 'Zapri': 'Close', 'E-pošta': 'E-mail',
   'Luč v prostoru': 'Room light', 'Pred meritvijo ugasni luč v prostoru': 'Switch the room light off before a measurement',

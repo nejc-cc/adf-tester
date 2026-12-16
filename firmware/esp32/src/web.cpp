@@ -124,7 +124,7 @@ void begin() {
     enqueue({Action::PicoCmd, s});
     r->send(202, "application/json", "{}");
   }));
-  // display brightness and sleep timer (ui::set_display; the main loop sends and saves them)
+  // display brightness, sleep timer and language (ui::set_display; the main loop sends and saves them)
   server.on("/api/display", HTTP_GET, [](AsyncWebServerRequest* r) {
     JsonDocument d;
     ui::display_json(d);
@@ -132,9 +132,16 @@ void begin() {
     serializeJson(d, s);
     r->send(200, "application/json", s);
   });
+  // any of {"dim", "sleep_s", "lang":"en"|"sl"}; what is missing stays
   server.addHandler(new AsyncCallbackJsonWebHandler("/api/display", [](AsyncWebServerRequest* r, JsonVariant& j) {
-    if (!j["dim"].is<int>() || !j["sleep_s"].is<int>()) return r->send(400, "application/json", "{\"error\":\"value\"}");
-    ui::set_display(j["dim"].as<int>(), j["sleep_s"].as<int>());
+    JsonVariant dim = j["dim"], sleep_s = j["sleep_s"], lang = j["lang"];
+    const char* l = lang | "";
+    const bool bad = (!dim.isNull() && !dim.is<int>()) || (!sleep_s.isNull() && !sleep_s.is<int>()) ||
+                     (!lang.isNull() && strcmp(l, "en") && strcmp(l, "sl"));
+    if (bad || (dim.isNull() && sleep_s.isNull() && lang.isNull()))
+      return r->send(400, "application/json", "{\"error\":\"value\"}");
+    ui::set_display(dim.isNull() ? -1 : max(0, dim.as<int>()), sleep_s.isNull() ? -1 : max(0, sleep_s.as<int>()),
+                    lang.isNull() ? -1 : !strcmp(l, "en"));
     r->send(202, "application/json", "{}");
   }));
   server.addHandler(new AsyncCallbackJsonWebHandler("/api/wifi", [](AsyncWebServerRequest* r, JsonVariant& j) {

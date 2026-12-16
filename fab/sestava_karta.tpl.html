@@ -1,4 +1,4 @@
-<title>Karta sestave ADF</title>
+<title>{{ADF assembly map|Karta sestave ADF}}</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,6 +48,7 @@ code { font-family: var(--font-mono); }
 .top h1 { margin: 0; font-size: 1.4rem; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
 .top h1 span { color: var(--muted); font-weight: 500; }
 .top p { margin: 4px 0 0; color: var(--muted); max-width: 64ch; }
+.lang { margin-bottom: 4px; color: var(--muted); font-size: .85rem; } .lang strong { color: var(--ink); font-weight: 600; } .lang a { color: inherit; }
 .prog { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .bar { flex: 0 1 150px; min-width: 60px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: var(--done); transition: width .3s; }
@@ -133,7 +134,7 @@ main { display: grid; gap: 30px; padding-top: 22px; }
 .refs { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .chip { font: 500 .8rem var(--font-mono); padding: 1px 6px; border-radius: 5px; background: var(--bg); border: 1px solid var(--line); }
 .chip.b { border-style: dashed; }
-.chip.b::after { content: " spodaj"; color: var(--muted); font-weight: 400; }
+.chip.b::after { content: " {{bottom|spodaj}}"; color: var(--muted); font-weight: 400; }
 .qty { font: 600 .95rem var(--font-mono); color: var(--muted); text-align: right; white-space: nowrap; }
 .note { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
 .kind { display: inline-block; margin-left: 6px; font: 500 .7rem var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; vertical-align: 2px; }
@@ -156,44 +157,45 @@ main { display: grid; gap: 30px; padding-top: 22px; }
 <div class="wrap">
   <header class="top">
     <div>
-      <h1>ADF tester <span>· sestava po vrečkah</span></h1>
-      <p>Klikni vrečko in na plošči zasvetijo mesta, kamor gredo deli. Klikni del na plošči in pokaže, kaj gre tja. Kljukica označi vrečko kot zaspajkano.</p>
+      <!--LANG-->
+      <h1>ADF tester <span>· {{assembly by bag|sestava po vrečkah}}</span></h1>
+      <p>{{Click a bag and the places where its parts go light up on the board. Click a part on the board to see what goes there. A tick marks the bag as soldered.|Klikni vrečko in na plošči zasvetijo mesta, kamor gredo deli. Klikni del na plošči in pokaže, kaj gre tja. Kljukica označi vrečko kot zaspajkano.}}</p>
     </div>
     <div class="prog">
       <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
       <span id="progTxt">0 / 0</span>
-      <button class="btn" id="reset" type="button">Počisti kljukice</button>
+      <button class="btn" id="reset" type="button">{{Clear ticks|Počisti kljukice}}</button>
     </div>
   </header>
 
-  <section class="dock" id="dock" aria-label="Karta plošče">
+  <section class="dock" id="dock" aria-label="{{Board map|Karta plošče}}">
     <div class="tools">
-      <div class="seg" role="group" aria-label="Stran plošče">
-        <button type="button" id="vTop" aria-pressed="true">Zgoraj</button>
-        <button type="button" id="vBot" aria-pressed="false">Spodaj</button>
+      <div class="seg" role="group" aria-label="{{Board side|Stran plošče}}">
+        <button type="button" id="vTop" aria-pressed="true">{{Top|Zgoraj}}</button>
+        <button type="button" id="vBot" aria-pressed="false">{{Bottom|Spodaj}}</button>
       </div>
       <div class="zoom">
-        <button class="btn" type="button" id="zOut" aria-label="Pomanjšaj">−</button>
-        <button class="btn" type="button" id="zIn" aria-label="Povečaj">+</button>
-        <button class="btn" type="button" id="zFit" aria-label="Pokaži celo ploščo"><span class="wide">Cela </span>plošča</button>
-        <button class="btn" type="button" id="zSel" aria-label="Približaj izbrane dele"><span class="wide">Približaj </span>izbrano</button>
+        <button class="btn" type="button" id="zOut" aria-label="{{Zoom out|Pomanjšaj}}">−</button>
+        <button class="btn" type="button" id="zIn" aria-label="{{Zoom in|Povečaj}}">+</button>
+        <button class="btn" type="button" id="zFit" aria-label="{{Show the whole board|Pokaži celo ploščo}}"><span class="wide">{{Whole |Cela }}</span>{{board|plošča}}</button>
+        <button class="btn" type="button" id="zSel" aria-label="{{Zoom to the selected parts|Približaj izbrane dele}}"><span class="wide">{{Zoom to |Približaj }}</span>{{selection|izbrano}}</button>
       </div>
       <form class="find" id="find" role="search">
-        <input id="q" type="search" placeholder="Najdi: R19, C9, 4,7k …" aria-label="Najdi oznako, vrednost ali simbol TME" autocomplete="off">
+        <input id="q" type="search" placeholder="{{Find: R19, C9, 4.7k …|Najdi: R19, C9, 4,7k …}}" aria-label="{{Find a ref, value or TME symbol|Najdi oznako, vrednost ali simbol TME}}" autocomplete="off">
       </form>
     </div>
     <div class="mapbox" id="mapbox">
       <!--SVG-->
-      <span class="side-tag" id="sideTag">Pogled od zgoraj</span>
+      <span class="side-tag" id="sideTag">{{View from the top|Pogled od zgoraj}}</span>
       <div class="tip" id="tip" hidden></div>
     </div>
     <div class="status">
       <div class="what" id="what" aria-live="polite"></div>
       <div class="legend" aria-hidden="true">
-        <span><i class="sw a"></i>izbrano</span>
+        <span><i class="sw a"></i>{{selected|izbrano}}</span>
         <span><i class="sw p"></i><span id="pinLeg">pin 1 / K / +</span></span>
-        <span><i class="sw o"></i>druga stran</span>
-        <span><i class="sw d"></i>zaspajkano</span>
+        <span><i class="sw o"></i>{{other side|druga stran}}</span>
+        <span><i class="sw d"></i>{{soldered|zaspajkano}}</span>
       </div>
     </div>
   </section>
@@ -260,8 +262,8 @@ main { display: grid; gap: 30px; padding-top: 22px; }
     const p = D.parts[ref];
     return p && !p.t && ((p.s === 'B') !== (S.view === 'bot'));
   };
-  const verb = n => n === 1 ? 'je' : n === 2 ? 'sta' : 'so';
-  const PIN_NAME = { K: 'katoda K (črta)','+': 'plus +', '1': 'pin 1' };
+  const verb = n => n === 1 ? '{{is|je}}' : n === 2 ? '{{are|sta}}' : '{{are|so}}';
+  const PIN_NAME = { K: '{{cathode K (band)|katoda K (črta)}}','+': 'plus +', '1': 'pin 1' };
 
   // ---------- list ----------
   const stepsEl = $('steps');
@@ -278,12 +280,12 @@ main { display: grid; gap: 30px; padding-top: 22px; }
       const el = h('div', { class: 'row k-' + r.kind, id: 'r-' + r.id });
       const ckl = h('label', { class: 'ck' });
       const ck = h('input', { type: 'checkbox', id: 'ck-' + r.id });
-      ck.setAttribute('aria-label', 'Opravljeno: ' + r.val);
+      ck.setAttribute('aria-label', '{{Done: |Opravljeno: }}' + r.val);
       ckl.append(ck);
       const b = h('button', { class: 'rb', type: 'button', 'aria-pressed': 'false' });
       const val = h('span', { class: 'val' }, r.val);
-      if (r.kind === 'info') val.append(h('span', { class: 'kind' }, 'preveri'));
-      if (r.kind === 'off') val.append(h('span', { class: 'kind' }, 'na kabel'));
+      if (r.kind === 'info') val.append(h('span', { class: 'kind' }, '{{check|preveri}}'));
+      if (r.kind === 'off') val.append(h('span', { class: 'kind' }, '{{on cable|na kabel}}'));
       const meta = h('span', { class: 'meta' });
       if (r.desc) meta.append(h('span', { class: 'desc' }, r.desc));
       if (r.sym) meta.append(h('code', { class: 'sym' }, r.sym));
@@ -337,7 +339,7 @@ main { display: grid; gap: 30px; padding-top: 22px; }
       document.getElementById('step-' + st.n).classList.toggle('complete', n === st.rows.length);
     });
     const n = rows.filter(r => S.done.has(r.id)).length;
-    $('progTxt').textContent = n + ' / ' + rows.length + ' opravljeno';
+    $('progTxt').textContent = n + ' / ' + rows.length + ' {{done|opravljeno}}';
     $('barFill').style.width = (100 * n / rows.length) + '%';
   }
 
@@ -377,20 +379,20 @@ main { display: grid; gap: 30px; padding-top: 22px; }
     const w = $('what');
     w.replaceChildren();
     const r = rowById[S.sel];
-    if (!r) { w.textContent = 'Izberi vrečko spodaj ali klikni del na plošči.'; return; }
+    if (!r) { w.textContent = '{{Pick a bag below or click a part on the board.|Izberi vrečko spodaj ali klikni del na plošči.}}'; return; }
     if (S.focus) w.append(h('code', null, S.focus + ' → '));
     w.append(h('b', null, r.val), ' ');
     if (r.sym) w.append(h('code', null, r.sym), ' ');
-    w.append(document.createTextNode('· korak ' + r.step.n + ' · ' + r.refs.length + (r.refs.length === 1 ? ' mesto' : r.refs.length === 2 ? ' mesti' : r.refs.length < 5 ? ' mesta' : ' mest') + ' '));
+    w.append(document.createTextNode('· {{step|korak}} ' + r.step.n + ' · ' + r.refs.length + (r.refs.length === 1 ? ' {{place|mesto}}' : r.refs.length === 2 ? ' {{places|mesti}}' : r.refs.length < 5 ? ' {{places|mesta}}' : ' {{places|mest}}') + ' '));
     const pins = [...new Set(r.refs.map(x => D.parts[x] && D.parts[x].pin && D.parts[x].pin[2]).filter(Boolean))];
     $('pinLeg').textContent = pins.length ? pins.map(p => PIN_NAME[p]).join(' / ') : 'pin 1 / K / +';
     const oth = r.refs.filter(otherSide);
     if (oth.length) {
-      const b = h('button', { class: 'hintbtn', type: 'button' }, oth.join(', ') + ' ' + verb(oth.length) + (S.view === 'top' ? ' spodaj → pokaži spodaj' : ' zgoraj → pokaži zgoraj'));
+      const b = h('button', { class: 'hintbtn', type: 'button' }, oth.join(', ') + ' ' + verb(oth.length) + (S.view === 'top' ? ' {{on the bottom → show bottom|spodaj → pokaži spodaj}}' : ' {{on top → show top|zgoraj → pokaži zgoraj}}'));
       b.addEventListener('click', () => setView(S.view === 'top' ? 'bot' : 'top'));
       w.append(b);
     } else if (S.view === 'top' && r.kind === 'part' && r.refs.some(x => D.parts[x] && D.parts[x].t)) {
-      const b = h('button', { class: 'hintbtn', type: 'button' }, 'THT spajkaš od spodaj → pokaži spodaj');
+      const b = h('button', { class: 'hintbtn', type: 'button' }, '{{THT is soldered from the bottom → show bottom|THT spajkaš od spodaj → pokaži spodaj}}');
       b.addEventListener('click', () => setView('bot'));
       w.append(b);
     }
@@ -472,7 +474,7 @@ main { display: grid; gap: 30px; padding-top: 22px; }
     if (v === 'bot') flip.setAttribute('transform', 'matrix(-1 0 0 1 ' + MID + ' 0)'); else flip.removeAttribute('transform');
     $('vTop').setAttribute('aria-pressed', v === 'top' ? 'true' : 'false');
     $('vBot').setAttribute('aria-pressed', v === 'bot' ? 'true' : 'false');
-    $('sideTag').textContent = v === 'top' ? 'Pogled od zgoraj' : 'Pogled od spodaj (zrcaljeno)';
+    $('sideTag').textContent = v === 'top' ? '{{View from the top|Pogled od zgoraj}}' : '{{View from the bottom (mirrored)|Pogled od spodaj (zrcaljeno)}}';
     setVB(); draw(); status(); save();
   }
 
@@ -496,7 +498,7 @@ main { display: grid; gap: 30px; padding-top: 22px; }
     const ref = hitAt(e.clientX, e.clientY);
     const r = ref && primaryRow(ref);
     if (!r) { tip.hidden = true; return; }
-    tip.replaceChildren(h('b', null, ref), document.createTextNode(' · ' + r.val + (r.sym ? ' · ' + r.sym : '') + ' · korak ' + r.step.n));
+    tip.replaceChildren(h('b', null, ref), document.createTextNode(' · ' + r.val + (r.sym ? ' · ' + r.sym : '') + ' · {{step|korak}} ' + r.step.n));
     const mb = mapbox.getBoundingClientRect();
     tip.hidden = false;
     const tw = tip.offsetWidth;
@@ -578,7 +580,7 @@ main { display: grid; gap: 30px; padding-top: 22px; }
     const n = norm(q);
     const r = rows.find(x => norm(x.val).includes(n)) || rows.find(x => norm(x.sym).includes(n) || norm(x.desc).includes(n));
     if (r) { select(r.id, { scroll: true }); return; }
-    $('what').replaceChildren(document.createTextNode('Ni zadetka za »' + q + '«. Poskusi oznako (R19) ali vrednost (4,7k).'));
+    $('what').replaceChildren(document.createTextNode('{{No match for “|Ni zadetka za »}}' + q + '{{”. Try a ref (R19) or a value (4.7k).|«. Poskusi oznako (R19) ali vrednost (4,7k).}}'));
   });
 
   // ---------- reset ----------
@@ -586,12 +588,12 @@ main { display: grid; gap: 30px; padding-top: 22px; }
   $('reset').addEventListener('click', () => {
     const b = $('reset');
     if (!armed) {
-      b.textContent = 'Res počistim vse?'; b.classList.add('warn');
-      armed = setTimeout(() => { armed = null; b.textContent = 'Počisti kljukice'; b.classList.remove('warn'); }, 3500);
+      b.textContent = '{{Really clear all?|Res počistim vse?}}'; b.classList.add('warn');
+      armed = setTimeout(() => { armed = null; b.textContent = '{{Clear ticks|Počisti kljukice}}'; b.classList.remove('warn'); }, 3500);
       return;
     }
     clearTimeout(armed); armed = null;
-    b.textContent = 'Počisti kljukice'; b.classList.remove('warn');
+    b.textContent = '{{Clear ticks|Počisti kljukice}}'; b.classList.remove('warn');
     S.done.clear(); applyDone(); save();
   });
 

@@ -560,7 +560,7 @@ function docLangs() {
   let v = null;
   try { v = localStorage.getItem(DOCLANG_KEY); } catch { /* no storage */ }
   for (const s of $$('.doclang select')) {
-    s.value = v || lang;
+    s.value = v || 'en';  // English unless chosen
     s.addEventListener('change', () => {
       for (const o of $$('.doclang select')) o.value = s.value;
       try { localStorage.setItem(DOCLANG_KEY, s.value); } catch { /* no storage */ }
@@ -1538,7 +1538,7 @@ async function loadRoomLight(keepNote = false) {
   if (d.ca) parts.push(L(`certifikat CA: ${d.ca}`, `CA certificate: ${d.ca.replace('velja do', 'valid until')}`));
   if (d.loaded) parts.push(L(`s kartice: ${d.loaded}`, `from the card: ${d.loaded}`));
   if (d.off) parts.push(L('luč je ugasnil tester', 'the tester switched the light off'));
-  if (d.err) parts.push(L(`zadnja napaka: ${d.err}`, `last error: ${d.err}`));
+  if (d.err) parts.push(L(`zadnja napaka: ${d.err}`, `last error: ${d.err_en || d.err}`));
   $('#rlnote').textContent = parts.join(' · ');
   return d;
 }
@@ -1607,7 +1607,7 @@ $('#rl_check').addEventListener('click', async () => {
       $('#rlnote').textContent = d.check.ok
         ? L(`Povezava deluje: luč je ${d.check.txt === 'on' ? 'prižgana' : d.check.txt === 'off' ? 'ugasnjena' : d.check.txt}.`,
           `Connection works: the light is ${d.check.txt}.`)
-        : L(`Ne deluje: ${d.check.txt}`, `Not working: ${d.check.txt}`);
+        : L(`Ne deluje: ${d.check.txt}`, `Not working: ${d.check.txt_en || d.check.txt}`);
       return;
     }
   }
@@ -1623,18 +1623,21 @@ async function loadDisplay() {
   $('#dimval').textContent = d.dim + ' %';
   $('#dsleep').value = String(d.sleep_s);
   if ($('#dsleep').value !== String(d.sleep_s)) $('#dsleep').add(new Option(`${d.sleep_s} s`, String(d.sleep_s), true, true));
+  $('#dlang').value = d.lang === 'sl' ? 'sl' : 'en';
   $('#dispnote').textContent = d.asleep ? L('Zaslon zdaj spi.', 'The display is asleep now.') : '';
 }
 let dispTimer = null;
 function sendDisplay() {
   clearTimeout(dispTimer);
   dispTimer = setTimeout(async () => {
-    const r = await postJson('/api/display', { dim: +$('#dim').value, sleep_s: +$('#dsleep').value }).catch(() => null);
+    const r = await postJson('/api/display', { dim: +$('#dim').value, sleep_s: +$('#dsleep').value, lang: $('#dlang').value })
+      .catch(() => null);
     $('#dispnote').textContent = r && r.ok ? T('Shranjeno.') : L('Shranjevanje ni uspelo.', 'Saving failed.');
   }, 250);
 }
 $('#dim').addEventListener('input', () => { $('#dimval').textContent = $('#dim').value + ' %'; sendDisplay(); });
 $('#dsleep').addEventListener('change', sendDisplay);
+$('#dlang').addEventListener('change', sendDisplay);
 
 // "used / total" in the unit that suits the total (LittleFS ~1 MB in KB, a card in GB)
 const spaceText = (used, total) => {
@@ -2630,10 +2633,10 @@ function onEvent(ev) {
     case 'done': setBusy(false); if (!stateIsError) setState(() => T('Pripravljen')); break;
     case 'saved': if (cur) { cur.id = ev.id; render(); } break;
     case 'mail': onMailEvent(ev); break;
-    case 'roomlight':  // the tester waits for the room light before it measures
+    case 'roomlight':  // the tester waits for the room light before it measures; msg comes with msg_en
       if (ev.state === 'wait') { setBusy(true); setState(() => T('Ugašam luč v prostoru …')); }
-      else if (ev.state === 'cancel') { setBusy(false); setState(() => ev.msg || T('Pripravljen'), !!ev.msg); }
-      else if (ev.state === 'error') setState(ev.msg, true);
+      else if (ev.state === 'cancel') { setBusy(false); setState(() => (ev.msg ? L(ev.msg, ev.msg_en || ev.msg) : T('Pripravljen')), !!ev.msg); }
+      else if (ev.state === 'error') setState(() => L(ev.msg, ev.msg_en || ev.msg), true);
       break;
     case 'deleted': if (!$('#tab-hist').hidden) loadHistory(); break;
     case 'config': cfg = ev.cfg; $('#cfgnote').textContent = T('Shranjeno.'); if (!$('#tab-set').hidden) fillSettings(); break;
@@ -2751,6 +2754,8 @@ themeButtons();
 
 fetch('/api/time', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ epoch: Math.floor(Date.now() / 1000) }) });
 i18nApply();  // after the mask forms and help icons exist, so their text is collected in Slovenian
+$('#conn').textContent = T('povezujem …');  // index.html has them in Slovenian; the script owns these two
+$('#state').textContent = stateFn();
 connect();
 pollStatus();
 loadMask();

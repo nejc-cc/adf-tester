@@ -1,462 +1,489 @@
-# Firmware ADF testerja
+**English** | [Slovensko](README.sl.md)
 
-Dva projekta za PlatformIO (VS Code):
+# ADF tester firmware
 
-| Mapa | Čip | Vloga |
+Two PlatformIO projects (VS Code):
+
+| Folder | Chip | Role |
 |---|---|---|
-| `pico/` | RP2040 (Raspberry Pi Pico) | zajem signala (ADC + DMA), krmiljenje IR in bele LED, ojačanje TIA, NTC, obdelava meritve |
-| `esp32/` | ESP32-S3-Zero | WiFi (domače omrežje, rezervna dostopna točka), spletni vmesnik z grafom in izvozom, zaslon Nextion, senzor okolice, shranjevanje meritev |
+| `pico/` | RP2040 (Raspberry Pi Pico) | signal capture (ADC + DMA), IR and white LED control, TIA gain, NTC, measurement processing |
+| `esp32/` | ESP32-S3-Zero | WiFi (home network, fallback access point), web interface with chart and export, Nextion display, ambient sensor, measurement storage |
 
-Pico dela vse, kar je časovno kritično, in pošlje ESP32 izračunane rezultate in skrčeno krivuljo.
-ESP32 nikoli ne čaka na posamezne vzorce.
+The Pico does everything that is time-critical and sends the ESP32 the computed results and a reduced curve.
+The ESP32 never waits for individual samples.
 
-## Prevajanje in nalaganje
+## Building and uploading
 
-- **Pico**: `pio run -d firmware/pico`. Prvič prek USB (BOOTSEL ali ukaz `{"cmd":"bootsel"}`): `pio run -d firmware/pico -t upload`.
-- **ESP32**: `pio run -d firmware/esp32`. Prvič prek USB-C modula: `pio run -d firmware/esp32 -t upload`.
-  Spletni vmesnik (`esp32/data/www`) se ob prevajanju vgradi v firmware (`embed_www.py`), zato `uploadfs` ni več potreben.
-- Pozneje vse trojno (ESP32, Pico, zaslon) posodobiš prek WiFi: razdelek [Posodobitve prek WiFi](#posodobitve-prek-wifi).
+- **Pico**: `pio run -d firmware/pico`. The first time over USB (BOOTSEL or the command `{"cmd":"bootsel"}`): `pio run -d firmware/pico -t upload`.
+- **ESP32**: `pio run -d firmware/esp32`. The first time over the module's USB-C: `pio run -d firmware/esp32 -t upload`.
+  The web interface (`esp32/data/www`) is embedded in the firmware at build time (`embed_www.py`), so `uploadfs` is no longer needed.
+- After that you update all three (ESP32, Pico, display) over WiFi: section [Updates over WiFi](#updates-over-wifi).
 
-## Povezave (iz sheme)
+## Connections (from the schematic)
 
-| Pico | Smer | Pomen |
+| Pico | Direction | Meaning |
 |---|---|---|
-| GP0 / GP1 | UART0 ↔ ESP32 GP13/GP12 | protokol (921600 baud, JSON vrstice) |
-| GP2 | → ESP32 GP11 | READY: 1 = Pico miruje in sprejema ukaze |
-| GP3 | ← SW1, J8, ESP32 GP10 (R20) | START, aktivno 0, notranji pull-up |
-| GP4 | → Q5 | IR_TRIG: 1 = IR vklopljen (PWM za utripanje); strojna omejitev ~20 ms pri trajno 1 |
-| GP5 | → Q4 | WLED_OFF: 1 = bela LED ugasnjena |
-| GP12 | → U9 | GAIN_LO: 1 = Rf 2,7 kΩ, 0 = Rf 27 kΩ |
-| GP13 | → RC | IR_LEVEL: PWM 100 kHz, tok IR = 300 mA × razmerje |
-| GP23 | → SMPS | 1 = PWM način regulatorja (manj šuma) |
-| GP26 / ADC0 | ← | NTC kasete (R13 10k na ADC_VREF) |
+| GP0 / GP1 | UART0 ↔ ESP32 GP13/GP12 | protocol (921600 baud, JSON lines) |
+| GP2 | → ESP32 GP11 | READY: 1 = the Pico is idle and accepts commands |
+| GP3 | ← SW1, J8, ESP32 GP10 (R20) | START, active low, internal pull-up |
+| GP4 | → Q5 | IR_TRIG: 1 = IR on (PWM for modulation); hardware limit ~20 ms when held at 1 |
+| GP5 | → Q4 | WLED_OFF: 1 = white LED off |
+| GP12 | → U9 | GAIN_LO: 1 = Rf 2.7 kΩ, 0 = Rf 27 kΩ |
+| GP13 | → RC | IR_LEVEL: PWM 100 kHz, IR current = 300 mA × duty cycle |
+| GP23 | → SMPS | 1 = regulator PWM mode (less noise) |
+| GP26 / ADC0 | ← | cassette NTC (R13 10k to ADC_VREF) |
 | GP27 / ADC1 | ← | SIG_LO (×1) |
 | GP28 / ADC2 | ← | SIG_HI (×101) |
 
-| ESP32 | Smer | Pomen |
+| ESP32 | Direction | Meaning |
 |---|---|---|
-| GP12 / GP13 | UART1 TX/RX ↔ Pico | protokol |
+| GP12 / GP13 | UART1 TX/RX ↔ Pico | protocol |
 | GP11 | ← Pico GP2 | READY |
-| GP10 | → START (prek R20) | samo vleče na 0 (open-drain) |
-| GP6 | → Q1 | ESP_RUN: 1 = reset Pica |
-| GP4 / GP5 | I2C | J9 Qwiic: SHT45 (0x44) ali TMP117 (0x48) |
+| GP10 | → START (via R20) | only pulls to 0 (open-drain) |
+| GP6 | → Q1 | ESP_RUN: 1 = Pico reset |
+| GP4 / GP5 | I2C | J9 Qwiic: SHT45 (0x44) or TMP117 (0x48) |
 | GP7 / GP8 | UART2 RX/TX | J10 Nextion |
-| GP14 / GP15 / GP16 / GP17 | SPI SCK / MOSI / MISO / CS | čitalnik microSD (žice na dodatne ploščice modula) |
+| GP14 / GP15 / GP16 / GP17 | SPI SCK / MOSI / MISO / CS | microSD reader (wires to the module's extra pads) |
 
-### Kartica microSD
-Čitalnik ni na plošči: žice gredo na dodatne ploščice modula ESP32-S3-Zero (GP14–GP16 zgoraj, GP17 spodaj), napajanje
-na pina 5V in GND modula (5V je za diodo D5, ~4,6 V). Čitalnik z regulatorjem 3,3 V (npr. AMS1117 in 74LVC125) gre na
-5V, čitalnik brez regulatorja na 3V3. GP45 ni primeren (ob zagonu izbira napetost flasha).
-- Kartica (FAT32) se poišče ob zagonu (SPI 10 MHz, sicer 4 MHz). Če je ni, gredo meritve v LittleFS kot prej.
-- Meritve, narejene brez kartice, se ob naslednjem zagonu s kartico preselijo nanjo.
-- Seznam zgodovine (`/m/index.json`) ima na kartici zadnjih 1000 meritev; datoteke starejših ostanejo na kartici
-  (`m/<id>.jsonl`, berljive na PC-ju). Ko na kartici ostane manj kot 4 MB, se brišejo najstarejše s seznama.
-- Če meritve ni mogoče zapisati (npr. kartica je izvlečena), spletni vmesnik in zaslon javita napako `save`.
-- Ali je kartica najdena in koliko prostora je zasedenega, pokaže Nastavitve → Naprava.
-- Nastavitve iz `/cfg` (trenutna maska, profili) se ob vsakem shranjevanju kopirajo tudi na kartico (`cfg/`). Če jih v
-  LittleFS ni (nova postavitev flasha), jih ESP32 ob zagonu vzame s kartice.
+### microSD card
+The reader is not on the board: wires go to the extra pads of the ESP32-S3-Zero module (GP14–GP16 at the top, GP17 at the
+bottom), power to the module's 5V and GND pins (5V is after diode D5, ~4.6 V). A reader with a 3.3 V regulator (e.g. AMS1117
+and 74LVC125) goes to 5V, a reader without a regulator to 3V3. GP45 is not suitable (it selects the flash voltage at boot).
+- The card (FAT32) is detected at boot (SPI 10 MHz, falling back to 4 MHz). Without it, measurements go to LittleFS as before.
+- Measurements made without a card are moved onto it at the next boot with a card.
+- On the card the history list (`/m/index.json`) holds the latest 1000 measurements; the files of older ones stay on the card
+  (`m/<id>.jsonl`, readable on a PC). When less than 4 MB is left on the card, the oldest ones on the list are deleted.
+- If a measurement cannot be written (e.g. the card has been pulled out), the web interface and the display report the `save` error.
+- Settings → Device shows whether the card was found and how much space is used.
+- The settings in `/cfg` (current helmet, profiles) are also copied to the card (`cfg/`) every time they are saved. If they
+  are missing from LittleFS (new flash layout), the ESP32 takes them from the card at boot.
 
-### E-pošta
-Gumb **Po e-pošti** pri meritvi: brskalnik naredi izbrane priloge (PDF in CSV meritve, zapisnik maske) in jih z zadevo,
-povzetkom in opombo pošlje na `POST /api/mail` (multipart: `to` = indeksi prejemnikov, `subject`, `text`, datoteke; skupaj
-največ 1,5 MB, v PSRAM). ESP32 jih v ozadju pošlje po SMTP; rezultat pride kot `{"ev":"mail","ok","msg"}`. Pošiljatelj je
-`from` iz nastavitev (npr. `ADF tester <tester@domena>`), besedilo se konča s »Sporočilo je samodejno poslal ADF tester«.
+### E-mail
+The **By e-mail** button of a measurement: the browser makes the selected attachments (measurement PDF and CSV, helmet
+report) and sends them with the subject, summary and note to `POST /api/mail` (multipart: `to` = recipient indices, `subject`,
+`text`, files; at most 1.5 MB in total, held in PSRAM). The ESP32 sends them by SMTP in the background; the result comes as
+`{"ev":"mail","ok","msg"}`. The sender is `from` from the settings (e.g. `ADF tester <tester@domain>`), the text ends with
+"This message was sent automatically by the ADF tester" (»Sporočilo je samodejno poslal ADF tester« in Slovenian).
 
-Nastavitve prebere ob zagonu s kartice SD (korenska mapa), shrani v NVS (imenski prostor `mail`), datoteko prepiše z
-ničlami in izbriše:
+It reads the settings from the SD card (root folder) at boot, stores them in NVS (namespace `mail`), overwrites the file
+with zeros and deletes it:
 
     smtp.txt                                   prejemniki.txt
-    host=smtp.eu.mailgun.org                   ime@podjetje.si
-    port=465                                   Ime Priimek <drugi@podjetje.si>
-    user=<SMTP uporabnik>
-    pass=<SMTP geslo>
-    from=ADF tester <tester@domena>
+    host=smtp.eu.mailgun.org                   name@company.si
+    port=465                                   First Last <other@company.si>
+    user=<SMTP user>
+    pass=<SMTP password>
+    from=ADF tester <tester@domain>
 
-- V `smtp.txt` velja vsaka vrstica posebej (manjkajoče ostanejo); prazna vrednost (`pass=`) jo pobriše. `prejemniki.txt`
-  zamenja ves seznam (največ 10). Vrstice z `#` so komentar. Ime je lahko tudi daljše (`smtp*.txt`, `prejemniki*.txt`,
-  npr. `smtp.txt.txt` iz Windows s skritimi končnicami); kodiranje UTF-8 ali UTF-16. Nastavitve → E-pošta pokaže
-  datoteke .txt, ki so po zagonu ostale na kartici.
-- Vrata 465: TLS od začetka; druga vrata (587, 2525): STARTTLS, brez TLS se tester ne prijavi. Strežnik preveri s
-  korenskimi certifikati v `esp32/src/mail_ca.h` (DigiCert Global Root G2 za Mailgun, DigiCert Global Root CA, ISRG Root X1).
-- `GET /api/mail` vrne strežnik, uporabnika, pošiljatelja, seznam prejemnikov in ali je geslo nastavljeno (gesla ne).
-  Pošiljati se da samo na naslove s seznama. Spletni vmesnik nima prijave in NVS ni šifriran: uporabi ločenega
-  SMTP uporabnika samo za tester, da ga lahko prekličeš.
-- **Nastavitve → E-pošta** pokaže nastavitve in pošlje preizkusno sporočilo izbranemu prejemniku.
+- In `smtp.txt` each line applies on its own (missing ones stay as they are); an empty value (`pass=`) clears it.
+  `prejemniki.txt` ("recipients") replaces the whole list (at most 10). Lines with `#` are comments. The name may also be
+  longer (`smtp*.txt`, `prejemniki*.txt`, e.g. `smtp.txt.txt` from Windows with hidden extensions); encoding UTF-8 or
+  UTF-16. Settings → E-mail shows the .txt files that remained on the card after boot.
+- Port 465: TLS from the start; other ports (587, 2525): STARTTLS, the tester does not log in without TLS. The server is
+  verified against the root certificates in `esp32/src/mail_ca.h` (DigiCert Global Root G2 for Mailgun, DigiCert Global Root CA, ISRG Root X1).
+- `GET /api/mail` returns the server, user, sender, recipient list and whether a password is set (not the password).
+  Mail can only be sent to addresses on the list. The web interface has no login and NVS is not encrypted: use a separate
+  SMTP user just for the tester, so that you can revoke it.
+- **Settings → E-mail** shows the settings and sends a test message to the selected recipient.
 
-### Luč v prostoru
-Tester lahko pred meritvijo prek Home Assistanta ugasne luč v prostoru (`esp32/src/roomlight.cpp`). Velja za vse ukaze,
-ki uporabljajo senzor (`darken`, `open`, `cycle`, `threshold`, `light`, `calibrate`), s spleta, z zaslona, iz
-čarovnika in s tipko START:
+### Room light
+Before a measurement the tester can switch the room light off through Home Assistant (`esp32/src/roomlight.cpp`). This
+applies to all commands that use the sensor (`darken`, `open`, `cycle`, `threshold`, `light`, `calibrate`), from the web,
+the display, the wizard and the START button:
 
-1. ESP32 prebere stanje (`GET /api/states/<entity>`). Če je `on`, pokliče `<domena>/turn_off`, čaka, da Home Assistant
-   javi `off` (največ 4 s), in nato še `wait_ms` (privzeto 1000 ms, luč lahko pojema). Če je že `off`, meri takoj.
-2. Pošlje meritev Picu. V vrstici `meta` meritve je `room_light`: `off` (ugasnil jo je tester), `was_off` (je že bila
-   ugasnjena) ali `error` (Home Assistant ni odgovoril ali luči ni ugasnil; meritev vseeno poteče, zaslon in spletna
-   stran to javita).
-3. Ko je senzor prost (`busy` in READY) in `back_s` sekund (privzeto 5) ni nove meritve, pokliče `<domena>/turn_on`,
-   a samo, če je luč ugasnil sam. Neuspeh ponovi vsakih 10 s, največ 6-krat. Če se ESP32 vmes ponovno zažene (OTA,
-   napaka), to ve iz RTC pomnilnika in luč prižge 15 s po zagonu; po izpadu napajanja ne.
+1. The ESP32 reads the state (`GET /api/states/<entity>`). If it is `on`, it calls `<domain>/turn_off`, waits until Home
+   Assistant reports `off` (at most 4 s) and then another `wait_ms` (default 1000 ms, the light may fade out). If it is
+   already `off`, it measures right away.
+2. It sends the measurement to the Pico. The `meta` line of the measurement has `room_light`: `off` (switched off by the
+   tester), `was_off` (it was already off) or `error` (Home Assistant did not answer or did not switch the light off; the
+   measurement runs anyway, and the display and the web page report it).
+3. When the sensor is free (not `busy`, READY) and there has been no new measurement for `back_s` seconds (default 5), it
+   calls `<domain>/turn_on`, but only if it switched the light off itself. A failure is retried every 10 s, at most 6 times.
+   If the ESP32 restarts in the meantime (OTA, error), it knows this from RTC memory and switches the light on 15 s after
+   boot; after a power loss it does not.
 
-Domena je del imena entitete pred piko (`light`, `switch`, ...). Naslov in žeton (Home Assistant: Profil → Varnost →
-Dolgotrajni žetoni za dostop) vpišeš na spletu v **Nastavitve → Luč v prostoru**. ESP32 ju shrani v NVS (imenski prostor
-`ha`), žetona pa spletni strani nikoli ne vrne; prazno polje za žeton pusti shranjenega. Stran gre prek HTTP, zato žeton
-vpisuj samo v domačem omrežju. Namesto tega ju lahko zapišeš na kartico SD; ESP32 datoteko ob zagonu prebere, prepiše z
-ničlami in izbriše, kot pri e-pošti:
+The domain is the part of the entity name before the dot (`light`, `switch`, ...). Enter the address and the token (Home
+Assistant: Profile → Security → Long-lived access tokens) on the web page under **Settings → Room light**. The ESP32 stores
+them in NVS (namespace `ha`) and never returns the token to the web page; an empty token field keeps the stored one. The
+page uses HTTP, so enter the token only on your home network. Instead, you can write them to the SD card; the ESP32 reads
+the file at boot, overwrites it with zeros and deletes it, as with e-mail:
 
     ha.txt
     url=http://192.168.3.10:8123
-    token=<dolgotrajni žeton>
+    token=<long-lived token>
     entity=light.luc_delavnica
 
-`url` brez `http://` dobi `http://`; `https://` preveri s korenskimi certifikati iz `mail_ca.h` (Let's Encrypt, DigiCert)
-in s certifikatom CA, ki ga naložiš na spletu (**Certifikat CA**: datoteka PEM ali DER, samo certifikat; NVS ključ `ca`).
-To potrebuješ, če ima Home Assistant certifikat lastnega CA; naslov se mora ujemati s certifikatom (ime ali IP v SAN). Na spletu so še vklop, entiteta, `wait_ms`, `back_s` in **Preveri
-povezavo** (samo prebere stanje luči). `GET /api/roomlight` vrne nastavitve, ali je žeton nastavljen (žetona ne), `off`
-(luč je ugasnil tester), `waiting`, zadnjo napako in rezultat preverjanja; `POST /api/roomlight`
-`{"en","url","token","entity","wait_ms","back_s"}` shrani (brez `token` ali s praznim ostane shranjeni; napačen naslov
-ali žeton vrne 400 `{"error":"url"}` / `{"error":"token"}`), `{"ca":"<PEM>"}` nastavi certifikat CA (`""` ga odstrani;
-zasebni ključ vrne 400 `{"error":"key"}`, neveljaven certifikat `{"error":"ca"}`), `{"check":true}` preveri.
+A `url` without `http://` gets `http://`; `https://` is verified against the root certificates from `mail_ca.h` (Let's
+Encrypt, DigiCert) and the CA certificate you upload on the web page (**CA certificate**: PEM or DER file, certificate only;
+NVS key `ca`). You need this if Home Assistant has a certificate from your own CA; the address must match the certificate (name or IP in the SAN). The web page also has the enable switch, the entity, `wait_ms`, `back_s` and **Check the
+connection** (only reads the state of the light). `GET /api/roomlight` returns the settings, whether a token is set (not the
+token), `off` (the tester switched the light off), `waiting`, the last error and the result of the check; `POST /api/roomlight`
+`{"en","url","token","entity","wait_ms","back_s"}` saves (without `token` or with an empty one the stored token stays; a
+wrong address or token returns 400 `{"error":"url"}` / `{"error":"token"}`), `{"ca":"<PEM>"}` sets the CA certificate (`""`
+removes it; a private key returns 400 `{"error":"key"}`, an invalid certificate `{"error":"ca"}`), `{"check":true}` checks.
 
-**Tipka START**: ko je funkcija vklopljena, ESP32 Picu pošlje `{"cmd":"btn_ext","on":true}` (ob vsakem zagonu Pica in
-spremembi nastavitve, nikoli med meritvijo). Pico ob tipki potem ne meri sam, ampak javi
-`{"ev":"button","act":"darken","ext":true}`; ESP32 odgovori `{"cmd":"button_ack"}` in meritev zažene, ko je temno. Če
-potrdila ni v 1 s po sprostitvi tipke (star ali zataknjen ESP32), Pico izmeri sam kot prej.
+**START button**: when the feature is enabled, the ESP32 sends the Pico `{"cmd":"btn_ext","on":true}` (at every Pico start
+and settings change, never during a measurement). On a button press the Pico then does not measure by itself but reports
+`{"ev":"button","act":"darken","ext":true}`; the ESP32 answers `{"cmd":"button_ack"}` and starts the measurement once it is
+dark. If the acknowledgement does not come within 1 s of the button being released (old or hung ESP32), the Pico measures
+by itself as before.
 
-## Protokol Pico ↔ ESP32
+## Pico ↔ ESP32 protocol
 
-UART 921600 baud, 8N1. Vsako sporočilo je ena vrstica JSON, zaključena z `\n`.
-Isti ukazi delujejo tudi na USB serijskem portu Pica (115200), kar olajša preizkušanje s terminalom.
+UART 921600 baud, 8N1. Each message is one line of JSON terminated by `\n`.
+The same commands also work on the Pico's USB serial port (115200), which makes testing with a terminal easier.
 
-### Ukazi (ESP32 → Pico)
+### Commands (ESP32 → Pico)
 
-| Ukaz | Polja | Odgovor |
+| Command | Fields | Response |
 |---|---|---|
 | `ping` | – | `{"ev":"pong","fw":"..."}` |
-| `status` | – | `{"ev":"status",...}` stanje, NTC, kalibracija, nastavitve |
-| `config` | glej nastavitve spodaj, poljubna podmnožica | `{"ev":"config","cfg":{...}}`, shrani v flash |
-| `light` | – | `{"ev":"light","i_na":...,"gain":"hi"/"lo","code":...}` hitra meritev svetlobe |
-| `calibrate` | – | referenca brez maske: `{"ev":"calibrated","iopen_na":...}` |
-| `darken` | – | meritev zatemnitve (tudi tipka START) |
-| `open` | – | meritev odpiranja |
-| `cycle` | – | zatemnitev in odpiranje v vsaki ponovitvi (glej spodaj) |
-| `threshold` | – | iskanje praga občutljivosti |
-| `abort` | – | prekine meritev |
-| `live` | `wled` (bool), `gain` (`"auto"`/`"hi"`/`"lo"`), `flash` (true = en IR blisk), `stop` (true) | živi pogled senzorja: `{"ev":"live",...}` vsakih 50 ms, glej spodaj |
-| `bootsel` | – | Pico se ponovno zažene v USB nalagalnik |
-| `btn_ext` | `on` (bool) | tipko START prevzame ESP32 (luč v prostoru), ne shrani se; brez odgovora |
-| `button_ack` | – | ESP32 bo meritev s tipke zagnal sam; brez odgovora |
+| `status` | – | `{"ev":"status",...}` state, NTC, calibration, settings |
+| `config` | see settings below, any subset | `{"ev":"config","cfg":{...}}`, saved to flash |
+| `light` | – | `{"ev":"light","i_na":...,"gain":"hi"/"lo","code":...}` quick light measurement |
+| `calibrate` | – | reference without a helmet: `{"ev":"calibrated","iopen_na":...}` |
+| `darken` | – | darkening measurement (also the START button) |
+| `open` | – | opening measurement |
+| `cycle` | – | darkening and opening in every repetition (see below) |
+| `threshold` | – | sensitivity threshold search |
+| `abort` | – | aborts the measurement |
+| `live` | `wled` (bool), `gain` (`"auto"`/`"hi"`/`"lo"`), `flash` (true = one IR flash), `stop` (true) | live sensor view: `{"ev":"live",...}` every 50 ms, see below |
+| `bootsel` | – | the Pico restarts into the USB bootloader |
+| `btn_ext` | `on` (bool) | the ESP32 takes over the START button (room light), not saved; no response |
+| `button_ack` | – | the ESP32 will start the measurement from the button itself; no response |
 
-### Nastavitve (`config`)
+### Settings (`config`)
 
-| Polje | Privzeto | Pomen |
+| Field | Default | Meaning |
 |---|---|---|
-| `ir_ma` | 150 | tok IR LED med bliskom (0–300 mA) |
-| `mod_hz` | 1000 | frekvenca utripanja IR (0 = trajno; trajno je strojno omejeno na ~15 ms) |
-| `mod_duty` | 50 | razmerje vklopa pri utripanju v % |
-| `reps` | 1 | število ponovitev meritve zatemnitve (1–16) |
-| `ets` | true | ponovitve z zamikom prožilca (0,5 µs ločljivost pri 8 ponovitvah) |
-| `cap_ms` | 120 | dolžina zajema zatemnitve (do 120 ms) |
-| `rf_sw_ms` | 20 | preklop na Rf 27 kΩ po tem času (le, če se začne na 2,7 kΩ; 0 = brez preklopa) |
-| `gain` | `"auto"` | `"auto"`, `"hi"` (27 kΩ), `"lo"` (2,7 kΩ) |
-| `hold_ms` | 300 | čas zatemnitve pred izklopom IR pri meritvi odpiranja |
-| `open_ms` | 1200 | dolžina zajema odpiranja |
-| `settle_ms` | 1500 | čakanje po vklopu bele LED pred meritvijo svetlega stanja (0–5000 ms, vse meritve). Hipni vklop LED lahko sproži masko; ker LED sveti enakomerno, se maska odpre po svoji zakasnitvi (0,1–1 s). |
-| `btn` | `"darken"` | kaj sproži tipka START |
+| `ir_ma` | 150 | IR LED current during the flash (0–300 mA) |
+| `mod_hz` | 1000 | IR modulation frequency (0 = steady; steady is limited in hardware to ~15 ms) |
+| `mod_duty` | 50 | duty cycle of the modulation in % |
+| `reps` | 1 | number of repetitions of the darkening measurement (1–16) |
+| `ets` | true | repetitions with a shifted trigger (0.5 µs resolution with 8 repetitions) |
+| `cap_ms` | 120 | length of the darkening capture (up to 120 ms) |
+| `rf_sw_ms` | 20 | switch to Rf 27 kΩ after this time (only if it starts at 2.7 kΩ; 0 = no switch) |
+| `gain` | `"auto"` | `"auto"`, `"hi"` (27 kΩ), `"lo"` (2.7 kΩ) |
+| `hold_ms` | 300 | time dark before the IR goes off in the opening measurement |
+| `open_ms` | 1200 | length of the opening capture |
+| `settle_ms` | 1500 | wait after the white LED turns on before measuring the light state (0–5000 ms, all measurements). The LED switching on instantly can trigger the helmet; since the LED then shines steadily, the helmet opens after its delay (0.1–1 s). |
+| `btn` | `"darken"` | what the START button runs |
 
-### Dogodki (Pico → ESP32)
+### Events (Pico → ESP32)
 
 - `{"ev":"busy","what":"darken"}`, `{"ev":"progress","run":2,"of":8}`, `{"ev":"done"}`
-- `{"ev":"curve","run":0,"seq":0,"last":false,"t":[...],"r":[...],"c":"LLHH..."}`: točke krivulje,
-  `t` v desetinkah µs od proženja, `r` relativni fototok (svetlo stanje = 1), `c` kanal (L = SIG_LO, H = SIG_HI).
-- `{"ev":"result","type":"darken","runs":[{...}],"stats":{...}}`: meritve, glej spodaj.
-- Skupna meritev (`cycle`) pošlje za vsako ponovitev krivuljo zatemnitve (kot `darken`) in krivuljo odpiranja z
-  `"part":"open"` (`t` od izklopa IR, 300 točk). V rezultatu (`"type":"cycle"`) ima vsaka ponovitev polja zatemnitve,
-  `t_open_start`, `t_open50`, `t_open90`, `hold_ms` (dejanski čas od vklopa do izklopa IR) in `r_hold_max` (največji r,
-  povprečen čez 1 ms, ko IR drži masko temno). `stats` ima še `t_open*`, `hold_ms` in `n_opened`. Napaki `hold_open`
-  (r_hold_max > 0,3: maska se je med držanjem odprla) in `no_open_some` (ni dosegla 90 % v `open_ms`).
-- `{"ev":"error","code":"...","msg":"..."}`: sporočilo je v slovenščini in gre lahko neposredno na zaslon.
-- `{"ev":"button","act":"darken"}`: pritisnjena tipka START (Pico sam začne meritev `btn`; z `btn_ext` doda
-  `"ext":true` in počaka na ESP32, glej Luč v prostoru). Tipka velja šele, ko je bil START po zagonu
-  Pica vsaj 0,5 s sproščen. Pri počasnem vklopu napajanja Pico namreč teče prej, kot ima ESP32 svojih 3,3 V, in zaščitna
-  dioda nenapajanega GP10 prek R20 vleče START na 0. Prej je to ob vsakem vklopu sprožilo meritev.
+- `{"ev":"curve","run":0,"seq":0,"last":false,"t":[...],"r":[...],"c":"LLHH..."}`: curve points,
+  `t` in tenths of a µs from the trigger, `r` relative photocurrent (light state = 1), `c` channel (L = SIG_LO, H = SIG_HI).
+- `{"ev":"result","type":"darken","runs":[{...}],"stats":{...}}`: measurements, see below.
+- The combined measurement (`cycle`) sends, for each repetition, the darkening curve (as `darken`) and the opening curve
+  with `"part":"open"` (`t` from IR off, 300 points). In the result (`"type":"cycle"`) each repetition has the darkening
+  fields, `t_open_start`, `t_open50`, `t_open90`, `hold_ms` (actual time from IR on to IR off) and `r_hold_max` (highest r,
+  averaged over 1 ms, while the IR holds the helmet dark). `stats` additionally has `t_open*`, `hold_ms` and `n_opened`.
+  Errors `hold_open` (r_hold_max > 0.3: the helmet opened while held dark) and `no_open_some` (it did not reach 90 % within `open_ms`).
+- `{"ev":"error","code":"...","msg":"..."}`: the message is in Slovenian and can go straight to the display.
+- `{"ev":"button","act":"darken"}`: START button pressed (the Pico starts the `btn` measurement itself; with `btn_ext` it
+  adds `"ext":true` and waits for the ESP32, see Room light). The button counts only once START has been released for at
+  least 0.5 s after the Pico started. With a slowly rising supply the Pico runs before the ESP32 has its 3.3 V, and the
+  protection diode of the unpowered GP10 pulls START to 0 through R20. Previously this started a measurement at every power-up.
 - `{"ev":"live","ms":...,"lo":...,"hi":...,"vb":...,"range":"27k","i_na":...,"sat":false,"wled":true,"flash":true}`:
-  živi pogled. `lo`/`hi` sta kodi ADC (povprečje čez 10 ms, ena perioda utripanja luči), `vb` je VBIAS v kodah,
-  ocenjen iz obeh kanalov (SIG_HI = VB + 101 × (SIG_LO − VB)). `i_na` je fototok brez ničle, zato vsebuje svetlobo okolice.
-  `flash` je v prvem poročilu po IR blisku.
-- `{"ev":"live_end","why":"stop"}`: živi pogled se je končal. `why` je `stop`, `timeout` (60 s brez ukaza `live`),
-  `measure` ali ime ukaza, ki ga je prekinil. Ob koncu sta bela LED in IR ugasnjena.
+  live view. `lo`/`hi` are ADC codes (averaged over 10 ms, one period of lamp flicker), `vb` is VBIAS in codes,
+  estimated from both channels (SIG_HI = VB + 101 × (SIG_LO − VB)). `i_na` is the photocurrent with no zero subtracted, so
+  it includes ambient light. `flash` is in the first report after an IR flash.
+- `{"ev":"live_end","why":"stop"}`: the live view has ended. `why` is `stop`, `timeout` (60 s without a `live` command),
+  `measure` or the name of the command that interrupted it. At the end the white LED and the IR are off.
 
-Živi pogled ni meritev: ESP32 ga ne shranjuje, ukazi `status`, `ping` in `config` med njim delujejo naprej,
-vsak drug ukaz ali tipka START pa ga najprej ustavi. Spletna stran ukaz `live` ponovi vsakih 20 s; IR blisk traja
-20 ms s tokom in utripanjem iz nastavitev, kar je manj kot ena meritev.
+The live view is not a measurement: the ESP32 does not store it, the `status`, `ping` and `config` commands keep working
+during it, and any other command or the START button stops it first. The web page repeats the `live` command every 20 s;
+an IR flash lasts 20 ms with the current and modulation from the settings, which is less than one measurement.
 
-## Definicije meritev
+## Measurement definitions
 
-Vsi časi so od trenutka vklopa IR (t = 0). `r(t)` = fototok / fototok svetlega stanja.
+All times are from the moment the IR switches on (t = 0). `r(t)` = photocurrent / light-state photocurrent.
 
-| Polje | Pomen |
+| Field | Meaning |
 |---|---|
-| `t_start` | začetek zatemnitve: r pade pod 0,9 |
-| `t10` | r pade pod 0,1 |
-| `t3x` | r pade na 3 × temno stanje (konec preklopa po EN 379) |
-| `ts` | preklopni čas po EN 379: ∫ r(t) dt od 0 do `t3x` |
-| `r_dark` | temno stanje (povprečje zadnje četrtine zajema; pri utripajočem IR samo faze brez IR, 30 µs po vsakem robu izpuščenih) |
-| `ir_add` | IR svetloba, ki mimo maske pride do senzorja, relativno na svetlo stanje: v zadnji četrtini razlika med fazama z IR in brez (pri trajnem IR: temno stanje od 2 ms do strojnega izklopa minus rep). Analiza in krivulja jo odštejeta povsod, kjer IR sveti. |
-| `d_od` | sprememba optične gostote = log10(1 / r_dark); ΔDIN = 7/3 × `d_od` |
-| `din_l`, `din_d` | absolutna stopnja svetlega in temnega stanja (Pico le po kalibraciji brez maske; ESP32 ju pri vpisanem svetlem stanju zamenja, glej Maska in profili) |
-| `t_open_start`, `t_open50`, `t_open90` | meritev odpiranja: r preseže 3 × temno, 0,5 in 0,9 (od izklopa IR) |
-| `thr_ma` | najmanjši tok IR, pri katerem maska še zatemni |
+| `t_start` | start of darkening: r falls below 0.9 |
+| `t10` | r falls below 0.1 |
+| `t3x` | r falls to 3 × the dark state (end of the switch per EN 379) |
+| `ts` | switching time per EN 379: ∫ r(t) dt from 0 to `t3x` |
+| `r_dark` | dark state (mean of the last quarter of the capture; with modulated IR only the phases without IR, skipping 30 µs after each edge) |
+| `ir_add` | IR light that gets past the helmet to the sensor, relative to the light state: in the last quarter, the difference between the phases with and without IR (with steady IR: the dark state from 2 ms to the hardware cut-off minus the tail). The analysis and the curve subtract it wherever the IR is on. |
+| `d_od` | change in optical density = log10(1 / r_dark); ΔDIN = 7/3 × `d_od` |
+| `din_l`, `din_d` | absolute shade number of the light and dark state (the Pico only after a calibration without a helmet; the ESP32 replaces them when a light state is entered, see Helmet and profiles) |
+| `t_open_start`, `t_open50`, `t_open90` | opening measurement: r exceeds 3 × dark, 0.5 and 0.9 (from IR off) |
+| `thr_ma` | lowest IR current at which the helmet still darkens |
 
-Prehodi se iščejo šele po vklopu IR. Če temno stanje ni pod 0,3 (maska ni zatemnila), ponovitev nima časov (`null`) in
-ne šteje v `d_od`. `n_dark` v rezultatu pove, v koliko ponovitvah je maska zatemnila. Če ni nobene, pride napaka `no_dark`,
-če ne v vseh, `no_dark_some`.
+Transitions are searched for only after the IR switches on. If the dark state is not below 0.3 (the helmet did not
+darken), the repetition has no times (`null`) and does not count towards `d_od`. `n_dark` in the result says in how many
+repetitions the helmet darkened. If in none, the `no_dark` error follows; if not in all, `no_dark_some`.
 
-Pico pred vsako meritvijo izmeri ničlo (bela LED ugasnjena), nato svetlo stanje in izbere obseg TIA.
-Razmerje SIG_HI/SIG_LO (nominalno 101) in razmerje obsegov (nominalno 10) izmeri sproti iz podatkov,
-zato toleranca uporov ne vpliva na rezultat.
+Before every measurement the Pico measures the zero (white LED off), then the light state, and selects the TIA range.
+It measures the SIG_HI/SIG_LO ratio (nominally 101) and the range ratio (nominally 10) from the data each time,
+so resistor tolerance does not affect the result.
 
 ## Nextion (NX4832K035, 480 × 320)
 
-Hibrid: strani in gumbe narišeš v Nextion Editorju po tem opisu, graf riše ESP32 z ukazi `fill`, `line` in `xstr`.
-Grafika (ozadja, tabela komponent, paleta), brief za Claude Design in postopek v Editorju: [`nextion/CLAUDE_DESIGN.md`](nextion/CLAUDE_DESIGN.md).
-Pri vseh gumbih vklopi **Send Component ID** ob dogodku *Touch Release*. ESP32 komponente prepozna po
-številki strani in ID-ju, zato naj bodo ID-ji točno takšni.
+Hybrid: you draw the pages and buttons in Nextion Editor following this description; the ESP32 draws the chart with the `fill`, `line` and `xstr` commands.
+Graphics (backgrounds, component table, palette), the brief for Claude Design and the procedure in the Editor: [`nextion/CLAUDE_DESIGN.md`](nextion/CLAUDE_DESIGN.md).
+On all buttons enable **Send Component ID** for the *Touch Release* event. The ESP32 recognises components by page number
+and ID, so the IDs must be exactly as given.
 
-**Osvetlitev in spanje** (spletni vmesnik, Nastavitve → Zaslon): ESP32 ju hrani v NVS (`ui`: `dim`, `sleep`) in zaslonu
-pošlje `dim=…`, `thsp=…` (sekunde brez dotika, 0 = nikoli) in `thup=1` ob zagonu, po nalaganju .tft in ko se zaslon sam
-ponovno zažene (sporočilo 0x88). Zaslon zaspi sam in javi 0x86; ob dotiku se zbudi in naj bi javil 0x87, a ta na
-NX4832K035 ne pride zanesljivo, zato ESP32 med spanjem vsako sekundo vpraša `get sleep` (serijski promet zaslona ne
-zbudi, `usup` ostane 0) in za zbujanje šteje šele spremembo (1 ali brez odgovora, nato 0) ali katerikoli dotik. GET
-`/api/display` vrne v `rx` zadnjih 24 tovrstnih sporočil zaslona (86, 87, 88, p1/p0/p- odgovori na `get sleep`,
-t<stran>.<id>.<dogodek>, ?<hex> neznano), ponovitve s števcem `x<n>`. Dotika, ki zbudi zaslon, zaslon sam ne pošlje kot pritisk (za vsak primer ga ESP32 po 0x87
-800 ms prezre); glavno stran nato nariše znova. Tipka START na testerju zaslon zbudi z `sleep=0`, meritev, začeta s
-spleta, pa ne.
+**Brightness and sleep** (web interface, Settings → Display): the ESP32 keeps them in NVS (`ui`: `dim`, `sleep`) and sends
+the display `dim=…`, `thsp=…` (seconds without a touch, 0 = never) and `thup=1` at boot, after a .tft upload and when the
+display restarts by itself (message 0x88). The display goes to sleep by itself and reports 0x86; a touch wakes it and it
+should report 0x87, but on the NX4832K035 this does not arrive reliably, so during sleep the ESP32 asks `get sleep` every
+second (serial traffic does not wake the display, `usup` stays 0) and counts as waking only a change (1 or no answer, then
+0) or any touch. GET `/api/display` returns in `rx` the last 24 such messages from the display (86, 87, 88, 68 = touch while asleep, p1/p0/p- answers
+to `get sleep`, t<page>.<id>.<event>, ?<hex> unknown), repeats with a counter `x<n>`. The display itself does not send the touch that wakes it as a press (just in case, the ESP32 ignores
+touches for 800 ms after 0x87); the main page is then redrawn. The START button on the tester wakes the display with
+`sleep=0`, a measurement started from the web does not.
 
-### Stran 0 `main`
+**Display language** (web interface, Settings → Display → Display language): English (default) or Slovenian, kept in NVS
+(`ui`: `lang`, 1 = English). The ESP32 sends `main.vLang.val=1|0` with the other display settings and on a change, then
+opens the current page again: the page pictures switch in the HMI (`nextion/komponente.md`, "Display language"), the texts
+the ESP32 writes follow the same setting. The web interface and the documents (PDF, CSV) are in English unless Slovenian is
+chosen in the browser.
 
-| Komponenta | Tip | ID | Pomen |
+### Page 0 `main`
+
+| Component | Type | ID | Meaning |
 |---|---|---|---|
-| `tStat` | Text | 1 | stanje (npr. „Pripravljen“, „Merim 3/8“, napaka) |
+| `tStat` | Text | 1 | status (e.g. ready ("Pripravljen"), measuring 3/8 ("Merim 3/8"), an error) |
 | `tTs` | Text | 2 | t_s (EN 379) |
-| `t3x` | Text | 3 | čas do 3 × temno |
-| `tDin` | Text | 4 | DIN svetlo → temno |
-| `tTemp` | Text | 5 | temperatura kasete / okolice |
-| `bMeasure` | Button | 6 | začni meritev (izbrani način) |
-| `bMode` | Button | 7 | preklopi način: Zatemnitev / Odpiranje / Prag / Senzor v živo |
-| `bSet` | Button | 8 | na stran `settings` |
-| `tMode` | Text | 9 | ime izbranega načina |
-| `bHist` | Button | 10 | na stran `history` |
-| `pWifi`, `pPico` | Picture | 11, 12 | stanje WiFi in Pica (ESP32 menja sliko) |
-| `pVerdict` | Picture | 13 | ocena t_s glede na mejo (skrita, ko ocene ni) |
-| `hGraph` | Hotspot | 14 | dotik grafa: prehod / cel zajem |
-| `bWiz` | Button | 15 | »Nova«: čarovnik za novo masko (glej Čarovnik) |
+| `t3x` | Text | 3 | time to 3 × dark |
+| `tDin` | Text | 4 | DIN light → dark |
+| `tTemp` | Text | 5 | cassette / ambient temperature |
+| `bMeasure` | Button | 6 | start a measurement (selected mode) |
+| `bMode` | Button | 7 | switch mode: Darkening / Opening / Threshold / Live sensor ("Zatemnitev" / "Odpiranje" / "Prag" / "Senzor v živo") |
+| `bSet` | Button | 8 | to the `settings` page |
+| `tMode` | Text | 9 | name of the selected mode |
+| `bHist` | Button | 10 | to the `history` page |
+| `pWifi`, `pPico` | Picture | 11, 12 | WiFi and Pico status (the ESP32 swaps the picture) |
+| `pVerdict` | Picture | 13 | t_s verdict against the limit (hidden when there is no verdict) |
+| `hGraph` | Hotspot | 14 | touching the chart: transition / full capture |
+| `bWiz` | Button | 15 | New ("Nova"): wizard for a new helmet (see Wizard) |
 
-Območje grafa: x 0–479, y 120–319 (pusti prazno, ozadje črno).
+Chart area: x 0–479, y 120–319 (leave it empty, black background).
 
-### Stran 1 `settings`
+### Page 1 `settings`
 
-| Komponenta | Tip | ID | Pomen |
+| Component | Type | ID | Meaning |
 |---|---|---|---|
-| `nIr` | Number | 1 | tok IR v mA |
-| `nHz` | Number | 2 | frekvenca utripanja v Hz (0 = trajno) |
-| `nDuty` | Number | 3 | razmerje vklopa v % |
-| `nReps` | Number | 4 | število ponovitev |
-| `cEts` | Dual-state button | 5 | zamik prožilca |
-| `bSave` | Button | 6 | shrani in nazaj |
-| `bCal` | Button | 7 | kalibracija brez maske |
-| `tWifi` | Text | 8 | vrstica WiFi (omrežje in IP); dotik odpre stran `wifi` |
-| `bBack` | Button | 9 | nazaj brez shranjevanja |
-| `nLim` | Number | 10 | meja t_s v µs za oceno, 0 = brez ocene |
+| `nIr` | Number | 1 | IR current in mA |
+| `nHz` | Number | 2 | modulation frequency in Hz (0 = steady) |
+| `nDuty` | Number | 3 | duty cycle in % |
+| `nReps` | Number | 4 | number of repetitions |
+| `cEts` | Dual-state button | 5 | trigger shift |
+| `bSave` | Button | 6 | save and go back |
+| `bCal` | Button | 7 | calibration without a helmet |
+| `tWifi` | Text | 8 | WiFi line (network and IP); touching it opens the `wifi` page |
+| `bBack` | Button | 9 | back without saving |
+| `nLim` | Number | 10 | t_s limit in µs for the verdict, 0 = no verdict |
 
-Številke in `cEts`, `tWifi` imajo `vscope = global`, ker se stran ob vrnitvi s tipkovnice naloži znova.
+The numbers and `cEts`, `tWifi` have `vscope = global`, because the page is reloaded on return from the keypad.
 
-### Stran 2 `numpad`
+### Page 2 `numpad`
 
-Numerična tipkovnica s skripto v Nextionu (`komponente.md`): dotik številke na `settings` jo odpre z imenom,
-območjem in trenutno vrednostjo, *Potrdi* omeji vrednost na območje in jo vpiše nazaj. ESP32 pri tem ne sodeluje.
+Numeric keypad scripted in the Nextion (`komponente.md`): touching a number on `settings` opens it with the name,
+range and current value; *Confirm* (*Potrdi*) clamps the value to the range and writes it back. The ESP32 is not involved.
 
-### Stran 3 `wifi`
+### Page 3 `wifi`
 
-| Komponenta | Tip | ID | Pomen |
+| Component | Type | ID | Meaning |
 |---|---|---|---|
-| `bBack` | Button | 1 | nazaj na `settings` (vrednosti ostanejo) |
-| `cAp` | Dual-state button | 2 | dostopna točka ADF-Tester poleg domačega omrežja |
-| `wSsid`, `wMode`, `wIp`, `wHost` | Text | 3–6 | domače omrežje, stanje, naslov, ime naprave |
-| `wHint` | Text | 7 | navodilo |
-| `qJoin` | QRcode | 8 | priklop telefona na dostopno točko |
-| `qWeb` | QRcode | 9 | naslov spletnega vmesnika |
-| `tJoinOff` | Text | 10 | namesto `qJoin`, ko je dostopna točka izklopljena |
+| `bBack` | Button | 1 | back to `settings` (the values are kept) |
+| `cAp` | Dual-state button | 2 | ADF-Tester access point alongside the home network |
+| `wSsid`, `wMode`, `wIp`, `wHost` | Text | 3–6 | home network, status, address, device name |
+| `wHint` | Text | 7 | instructions |
+| `qJoin` | QRcode | 8 | connecting a phone to the access point |
+| `qWeb` | QRcode | 9 | web interface address |
+| `tJoinOff` | Text | 10 | instead of `qJoin` when the access point is off |
 
-### Stran 4 `history`
+### Page 4 `history`
 
-| Komponenta | Tip | ID | Pomen |
+| Component | Type | ID | Meaning |
 |---|---|---|---|
-| `bBack` | Button | 1 | nazaj na `main` |
-| `hA0` … `hA4` | Text | 2, 4, 6, 8, 10 | čas in način meritve |
-| `hB0` … `hB4` | Text | 3, 5, 7, 9, 11 | glavni rezultat; dotik vrstice jo pokaže na `main` |
+| `bBack` | Button | 1 | back to `main` |
+| `hA0` … `hA4` | Text | 2, 4, 6, 8, 10 | time and mode of the measurement |
+| `hB0` … `hB4` | Text | 3, 5, 7, 9, 11 | main result; touching a row shows it on `main` |
 
-### Pisave in komunikacija
+### Fonts and communication
 
-- **Pisava 0**: 24 px, za rezultat in številke. **Pisava 1**: 16 px, za besedila in oznake grafa.
-  **Pisava 2**: 16 px Inter Regular, za temperaturo in namige (Font Generator ne zna manj kot 16 px). **Pisava 3**: 40 px, samo števke na tipkovnici.
-  Vse iz pisave Inter Medium, razen pisave 2 (SIL OFL 1.1; sistemske pisave so lastniške). Koordinate in barve: [`nextion/komponente.md`](nextion/komponente.md).
-- Pisave 0–2 ustvari v Font Generatorju s kodiranjem **utf-8** (ESP32 pošilja besedila v UTF-8), pisavo 3 z ascii.
-  Tudi kodiranje projekta (*Device → Display → Character Encoding*) mora biti utf-8.
-- Pisave utf-8 morajo vsebovati vse znake ASCII 32–126 in še `° ± µ · × č š ž Č Š Ž Δ – → ≤`.
-- Komunikacija: 115200 baud (`bauds=115200` v Program.s).
-- `Send Component ID` vklopi samo za *Touch Release*; ESP32 upošteva le spust.
+- **Font 0**: 24 px, for the result and numbers. **Font 1**: 16 px, for texts and chart labels.
+  **Font 2**: 16 px Inter Regular, for the temperature and hints (Font Generator cannot go below 16 px). **Font 3**: 40 px, keypad digits only.
+  All from Inter Medium, except font 2 (SIL OFL 1.1; the system fonts are proprietary). Coordinates and colours: [`nextion/komponente.md`](nextion/komponente.md).
+- Create fonts 0–2 in Font Generator with **utf-8** encoding (the ESP32 sends texts in UTF-8), font 3 with ascii.
+  The project encoding (*Device → Display → Character Encoding*) must also be utf-8.
+- The utf-8 fonts must contain all ASCII characters 32–126 plus `° ± µ · × č š ž Č Š Ž Δ – → ≤`.
+- Communication: 115200 baud (`bauds=115200` in Program.s).
+- Enable `Send Component ID` only for *Touch Release*; the ESP32 acts only on the release.
 
-### Uporaba
+### Usage
 
-- **`bMode`** zamenja način in ga nastavi tudi tipki START: tipka na ohišju sproži isti način kot gumb na zaslonu.
-  Četrti način je **Senzor v živo** (ni meritev, tipka START ostane na zadnjem merilnem načinu): `bMeasure` ga zažene
-  z belo LED, vsak nadaljnji pritisk sproži IR blisk; dotik grafa prižge / ugasne belo LED; menjava načina ali strani ga ustavi.
-  `tTs` kaže fototok, `t3x` kodi ADC in obseg, `tDin` prepustnost in DIN glede na kalibracijo (ali stanje bele LED).
-  Graf ima stalno log. skalo 1 nA–1 mA in teče kot osciloskop (1 piksel na poročilo, ~21 s na zaslon).
-- **`bSet`** odpre nastavitve. ESP32 izpolni številke iz trenutne konfiguracije Pica.
-- **`bSave`** prebere številke (`get nIr.val` …) in jih pošlje Picu; mejo t_s (`nLim`) shrani ESP32.
-- **`bMask`** (nastavitve) odpre stran **`mask`**: profil maske (puščici), znano svetlo stanje in stopnjo, nastavljeno
-  na maski med preizkusom (gumba − / +), »Brez maske«. Isti podatki kot v spletnem vmesniku, ki se ob spremembi osveži.
-- **Ocena**: pri zatemnitvi z mejo t_s (iz profila maske ali `nLim`) ali z nastavljeno stopnjo maske se ob t_s pokaže
-  zelena ali rdeča oznaka, v `tStat` pa razlog („Ustreza: t_s ≤ … µs“, „Ne ustreza: DIN 8,3 ni 9 ± 0,5“ …).
-  `tDin` kaže `DIN 2,0* → 8,9 (nast. 9)`; zvezdica pomeni vpisano svetlo stanje (profil maske), ne kalibracije.
-- **Dotik grafa** zamenja pogled med prehodom in celim zajemom (oznaka zgoraj desno v grafu).
-- **`bHist`** pokaže zadnjih 5 meritev; dotik vrstice jo naloži z diska in pokaže z grafom.
-  ESP32 hrani meritve na kartici microSD ali, brez nje, v notranjem LittleFS (~1 MB: okoli 11 zatemnitev s 16
-  ponovitvami po ~80 KB, skupna meritev ~180 KB); najstarejše se brišejo same. Celotna zgodovina je v spletnem vmesniku.
-- **Ikoni stanja**: WiFi (povezan / dostopna točka / brez) in Pico (odziva se / ne odziva se).
-- **`tWifi`** pokaže omrežje in naslov; dotik odpre stran `wifi`.
-- Stran **`wifi`** pokaže domače omrežje, stanje, naslov in QR za spletni vmesnik. S stikalom `cAp` vklopiš dostopno točko
-  `ADF-Tester` (geslo `adf-tester`) poleg domačega omrežja; takrat je prikazan še QR za priklop telefona.
-  Brez domačega omrežja ostane dostopna točka vedno vklopljena; izklop med rezervnim načinom ponovno poskusi domače omrežje.
-  Novo domače omrežje nastaviš v spletnem vmesniku.
+- **`bMode`** changes the mode and also sets it for the START button: the button on the enclosure runs the same mode as the
+  button on the display. The fourth mode is **Live sensor** ("Senzor v živo"; not a measurement, the START button stays on
+  the last measuring mode): `bMeasure` starts it with the white LED, each further press fires an IR flash; touching the chart
+  turns the white LED on / off; changing the mode or page stops it.
+  `tTs` shows the photocurrent, `t3x` the ADC codes and range, `tDin` the transmittance and DIN relative to the calibration (or the white LED state).
+  The chart has a fixed log scale 1 nA–1 mA and scrolls like an oscilloscope (1 pixel per report, ~21 s per screen).
+- **`bSet`** opens the settings. The ESP32 fills in the numbers from the Pico's current configuration.
+- **`bSave`** reads the numbers (`get nIr.val` …) and sends them to the Pico; the ESP32 stores the t_s limit (`nLim`) itself.
+- **`bMask`** (settings) opens the **`mask`** page: the helmet profile (arrows), the known light state and the shade set on
+  the helmet during the test (− / + buttons), no helmet ("Brez maske"). The same data as in the web interface, which
+  refreshes when it changes.
+- **Verdict**: for a darkening measurement with a t_s limit (from the helmet profile or `nLim`) or with a shade set on the
+  helmet, a green or red mark appears next to t_s and `tStat` shows the reason ("Pass: t_s ≤ … µs" („Ustreza: t_s ≤ … µs“),
+  "Fail: DIN 8.3 is not 9 ± 0.5" („Ne ustreza: DIN 8,3 ni 9 ± 0,5“) …).
+  `tDin` shows `DIN 2,0* → 8,9 (nast. 9)` (`nast.` = set); the asterisk means an entered light state (helmet profile), not
+  the calibration.
+- **Touching the chart** switches the view between the transition and the full capture (label at the top right of the chart).
+- **`bHist`** shows the last 5 measurements; touching a row loads it from storage and shows it with the chart.
+  The ESP32 keeps measurements on the microSD card or, without one, in the internal LittleFS (~1 MB: about 11 darkening
+  measurements with 16 repetitions at ~80 KB each, a combined measurement ~180 KB); the oldest are deleted automatically.
+  The full history is in the web interface.
+- **Status icons**: WiFi (connected / access point / none) and Pico (responding / not responding).
+- **`tWifi`** shows the network and address; touching it opens the `wifi` page.
+- The **`wifi`** page shows the home network, status, address and a QR code for the web interface. The `cAp` switch turns
+  on the `ADF-Tester` access point (password `adf-tester`) alongside the home network; a QR code for connecting a phone is
+  then shown as well.
+  Without a home network the access point always stays on; switching it off while in fallback mode retries the home network.
+  A new home network is set in the web interface.
 
-## Posodobitve prek WiFi
+## Updates over WiFi
 
-Zavihek **Nastavitve → Posodobitve** v spletnem vmesniku:
+The **Settings → Updates** tab in the web interface:
 
-- **ESP32**: `firmware/esp32/.pio/build/esp32s3zero/firmware.bin` gre neposredno v neaktivno particijo (dve po 1,69 MB,
-  `esp32/partitions.csv`), nato se ESP32 ponovno zažene. Spletni vmesnik je del tega firmwara.
-- **Pico**: `firmware/pico/.pio/build/pico/firmware.bin` (ali stisnjen z `gzip -9`) se shrani v PSRAM ESP32 (datotečni sistem je
-  zaradi meritev skoraj poln, zato tja ne gre) in prek UART
-  v blokih po 256 B (base64) prenese na Pico. Pico ga zapiše na svoj LittleFS (512 KB), preveri MD5 in se ponovno zažene;
-  zagonski nalagalnik jedra arduino-pico ga namesti. ESP32 Pico pred prenosom resetira.
-- **Zaslon**: `.tft` iz Nextion Editorja. Brskalnik ga pošilja v blokih po 4096 B, ESP32 jih posreduje zaslonu
-  (protokol v1.2, `whmi-wris`). Zaslon lahko odgovori z `0x08` in odmikom; takrat preskoči dele, ki jih že ima
-  (npr. nespremenjene slike in pisave), zato je posodobitev samo besedil hitra. Hitrost 921600 ali 115200 baud.
-  Med prenosom ESP32 zaslonu ne pošilja ničesar; po koncu se zaslon ponovno zažene in ESP32 odpre stran `main`.
+- **ESP32**: `firmware/esp32/.pio/build/esp32s3zero/firmware.bin` goes straight into the inactive partition (two of
+  1.69 MB each, `esp32/partitions.csv`), then the ESP32 restarts. The web interface is part of this firmware.
+- **Pico**: `firmware/pico/.pio/build/pico/firmware.bin` (or compressed with `gzip -9`) is stored in the ESP32's PSRAM (the
+  file system is almost full of measurements, so it does not go there) and transferred to the Pico over UART
+  in 256 B blocks (base64). The Pico writes it to its own LittleFS (512 KB), checks the MD5 and restarts;
+  the bootloader of the arduino-pico core installs it. The ESP32 resets the Pico before the transfer.
+- **Display**: the `.tft` from Nextion Editor. The browser sends it in 4096 B blocks, the ESP32 forwards them to the
+  display (protocol v1.2, `whmi-wris`). The display can answer with `0x08` and an offset; it then skips the parts it
+  already has (e.g. unchanged pictures and fonts), so an update of texts only is fast. Speed 921600 or 115200 baud.
+  During the transfer the ESP32 sends nothing else to the display; at the end the display restarts and the ESP32 opens the `main` page.
 
-Dokler se nalaga zaslon ali Pico, ESP32 novega firmwara ne sprejme (odgovor 409 `busy`): ponovni zagon bi prekinil prenos.
-Prekinjen prenos na zaslon pusti zaslon brez delujočega programa. Najprej poskusi nalaganje prek spleta še enkrat;
-če zaslon nalaganja ne sprejme, kopiraj samo datoteko `.tft` v koren kartice microSD (FAT32, največ 32 GB), jo vstavi
-v zaslon in ga vklopi. Ko javi konec nalaganja, ga izklopi, odstrani kartico in vklopi znova.
+While the display or the Pico is being updated, the ESP32 does not accept new firmware (response 409 `busy`): a restart would interrupt the transfer.
+An interrupted transfer to the display leaves the display without a working program. First try the upload over the web
+once more; if the display does not accept the upload, copy only the `.tft` file to the root of a microSD card (FAT32, at
+most 32 GB), insert it into the display and power it on. When it reports that the upload is complete, power it off, remove
+the card and power it on again.
 
-Prvo nalaganje po spremembi particij (`partitions.csv`) mora biti prek USB, ker se postavitev flasha prek WiFi ne da spremeniti.
-Nova postavitev izbriše LittleFS; nastavitve iz `/cfg` (maska, profili) firmware ob zagonu vzame s kartice SD, kamor jih
-sproti kopira (glej Kartica microSD). Pred takim nalaganjem mora zato vsaj enkrat teči firmware s to kopijo in kartico.
+The first upload after a partition change (`partitions.csv`) must be over USB, because the flash layout cannot be changed over WiFi.
+The new layout erases LittleFS; the firmware takes the settings from `/cfg` (helmet, profiles) at boot from the SD card,
+where it copies them as they change (see microSD card). Before such an upload, firmware that makes this copy must therefore
+have run at least once with the card inserted.
 
-## Spletni vmesnik
+## Web interface
 
-Naslov je `http://adf-tester.local` ali IP naslov s strani `settings`; v načinu dostopne točke je to `http://192.168.4.1`.
+The address is `http://adf-tester.local` or the IP address from the `settings` page; in access point mode it is `http://192.168.4.1`.
 
-- **Nova maska**: čarovnik (glej Čarovnik).
-- **Meritev**: podatki o maski, zagon meritev, sprotni graf (DIN ali optična gostota, prehod ali cel zajem) in povzetek.
-  **Zatemnitev + odpiranje** v vsaki ponovitvi izmeri oboje (IR vklop, držanje, IR izklop). Graf ima še pogled
-  »Odpiranje«, tabela **Ponovitve** (tudi pri zatemnitvi) pokaže vsako ponovitev, vrstica »Odstopanja« pa našteje
-  ponovitve, ki se ločijo od ostalih (več kot 4 robustne standardne odklone od mediane in vsaj 10 %, temno stanje
-  0,15 OD), ki niso zatemnile, so se med držanjem odprle ali se niso odprle. Držanje traja najmanj okoli 1 s, ker Pico
-  vmes obdela zajem zatemnitve. Na Nextionu je to četrti način (gumb Način).
-- **Jezik**: SL / EN desno zgoraj (zapomni si ga brskalnik). Velja tudi za izvoze; v angleščini je CSV z vejico in
-  decimalno piko.
-- **Primerjava z zahtevami** pod povzetkom: za vsako merilo izmerjena vrednost, zahteva, njen vir in ocena. t_s proti
-  meji (profil maske pri 23 °C, sicer meja z zaslona; brez meje ni ocenjen), temno stanje proti nastavljeni stopnji
-  ± 0,5 (z izhodiščem: vpisano svetlo stanje ali kalibracija). Informativno: svetlo stanje iz kalibracije proti profilu
-  in zakasnitev odpiranja proti območju v profilu. Skupna ocena šteje samo t_s in temno stanje. Ista tabela je v
-  CSV/XLSX, PDF in zapisniku.
-- **Izvoz**: CSV (podpičje, decimalna vejica), XLSX (povzetek s tabelo ponovitev, krivulja, pri skupni meritvi še
-  odpiranje) in PDF (A4 z grafom; pri skupni meritvi z grafoma zatemnitve in odpiranja).
-  **Zapisnik maske (PDF)** združi zadnjo zatemnitev, odpiranje in prag iste maske (ista serijska številka, brez nje isti
-  model) z oceno. Obseg TIA je samo v CSV/XLSX (surovi podatki), v PDF in zapisniku ga ni. Vse nastane v brskalniku,
-  zato internet ni potreben. **Jezik** (slovensko, angleško ali oba) velja za dokumente, ne glede na jezik vmesnika;
-  angleške datoteke imajo pripono ` (EN)` (CSV angleško: vejica in decimalna pika). Ista izbira je pri izvozu iz zgodovine.
-  Ime datoteke je `stranka, model, serijska številka` iz podatkov maske (model brez proizvajalca in številke artikla,
-  prazni deli izpadejo); zapisnik maske ima samo to, ena meritev doda še vrsto in številko (`…, zatemnitev 199.pdf`),
-  brez podatkov maske `ADF zatemnitev 199.pdf`. Priloge e-pošte obdržijo šumnike (RFC 2231 `filename*`, RFC 2047 v
-  `name`, za stare programe še `filename` brez šumnikov).
-  PDF uporablja Helvetico z WinAnsi in tabelo širin; č, ć, đ, Δ in ≤ so osnovna črka z narisano strešico oz. črto, zato
-  niso odvisni od nadomestne pisave v bralniku.
-- **Zgodovina**: shranjene meritve z masko in oceno, iskanje po maski, serijski številki, stranki ali vrsti
-  (kartica microSD ali LittleFS, glej Kartica microSD). S kljukicami (Shift + klik izbere razpon, kljukica v glavi vse
-  prikazane) **Izvozi izbrane (ZIP)**: `povzetek.csv` z vrstico za vsako meritev ter po izbiri CSV in/ali PDF vsake
-  meritve (graf v PDF je vedno prehod v DIN, kot v zapisniku); pri jeziku »oba« nastaneta dva ZIP-a.
-  **Združi v eno masko** (vsaj dve izbrani): meritve iste maske brez serijske številke dobijo skupno oznako v polju
-  Serijska številka (predlog ADF-<številka prve meritve> ali serijska številka, ki jo ena od njih že ima; različnih ne
-  združi). Prazna polja maske, ki veljajo za celo masko (proizvajalec, model, številka artikla, lastnik, svetlo stanje,
-  meja t_s), dopolni iz drugih izbranih meritev (najprej tistih s serijsko številko, nato najnovejših); obstoječih
-  vrednosti ne spreminja. Zapisnik maske in iskanje jih nato vzameta skupaj; vsaka popravljena meritev se ob tem
-  ponovno oceni (`/api/editmask`). Če so vse že pod isto številko in popolne, nič ne spremeni in to tudi napiše.
-  **Izbriši izbrane** po potrditvi. Med meritvijo brisanje ni mogoče (pisanje v flash bi ustavilo povezavo s Picom).
-- **Po e-pošti**: PDF in CSV meritve ter zapisnik maske pošlje tester prejemnikom s seznama (glej E-pošta). Jezik prilog
-  in besedila: slovensko, angleško ali oboje (priloge v obeh jezikih, besedilo najprej slovensko, nato angleško).
-- **Nastavitve**: parametri Pica, meritev svetlobe, kalibracija brez maske, živi pogled senzorja, WiFi, ponovni zagon Pica,
-  e-pošta in posodobitve.
-- **Navodila**: postavitev maske s skico (pogled od zgoraj), nastavitve na maski, podatki o maski, izbira meritve,
-  rezultati, kalibracija na isti razdalji (štetje obratov vretena) in težave s sporočili napak. Pod **Naprava** je dnevnik zadnjih 8 zagonov ESP32 (glej spodaj).
+- **New helmet**: the wizard (see Wizard).
+- **Measurement**: helmet data, starting measurements, a live chart (DIN or optical density, transition or full capture)
+  and the summary. **Darkening + opening** measures both in every repetition (IR on, hold, IR off). The chart also has an
+  "Opening" view, the **Repetitions** table (also for darkening) shows each repetition, and the "Deviations" row lists the
+  repetitions that differ from the rest (more than 4 robust standard deviations from the median and at least 10 %, for the
+  dark state 0.15 OD), that did not darken, opened while held dark or did not open. The hold lasts at least about 1 s,
+  because the Pico processes the darkening capture in the meantime. On the Nextion this is the fourth mode (Mode button).
+- **Language**: SL / EN at the top right (the browser remembers it). It also applies to exports; in English the CSV uses
+  commas and a decimal point.
+- **Comparison with the requirements** below the summary: for each criterion the measured value, the requirement, its
+  source and the verdict. t_s against the limit (helmet profile at 23 °C, otherwise the limit from the display; without a
+  limit it is not rated), the dark state against the shade set ± 0.5 (with a reference: the entered light state or the
+  calibration). For information only: the light state from the calibration against the profile, and the opening delay
+  against the range in the profile. The overall verdict counts only t_s and the dark state. The same table is in the
+  CSV/XLSX, the PDF and the report.
+- **Export**: CSV (semicolon, decimal comma), XLSX (summary with the repetitions table, the curve and, for a combined
+  measurement, the opening as well) and PDF (A4 with the chart; for a combined measurement with the darkening and opening charts).
+  **Helmet report (PDF)** combines the latest darkening, opening and threshold measurements of the same helmet (same serial
+  number or, without one, the same model) with the verdict. The TIA range is only in the CSV/XLSX (raw data), not in the PDF
+  and the report. Everything is generated in the browser, so no internet connection is needed. **Language** (Slovenian,
+  English or both) applies to the documents regardless of the interface language; English files have the suffix ` (EN)`
+  (English CSV: comma and decimal point). The same choice is offered when exporting from the history.
+  The file name is `customer, model, serial number` from the helmet data (model without manufacturer and article number,
+  empty parts are left out); the helmet report has only that, a single measurement also adds its type and number
+  (`…, zatemnitev 199.pdf`), without helmet data `ADF zatemnitev 199.pdf`. E-mail attachments keep the diacritics (RFC 2231
+  `filename*`, RFC 2047 in `name`, and for old programs also `filename` without diacritics).
+  The PDF uses Helvetica with WinAnsi and a width table; č, ć, đ, Δ and ≤ are a base character with a drawn caron or stroke,
+  so they do not depend on the fallback font of the PDF reader.
+- **History**: stored measurements with the helmet and verdict, search by helmet, serial number, customer or type
+  (microSD card or LittleFS, see microSD card). With the checkboxes (Shift + click selects a range, the checkbox in the
+  header selects all shown) **Export selected (ZIP)**: `povzetek.csv` with a row for each measurement plus, as chosen, the
+  CSV and/or PDF of each measurement (the chart in the PDF is always the transition in DIN, as in the report); with the
+  language "both" you get two ZIP files.
+  **Merge into one helmet** (at least two selected): measurements of the same helmet without a serial number get a common
+  label in the Serial number field (suggested: ADF-<number of the first measurement>, or a serial number one of them
+  already has; different ones are not merged). Empty helmet fields that apply to the whole helmet (manufacturer, model,
+  article number, owner, light state, t_s limit) are filled in from the other selected measurements (first those with a
+  serial number, then the newest); existing values are not changed. The helmet report and the search then treat them as
+  one; each corrected measurement is rated again (`/api/editmask`). If all are already under the same number and complete,
+  nothing changes and it says so.
+  **Delete selected** after confirmation. Deleting is not possible during a measurement (writing to flash would stop the link with the Pico).
+- **By e-mail**: the tester sends the measurement PDF and CSV and the helmet report to recipients on the list (see E-mail).
+  Language of the attachments and text: Slovenian, English or both (attachments in both languages, the text first in
+  Slovenian, then in English).
+- **Settings**: Pico parameters, light measurement, calibration without a helmet, live sensor view, WiFi, Pico restart,
+  e-mail and updates.
+- **Instructions**: setting up the helmet with a sketch (seen from above), settings on the helmet, helmet data, choosing a
+  measurement, results, calibration at the same distance (counting lead-screw turns) and problems with the error messages. Under **Device** there is a log of the last 8 ESP32 boots (see below).
 
-### Čarovnik
+### Wizard
 
-Vodi skozi test ene maske; v spletnem vmesniku (zavihek **Nova maska**) in na zaslonu (gumb **Nova** na strani `main`).
+Guides you through testing one helmet; in the web interface (**New helmet** tab) and on the display (**New** ("Nova") button on the `main` page).
 
-1. **Proizvajalec** in 2. **Model** iz profilov ali vpisana (brez profila: svetlo stanje in meja t_s po želji).
-3. **Serijska številka** in **stranka (lastnik)**; pri znani serijski številki se stranka vzame iz zadnjega testa.
-   V spletnem vmesniku še opomba (npr. občutljivost, zakasnitev) in koliko testov ta maska že ima.
-4. **Stopnja**, nastavljena na maski: ročno območje profila (sicer 5–14) ali brez stopnje.
-5. **Priprava**: sobna temperatura, stopnja in ročni način, način varjenja, maska na glavi, cevka na leči
-   (v spletnem vmesniku kljukice, test se začne, ko so vse).
-6. **Test**: podatki postanejo trenutna maska (`/api/mask`), nato **Zatemnitev + odpiranje** (v spletnem vmesniku
-   po izbiri samo zatemnitev in še prag občutljivosti).
-7. **Rezultat**: skupna ocena, t_s in temno stanje; nato zapisnik (PDF) ali e-pošta (splet), graf, naslednja maska
-   istega modela (ostanejo model, stranka in stopnja) ali nova maska.
+1. **Manufacturer** and 2. **Model** from the profiles or entered (without a profile: light state and t_s limit optional).
+3. **Serial number** and **customer (owner)**; for a known serial number the customer is taken from the last test.
+   In the web interface also a note (e.g. sensitivity, delay) and how many tests this helmet already has.
+4. **Shade** set on the helmet: the manual range of the profile (otherwise 5–14) or no shade.
+5. **Preparation**: room temperature, shade and manual mode, welding mode, helmet on the head, tube on the lens
+   (checkboxes in the web interface; the test starts when all are ticked).
+6. **Test**: the data become the current helmet (`/api/mask`), then **Darkening + opening** (in the web interface
+   optionally darkening only, and the sensitivity threshold as well).
+7. **Result**: overall verdict, t_s and dark state; then the report (PDF) or e-mail (web), the chart, the next helmet of
+   the same model (model, customer and shade are kept) or a new helmet.
 
-Na zaslonu so seznami na strani `profiles` (naslov `tTitle`, vrstice `r0`–`r5`), besedilo se vpisuje na strani
-`kbd` (velike črke, števke, `- / * .`, presledek). Ob napaki testa rezultat ponudi ponovitev ali vrnitev na pripravo.
+On the display the lists are on the `profiles` page (title `tTitle`, rows `r0`–`r5`), text is entered on the
+`kbd` page (capital letters, digits, `- / * .`, space). If the test fails, the result offers a repeat or a return to the preparation.
 
-### Dnevnik zagona
+### Boot log
 
-ESP32 v NVS (imenski prostor `boot`) za zadnjih 8 zagonov hrani vzrok (`power` = vklop ali tipka RST, `brownout`, `panic`,
-watchdog …) in korak, do katerega je prišel `setup()` (`fs`, `store`, `mask`, `net`, `ambient`, `ui`, `web`, `pico`);
-po 10 s delovanja zapiše `running`. Zagon, ki se je obesil ali sesul, se po naslednjem resetu pokaže z zadnjim korakom.
-Zagon, pri katerem čip kode sploh ne zažene (RGB LED na modulu ostane temna), ne pusti zapisa – takrat pomaga le dnevnik
-ROM na UART0 (pin TX/GP43, 115200 baud). Prek USB-C modula ga ne gledaj, ker USB modul napaja in spremeni vklop.
-`/api/status` vrne `reset` (vzrok tega zagona) in `boots` (`[{"n","reason","stage"}]`, najnovejši prvi).
+For the last 8 boots the ESP32 keeps in NVS (namespace `boot`) the reason (`power` = power-on or the RST button, `brownout`,
+`panic`, watchdog …) and the step that `setup()` reached (`fs`, `store`, `mask`, `net`, `ambient`, `ui`, `web`, `pico`);
+after 10 s of running it writes `running`. A boot that hung or crashed shows up with its last step after the next reset.
+A boot in which the chip does not start the code at all (the RGB LED on the module stays dark) leaves no record – then only
+the ROM log on UART0 helps (pin TX/GP43, 115200 baud). Do not watch it through the module's USB-C, because USB powers the
+module and changes the power-up.
+`/api/status` returns `reset` (the reason for this boot) and `boots` (`[{"n","reason","stage"}]`, newest first).
 
-### Maska in profili
+### Helmet and profiles
 
-Okvir **Maska** na zavihku Meritev: profil, proizvajalec, model, številka artikla, serijska številka, stranka (lastnik,
-`owner`), znano svetlo stanje
-(DIN), stopnja, nastavljena na maski med preizkusom, meja t_s in opomba. ESP32 jih shrani (`/cfg/mask.json`) in priloži
-vsaki novi meritvi (vrstica `meta`, polje `mask`). Profili (`/cfg/profiles.json`) hranijo podatke o modelu; ob prvem zagonu
-se naložijo privzeti profili optrel (`esp32/src/mask_profiles.h`: svetlo stanje, ročno / samodejno območje, t_s pri 23 in
-55 °C, zakasnitev odpiranja, razred EN 379 / ISO 16321). Profil izbereš, popraviš in shraniš s **Shrani kot profil**.
+The **Helmet** box on the Measurement tab: profile, manufacturer, model, article number, serial number, customer (owner,
+`owner`), known light state
+(DIN), shade set on the helmet during the test, t_s limit and note. The ESP32 stores them (`/cfg/mask.json`) and attaches
+them to every new measurement (`meta` line, `mask` field). Profiles (`/cfg/profiles.json`) hold the model data; at the
+first boot the default optrel profiles are loaded (`esp32/src/mask_profiles.h`: light state, manual / automatic range, t_s
+at 23 and 55 °C, opening delay, EN 379 / ISO 16321 class). You pick a profile, correct it and save it with **Save as profile**.
 
-ESP32 rezultatu zatemnitve doda oceno (ponovno, ko podatke o maski kasneje popraviš z **Popravi podatke o maski**):
+The ESP32 adds a verdict to the darkening result (again when you later correct the helmet data with **Correct helmet data**):
 
-- **Znano svetlo stanje** (`din_light`): `din_l` = vpisana vrednost, `din_d` = `din_l` + izmerjeni ΔDIN, `din_src` = `"known"`.
-  Vsaka meritev se tako umeri sama, razdalja med LED in senzorjem ni pomembna. Vrednosti iz kalibracije Pica ostanejo
-  v `din_l_cal` / `din_d_cal`. Brez vpisanega svetlega stanja velja kalibracija (`din_src` = `"cal"`).
-- **Merilno območje temnega stanja**: temno stanje se bere na SIG_HI (×101). Ko bi bilo manj kot 10 enot ADC nad ničlo
-  (svetlo stanje iz `i_l_na`, območje 27 kΩ ali po preklopu nanj), dobi rezultat `dark_over` = true, `d_od_max`
-  (ΔOD, ki bi še dal 10 enot) in `din_d_min` = `din_l` + 7/3 · `d_od_max`. Vmesnik pokaže »> `din_d_min`«, `shade_ok` pa ni
-  nastavljen. Pri ~30 µA fototoka v svetlem stanju je meja ~DIN 11,5 za masko s svetlim stanjem 2.
-- **`eval`**: `shade_set` in `shade_ok` (|`din_d` − nastavljena| ≤ 0,5 DIN, pas prepustnosti po EN 169 / EN 379),
-  `ts_max` in `ts_ok` (t_s ≤ meja; meja iz maske, sicer `nLim` z Nextiona). Za oceno stopnje mora biti ShadeTronic izklopljen.
+- **Known light state** (`din_light`): `din_l` = the entered value, `din_d` = `din_l` + the measured ΔDIN, `din_src` = `"known"`.
+  Each measurement thus calibrates itself; the distance between LED and sensor does not matter. The values from the Pico's
+  calibration stay in `din_l_cal` / `din_d_cal`. Without an entered light state the calibration applies (`din_src` = `"cal"`).
+- **Dark-state measuring range**: the dark state is read on SIG_HI (×101). When it would be less than 10 ADC counts above
+  zero (light state from `i_l_na`, 27 kΩ range or after switching to it), the result gets `dark_over` = true, `d_od_max`
+  (the ΔOD that would still give 10 counts) and `din_d_min` = `din_l` + 7/3 · `d_od_max`. The interface shows
+  "> `din_d_min`" and `shade_ok` is not set. With ~30 µA of light-state photocurrent the limit is ~DIN 11.5 for a helmet
+  with light state 2.
+- **`eval`**: `shade_set` and `shade_ok` (|`din_d` − set| ≤ 0.5 DIN, transmittance band per EN 169 / EN 379),
+  `ts_max` and `ts_ok` (t_s ≤ limit; limit from the helmet, otherwise `nLim` from the Nextion). ShadeTronic must be off for the shade to be rated.
 
-| API | Metoda | Pomen |
+| API | Method | Meaning |
 |---|---|---|
 | `/api/mask` | GET | `{"cur":{...},"profiles":[...]}` |
-| `/api/mask` | POST (JSON) | nova trenutna maska |
-| `/api/profiles` | POST `{"op":"save","profile":{...}}` / `{"op":"delete","maker","model"}` | profili |
-| `/api/editmask?id=N` | POST (JSON) | popravek maske shranjene meritve (prepiše `meta`, `result` in vnos v zgodovini) |
-| `/api/display` | GET / POST `{"dim":10–100,"sleep_s":0 ali 3–65535}` | osvetlitev zaslona in spanje (GET doda `asleep` in dnevnik `rx`) |
-| `/api/roomlight` | GET / POST `{"en","url","token","entity","wait_ms","back_s"}` ali `{"check":true}` | luč v prostoru prek Home Assistanta (glej zgoraj) |
-| `/api/m?id=N` ali `?ids=N,M,…` | DELETE | brisanje ene ali več meritev (ena prepis kazala); 409 med meritvijo; ko konča, dogodek `{"ev":"deleted","n":…}` |
+| `/api/mask` | POST (JSON) | new current helmet |
+| `/api/profiles` | POST `{"op":"save","profile":{...}}` / `{"op":"delete","maker","model"}` | profiles |
+| `/api/editmask?id=N` | POST (JSON) | correction of the helmet data of a stored measurement (rewrites `meta`, `result` and the history entry) |
+| `/api/display` | GET / POST `{"dim":10–100,"sleep_s":0 or 3–65535,"lang":"en"\|"sl"}` (any of them) | display brightness, sleep and language (GET adds `asleep` and the `rx` log) |
+| `/api/roomlight` | GET / POST `{"en","url","token","entity","wait_ms","back_s"}` or `{"check":true}` | room light through Home Assistant (see above) |
+| `/api/m?id=N` or `?ids=N,M,…` | DELETE | deletes one or more measurements (one index rewrite); 409 during a measurement; when done, event `{"ev":"deleted","n":…}` |

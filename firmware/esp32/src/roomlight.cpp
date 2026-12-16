@@ -31,7 +31,11 @@ std::mutex mtx;   // cfg, incoming, the check result and last_err (the web task 
 Cfg incoming;     // from the web page, applied by the main loop between jobs
 bool incoming_set = false;
 std::atomic<bool> check_req{false};
-String check_txt, last_err, loaded, ca_info;
+struct Msg {      // a message for the web page and the display, in both languages
+  String sl, en;
+};
+Msg check_txt, last_err;
+String loaded, ca_info;
 bool check_ok = false;
 uint32_t check_time = 0;
 
@@ -43,7 +47,8 @@ Job job = J_CHECK;
 Cfg job_cfg;
 TaskHandle_t task_h = nullptr;
 bool r_ok = false, r_turned_off = false;  // results, read by the main loop once phase is DONE
-String r_state, r_msg;
+String r_state;
+Msg r_msg;
 String r_tls;  // mbedTLS error of the last failed https request
 
 // main loop
@@ -136,15 +141,19 @@ int ha(const Cfg& c, bool post, const String& path, String* state) {
   return code;
 }
 
-String why(int code, const Cfg& c) {
-  if (code == 401) return "Home Assistant ne sprejme žetona (401)";
-  if (code == 404) return "Home Assistant ne pozna " + c.entity;
+Msg why(int code, const Cfg& c) {
+  if (code == 401) return {"Home Assistant ne sprejme žetona (401)", "Home Assistant rejects the token (401)"};
+  if (code == 404) return {"Home Assistant ne pozna " + c.entity, "Home Assistant does not know " + c.entity};
   if (code < 0 && r_tls == "verify")
-    return c.ca.length() ? "certifikat Home Assistanta ni podpisan s tem CA ali se ne ujema z naslovom"
-                         : "certifikat Home Assistanta ni preverjen (naloži certifikat CA)";
-  if (code < 0 && r_tls.length()) return "Home Assistant ne odgovori (TLS: " + r_tls + ")";
-  if (code < 0) return "Home Assistant ne odgovori";
-  return "Home Assistant: HTTP " + String(code);
+    return c.ca.length() ? Msg{"certifikat Home Assistanta ni podpisan s tem CA ali se ne ujema z naslovom",
+                               "the Home Assistant certificate is not signed by this CA or does not match the address"}
+                         : Msg{"certifikat Home Assistanta ni preverjen (naloži certifikat CA)",
+                               "the Home Assistant certificate is not verified (upload the CA certificate)"};
+  if (code < 0 && r_tls.length())
+    return {"Home Assistant ne odgovori (TLS: " + r_tls + ")", "no answer from Home Assistant (TLS: " + r_tls + ")"};
+  if (code < 0) return {"Home Assistant ne odgovori", "no answer from Home Assistant"};
+  const String h = "Home Assistant: HTTP " + String(code);
+  return {h, h};
 }
 
 void run_job() {
@@ -152,9 +161,10 @@ void run_job() {
   const String domain = c.entity.substring(0, c.entity.indexOf('.'));  // light, switch, ...
   const String state_path = "/api/states/" + c.entity;
   r_ok = r_turned_off = false;
-  r_state = r_msg = "";
+  r_state = "";
+  r_msg = Msg();
   if (!configured(c)) {
-    r_msg = "ni nastavljeno (naslov, žeton, ime luči)";
+    r_msg = {"ni nastavljeno (naslov, žeton, ime luči)", "not set up (address, token, light name)"};
     return;
   }
   if (job == J_RESTORE) {
@@ -175,7 +185,7 @@ void run_job() {
     return;
   }
   if (st != "on") {  // unavailable, unknown
-    r_msg = "luč je v stanju \"" + st + "\"";
+    r_msg = {"luč je v stanju \"" + st + "\"", "the light is in state \"" + st + "\""};
     return;
   }
   code = ha(c, true, "/api/services/" + domain + "/turn_off", nullptr);
@@ -189,7 +199,7 @@ void run_job() {
     if (ha(c, false, state_path, &st) != 200) st = "";
   }
   if (st != "off") {
-    r_msg = "Home Assistant ne javi, da je luč ugasnjena";
+    r_msg = {"Home Assistant ne javi, da je luč ugasnjena", "Home Assistant does not report the light off"};
     return;
   }
   delay(c.wait_ms);
@@ -205,15 +215,19 @@ void task(void*) {
 }
 
 // ------------------------------------------------------------------ main loop
-void notify(const char* state, const String& msg) {
+// to the web page (msg, msg_en: the page picks by its language) and to the display (in its language)
+void notify(const char* state, const String& msg = String(), const String& msg_en = String()) {
   JsonDocument d;
   d["ev"] = "roomlight";
   d["state"] = state;
-  if (msg.length()) d["msg"] = msg;
+  if (msg.length()) {
+    d["msg"] = msg;
+    d["msg_en"] = msg_en;
+  }
   String s;
   serializeJson(d, s);
   web::broadcast(s.c_str());
-  if (msg.length()) ui::notice(msg);
+  if (msg.length()) ui::notice(msg, msg_en);
 }
 
 void run(Job j) {
@@ -243,14 +257,14 @@ void prepared() {
       std::lock_guard<std::mutex> l(mtx);
       last_err = r_msg;
     }
-    notify("error", "Luč ni ugasnjena: " + r_msg);
+    notify("error", "Luč ni ugasnjena: " + r_msg.sl, "Light not off: " + r_msg.en);
   }
   if (pending.length() && !pico.busy()) {
     pico.send(pending.c_str());
     measuring = true;
     sent_at = millis();
   } else {
-    if (pending.length()) notify("cancel", "Meritev že poteka");
+    if (pending.length()) notify("cancel", "Meritev že poteka", "A test is already running");
     schedule_restore();  // cancelled or not sent: the light must not stay off
   }
   pending = "";
@@ -261,7 +275,7 @@ void restored() {
   if (r_ok) {
     set_off(false);
     restore_tries = 0;
-    notify("on", "");
+    notify("on");
   } else if (++restore_tries < 6) {
     restore_at = (millis() + 10000) | 1;  // try again
   } else {
@@ -270,7 +284,7 @@ void restored() {
       std::lock_guard<std::mutex> l(mtx);
       last_err = r_msg;
     }
-    notify("error", "Luči ni bilo mogoče prižgati: " + r_msg);
+    notify("error", "Luči ni bilo mogoče prižgati: " + r_msg.sl, "Light not back on: " + r_msg.en);
   }
 }
 
@@ -339,10 +353,14 @@ String status_json() {
     d["token"] = cfg.token.length() > 0;  // never the token itself
     if (loaded.length()) d["loaded"] = loaded;
     if (ca_info.length()) d["ca"] = ca_info;
-    if (last_err.length()) d["err"] = last_err;
+    if (last_err.sl.length()) {
+      d["err"] = last_err.sl;
+      d["err_en"] = last_err.en;
+    }
     if (check_time) {
       d["check"]["ok"] = check_ok;
-      d["check"]["txt"] = check_txt;
+      d["check"]["txt"] = check_txt.sl;
+      d["check"]["txt_en"] = check_txt.en;
       d["check"]["time"] = check_time;
     }
   }
@@ -432,7 +450,7 @@ void loop() {
     else {
       std::lock_guard<std::mutex> l(mtx);
       check_ok = r_ok;
-      check_txt = r_ok ? r_state : r_msg;
+      check_txt = r_ok ? Msg{r_state, r_state} : r_msg;
       check_time = time(nullptr) | 1;
     }
   }
@@ -487,7 +505,7 @@ bool start(const String& cmd) {
   restore_at = 0;  // a series of measurements: it stays dark
   pending = cmd;
   waiting_flag = true;
-  notify("wait", "Ugašam luč v prostoru ...");
+  notify("wait", "Ugašam luč v prostoru ...", "Switching the room light off ...");
   return true;
 }
 
@@ -495,7 +513,7 @@ void cancel() {
   if (!pending.length()) return;
   pending = "";  // a running preparation finishes; prepared() then only schedules the light back on
   waiting_flag = false;
-  notify("cancel", "");
+  notify("cancel");
 }
 
 bool waiting() { return waiting_flag; }
@@ -508,7 +526,7 @@ void on_pico_event(JsonDocument& ev) {
     pico.send("{\"cmd\":\"button_ack\"}");
     const String act = ev["act"] | "darken";
     if (act != "darken" && act != "open" && act != "cycle" && act != "threshold") return;
-    if (!start("{\"cmd\":\"" + act + "\"}")) ui::notice("Meritev že poteka");
+    if (!start("{\"cmd\":\"" + act + "\"}")) ui::notice("Meritev že poteka", "A test is already running");
   }
 }
 

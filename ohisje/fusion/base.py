@@ -7,13 +7,13 @@ base is printed upside down). Vent slots in the right wall for the ambient senso
 GLAND_THREAD = 'M20x1.5'
 
 EXTRA = [
-    ('corner_screw', '35 mm', 'Podstavek: dolzina vogalnih vijakov M3 (od zgoraj do matice v dnu)'),
-    ('nut_s', '5.8 mm', 'Dno: zep za kvadratno matico M3 (stranica)'),
-    ('nut_h', '2.6 mm', 'Dno: zep za kvadratno matico M3 (globina)'),
-    ('gland_dx', '50 mm', 'Podstavek: razmik med uvodnicama'),
-    ('gland_thread_l', '8 mm', 'Podstavek: dolzina navoja uvodnice (stena + blok znotraj)'),
-    ('gland_boss_w', '28 mm', 'Podstavek: sirina bloka z navojem uvodnice'),
-    ('gland_clear', '0.15 mm', 'Podstavek: radialna zracnost navoja uvodnice za tisk'),
+    ('corner_screw', '35 mm', 'Base: length of the M3 corner screws (from the top to the nut in the bottom plate)'),
+    ('nut_s', '5.8 mm', 'Bottom plate: pocket for an M3 square nut (side)'),
+    ('nut_h', '2.6 mm', 'Bottom plate: pocket for an M3 square nut (depth)'),
+    ('gland_dx', '50 mm', 'Base: spacing between the two cable glands'),
+    ('gland_thread_l', '8 mm', 'Base: cable gland thread length (wall + block inside)'),
+    ('gland_boss_w', '28 mm', 'Base: width of the block with the cable gland thread'),
+    ('gland_clear', '0.15 mm', 'Base: radial clearance of the cable gland thread for printing'),
 ]
 
 
@@ -22,7 +22,7 @@ def params():
     for name, expr, comment in EXTRA:
         if not up.itemByName(name):
             up.add(name, VI(expr), 'mm', comment)
-    up.itemByName('gland_d').comment = 'Luknja pod navoj uvodnice M20 x 1,5 (navoj jo preoblikuje)'
+    up.itemByName('gland_d').comment = 'Hole for the M20 x 1.5 cable gland thread (the modelled thread reshapes it)'
 
 
 def thread_glands(comp, body):

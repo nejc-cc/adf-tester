@@ -1,6 +1,7 @@
 #include "ui.h"
 #include <Preferences.h>
 #include <algorithm>
+#include <atomic>
 #include <vector>
 #include <memory>
 #include <time.h>
@@ -15,12 +16,20 @@
 
 namespace ui {
 namespace {
+// Display language: 1 = English, 0 = Slovenian. The display keeps it in main.vLang; every page's preinit picks its
+// background pictures by it, so a page must be entered again after vLang changes. Texts sent from here go through L().
+uint8_t disp_lang = 1;
+const char* L(const char* sl, const char* en) { return disp_lang ? en : sl; }
+
 // LIVE is not a measurement: Meri starts the live sensor view (and then fires an IR flash), touching the graph
 // switches the white LED, changing the mode stops it.
 enum Mode : uint8_t { DARKEN, OPEN, CYCLE, THRESH, LIVE, N_MODES };
 const char* const MODE_NAME[] = {"Zatemnitev", "Odpiranje", "Zatemnitev + odpiranje", "Prag občutljivosti",
                                  "Senzor v živo"};
+const char* const MODE_NAME_EN[] = {"Darkening", "Opening", "Darkening + opening", "Sensitivity threshold",
+                                    "Live sensor"};
 const char* const MODE_CMD[] = {"darken", "open", "cycle", "threshold", "live"};
+const char* mode_text(int m) { return L(MODE_NAME[m], MODE_NAME_EN[m]); }
 
 // pages and pictures as in firmware/nextion/komponente.md
 enum Page : uint8_t { P_MAIN = 0, P_SETTINGS = 1, P_NUMPAD = 2, P_WIFI = 3, P_HISTORY = 4, P_MASK = 5, P_PROFILES = 6,
@@ -36,12 +45,13 @@ JsonDocument last;                  // result on the main page: the latest one o
 bool have_last = false;
 bool full_view = false;             // graph: the transition, or the whole capture (touch on the graph)
 uint32_t limit_us = 0;              // t_s limit for the verdict, 0 = no verdict
-// display: brightness % and sleep after so many seconds without a touch (Nextion thsp; 0 = never). The web task
-// sets disp_new; the main loop saves it to NVS and sends it (Serial2 belongs to the main loop).
+// display: brightness % and sleep after so many seconds without a touch (Nextion thsp; 0 = never), and the
+// language (disp_lang). The web task sets disp_new_* (-1 = no change); the main loop saves them to NVS and sends
+// them (Serial2 belongs to the main loop).
 int disp_dim = 100, disp_sleep = 0;
-volatile int disp_new_dim = -1, disp_new_sleep = -1;
+std::atomic<int> disp_new_dim{-1}, disp_new_sleep{-1}, disp_new_lang{-1};
 uint32_t disp_save_at = 0;  // NVS write a little after the last change (a slider sends many), never while measuring
-String idle_text = "Pripravljen";   // tStat while nothing runs (holds the verdict of the shown result)
+bool lang_redraw = false;   // the language changed while the display slept: redraw the page when it wakes
 int icon_wifi = -1, icon_pico = -1; // pictures the main page shows now
 uint32_t hist_ids[HISTORY_ROWS] = {};
 float iopen_na = NAN;               // calibration (photocurrent without a filter) from the Pico's status
@@ -71,24 +81,35 @@ String fmt_pm(JsonVariantConst arr, int dec, const char* unit) {  // [mean, std,
 void status(const String& s) {
   if (nex.current_page() == P_MAIN) nex.text("tStat", s);
 }
-void show_mode() { nex.text("tMode", MODE_NAME[mode]); }
+void show_mode() { nex.text("tMode", mode_text(mode)); }
 
-// Pico errors whose message is wider than tStat (292 px, font 1); the web page shows the full message
+// Pico errors whose message is wider than tStat (292 px, font 1); the web page shows the full message.
+// sl = nullptr: the Pico's own (Slovenian) message is short enough, the entry is there for English.
 const char* short_error(const char* code) {
-  static const struct { const char* code; const char* text; } T[] = {
-      {"ambient", "Svetloba okolice: pokrij s krpo."},
-      {"too_bright", "Preveč svetlobe: zmanjšaj tok (RV1)."},
-      {"too_dark", "Premalo svetlobe: maska temna ali LED?"},
-      {"no_dark", "Maska ni zatemnila: preveri IR."},
-      {"no_dark_some", "Maska ni zatemnila v vseh ponovitvah."},
-      {"no_reopen", "Maska se ni odprla v 5 s: zakasnitev?"},
-      {"hold_open", "Maska se je med držanjem odprla."},
-      {"no_open_some", "Maska se ni odprla v času zajema."},
-      {"save", "Meritev ni shranjena."},
+  static const struct { const char* code; const char* sl; const char* en; } T[] = {
+      {"ambient", "Svetloba okolice: pokrij s krpo.", "Ambient light: cover with a cloth."},
+      {"too_bright", "Preveč svetlobe: zmanjšaj tok (RV1).", "Too much light: lower the LED (RV1)."},
+      {"too_dark", "Premalo svetlobe: maska temna ali LED?", "Too little light: helmet dark or LED?"},
+      {"no_dark", "Maska ni zatemnila: preveri IR.", "Helmet did not darken: check the IR."},
+      {"no_dark_some", "Maska ni zatemnila v vseh ponovitvah.", "Helmet did not darken in every run."},
+      {"no_reopen", "Maska se ni odprla v 5 s: zakasnitev?", "Helmet did not open in 5 s: delay?"},
+      {"hold_open", "Maska se je med držanjem odprla.", "Helmet opened while held dark."},
+      {"no_open_some", "Maska se ni odprla v času zajema.", "Helmet did not open within the capture."},
+      {"save", "Meritev ni shranjena.", "Measurement not saved."},
+      {"capture", nullptr, "Capture failed."},
+      {"busy", nullptr, "A test is running."},
+      {"cmd", nullptr, "Unknown command."},
+      {"json", nullptr, "Invalid command (JSON)."},
   };
   for (const auto& t : T)
-    if (!strcmp(code, t.code)) return t.text;
+    if (!strcmp(code, t.code)) return L(t.sl, t.en);
   return nullptr;
+}
+
+// display text of a Pico error: the short one, else the Pico's own message, else `none`
+String err_text(const char* code, const char* msg, const char* none) {
+  const char* s = short_error(code);
+  return String(s ? s : *msg ? msg : none);
 }
 
 void send_cmd(const char* c) { pico.send((String("{\"cmd\":\"") + c + "\"}").c_str()); }
@@ -111,7 +132,7 @@ void draw_mask_head() {
   String name = String((const char*)(m["maker"] | "")) + " " + (const char*)(m["model"] | "");
   name.trim();
   nex.cmd("fill 64,120,286,20,0");
-  xstr(64, 122, 286, name.length() ? name : String("brez maske"), name.length() ? 63423 : nexcol::GRAY, 1);
+  xstr(64, 122, 286, name.length() ? name : String(L("brez maske", "no helmet")), name.length() ? 63423 : nexcol::GRAY, 1);
 }
 
 void clear_graph() {
@@ -150,7 +171,7 @@ void draw_graph(float t_min, float t_max, float din_l, const float* marks, int n
     xstr(constrain(x - 40, 0, 400), GY1 + 4, 80, lab, nexcol::GRAY, 1);
   }
   xstr(0, 122, 60, isfinite(din_l) ? "DIN" : "OD", nexcol::GRAY, 0);
-  xstr(GX1 - 120, 122, 120, full_view ? "cel zajem" : "prehod", nexcol::GRAY, 2);
+  xstr(GX1 - 120, 122, 120, full_view ? L("cel zajem", "full capture") : L("prehod", "transition"), nexcol::GRAY, 2);
   for (int i = 0; i < n_marks; i++) {
     if (!isfinite(marks[i]) || marks[i] < t_min || marks[i] > t_max) continue;
     const int x = X(marks[i]);
@@ -227,27 +248,45 @@ String dark_text(JsonVariantConst x) {
   return fmt(x["din_d"] | NAN, 1);
 }
 
-// green / red mark next to t_s from the evaluation the ESP32 added (t_s limit, set shade ± 0.5);
-// the explanation goes to tStat
-void show_verdict(JsonDocument& r) {
+// the evaluation the ESP32 added (t_s limit, set shade ± 0.5): only for a darkening with a limit or a shade
+bool rated(JsonDocument& r) {
+  JsonVariantConst ev = r["eval"];
+  const char* type = r["type"] | "";
+  return (!strcmp(type, "darken") || !strcmp(type, "cycle")) && (!ev["ts_ok"].isNull() || !ev["shade_ok"].isNull());
+}
+
+// its explanation for tStat, "" when the result is not rated
+String verdict_text(JsonDocument& r) {
+  if (!rated(r)) return String();
   JsonVariantConst ev = r["eval"];
   const bool has_ts = !ev["ts_ok"].isNull(), has_shade = !ev["shade_ok"].isNull();
-  const char* type = r["type"] | "";
-  if ((strcmp(type, "darken") && strcmp(type, "cycle")) || (!has_ts && !has_shade)) {
-    nex.cmd("vis pVerdict,0");
-    idle_text = "Pripravljen";
-    return;
-  }
   const bool ts_ok = ev["ts_ok"] | true, shade_ok = ev["shade_ok"] | true;
   const uint32_t ts_max = ev["ts_max"] | 0;
   const float set = ev["shade_set"] | 0.0f;
-  nex.cmd("pVerdict.pic=" + String(ts_ok && shade_ok ? IC_OK : IC_FAIL));
+  if (!ts_ok) return L("Ne ustreza: t_s > ", "Fail: t_s > ") + String(ts_max) + " µs";
+  if (!shade_ok)
+    return L("Ne ustreza: DIN ", "Fail: DIN ") + fmt(r["din_d"] | NAN, 1) + L(" ni ", " is not ") + fmt_shade(set) +
+           " ± 0,5";
+  if (has_ts && has_shade) return L("Ustreza (t_s in stopnja DIN)", "Pass (t_s and DIN shade)");
+  if (has_ts) return L("Ustreza: t_s ≤ ", "Pass: t_s ≤ ") + String(ts_max) + " µs";
+  return L("Ustreza: DIN ", "Pass: DIN ") + fmt_shade(set) + " ± 0,5";
+}
+
+// tStat while nothing runs: the verdict of the shown result, else "ready"
+String idle_text() {
+  const String v = have_last ? verdict_text(last) : String();
+  return v.length() ? v : String(L("Pripravljen", "Ready"));
+}
+
+// green / red mark next to t_s; the explanation goes to tStat (idle_text)
+void show_verdict(JsonDocument& r) {
+  if (!rated(r)) {
+    nex.cmd("vis pVerdict,0");
+    return;
+  }
+  JsonVariantConst ev = r["eval"];
+  nex.cmd("pVerdict.pic=" + String((ev["ts_ok"] | true) && (ev["shade_ok"] | true) ? IC_OK : IC_FAIL));
   nex.cmd("vis pVerdict,1");
-  if (!ts_ok) idle_text = "Ne ustreza: t_s > " + String(ts_max) + " µs";
-  else if (!shade_ok) idle_text = "Ne ustreza: DIN " + fmt(r["din_d"] | NAN, 1) + " ni " + fmt_shade(set) + " ± 0,5";
-  else if (has_ts && has_shade) idle_text = "Ustreza (t_s in stopnja DIN)";
-  else if (has_ts) idle_text = "Ustreza: t_s ≤ " + String(ts_max) + " µs";
-  else idle_text = "Ustreza: DIN " + fmt_shade(set) + " ± 0,5";
 }
 
 // --- live view (mode LIVE) -------------------------------------------------------------------------
@@ -265,8 +304,8 @@ void live_grid() {
     nex.cmd("line " + String(GX0) + "," + String(y) + "," + String(GX1) + "," + String(y) + "," + String(nexcol::DARK));
     xstr(0, y - 8, GX0 - 4, LAB[k], nexcol::GRAY, 2);
   }
-  xstr(0, 122, 120, "fototok (A)", nexcol::GRAY, 0);
-  xstr(GX1 - 160, 122, 160, "zaslon = 21 s", nexcol::GRAY, 2);
+  xstr(0, 122, 120, L("fototok (A)", "photocurrent (A)"), nexcol::GRAY, 0);
+  xstr(GX1 - 160, 122, 160, L("zaslon = 21 s", "screen = 21 s"), nexcol::GRAY, 2);
   live_x = GX0;
   live_y = -1;  // no point yet
 }
@@ -290,7 +329,8 @@ void live_enter() {
   nex.text("t3x", "");
   nex.text("tDin", "");
   live_grid();
-  status(live_on ? "Meri = IR blisk · dotik grafa = LED" : "Meri = začni · dotik grafa = LED");
+  status(live_on ? L("Meri = IR blisk · dotik grafa = LED", "Start = IR flash · touch graph = LED")
+                 : L("Meri = začni · dotik grafa = LED", "Start = measure · touch graph = LED"));
 }
 
 String fmt_na(float na) {
@@ -319,13 +359,27 @@ void live_show(JsonDocument& ev) {
   String d;
   if (isfinite(iopen_na) && iopen_na > 0 && na > 0) {
     const float t = na / iopen_na;
-    d = "prepustnost " + fmt(t * 100.0f, t >= 0.1f ? 1 : 3, " %") + " · DIN " +
+    d = L("prepustnost ", "transm. ") + fmt(t * 100.0f, t >= 0.1f ? 1 : 3, " %") + " · DIN " +
         fmt(1.0f + 7.0f / 3.0f * log10f(1.0f / t), 1);
   } else {
-    d = (ev["wled"] | false) ? "bela LED vklop" : "bela LED izklop";
+    d = (ev["wled"] | false) ? L("bela LED vklop", "white LED on") : L("bela LED izklop", "white LED off");
   }
-  if (ev["sat"] | false) d += " · nasičeno";
+  if (ev["sat"] | false) d += L(" · nasičeno", " · saturated");
   nex.text("tDin", d);
+}
+
+// threshold notes come from the Pico in Slovenian
+String note_text(const char* note) {
+  static const char* const N[][2] = {
+      {"Maska ne zatemni niti pri največjem toku.", "No darkening even at the highest current."},
+      {"Meritev prekinjena.", "Test aborted."},
+      {"Maska se ni odprla.", "The helmet did not open."},
+      {"Maska zatemni že pri najmanjšem toku.", "Darkens already at the lowest current."},
+  };
+  if (disp_lang)
+    for (const auto& n : N)
+      if (!strcmp(note, n[0])) return n[1];
+  return note;
 }
 
 void show_result(JsonDocument& r) {
@@ -335,26 +389,29 @@ void show_result(JsonDocument& r) {
     JsonVariantConst st = r["stats"];
     nex.text("tTs", "t_s " + fmt_pm(st["ts"], 1, " µs"));
     if (cycle)  // the combined test: opening instead of 3x dark on the second line
-      nex.text("t3x", "odpiranje 90 % po " + fmt((float)(st["t_open90"][0] | NAN) / 1000.0f, 0, " ms") + " · " +
+      nex.text("t3x", L("odpiranje 90 % po ", "opening 90 % after ") +
+                          fmt((float)(st["t_open90"][0] | NAN) / 1000.0f, 0, " ms") + " · " +
                           String((int)(st["n"] | 0)) + "×");
-    else nex.text("t3x", "3× temno " + fmt_pm(st["t3x"], 1, " µs"));
+    else nex.text("t3x", L("3× temno ", "3× dark ") + fmt_pm(st["t3x"], 1, " µs"));
     const float din_l = r["din_l"] | NAN, din_d = r["din_d"] | NAN;
     const float set = r["eval"]["shade_set"] | 0.0f;
     // * = light state entered (mask profile), not measured against a calibration
     if (isfinite(din_l))
       nex.text("tDin", "DIN " + fmt(din_l, 1) + (strcmp(r["din_src"] | "", "known") ? "" : "*") + " → " + dark_text(r) +
-                           (set > 0 ? " (nast. " + fmt_shade(set) + ")" : String()));
+                           (set > 0 ? L(" (nast. ", " (set ") + fmt_shade(set) + ")" : String()));
     else if (r["dark_over"] | false)
-      nex.text("tDin", "ΔDIN > " + fmt(7.0f / 3.0f * (float)(r["d_od_max"] | NAN), 1) + " (brez kalibracije)");
-    else nex.text("tDin", "ΔDIN " + fmt(7.0f / 3.0f * (float)(st["d_od"][0] | NAN), 1) + " (brez kalibracije)");
+      nex.text("tDin", "ΔDIN > " + fmt(7.0f / 3.0f * (float)(r["d_od_max"] | NAN), 1) +
+                           L(" (brez kalibracije)", " (not calibrated)"));
+    else nex.text("tDin", "ΔDIN " + fmt(7.0f / 3.0f * (float)(st["d_od"][0] | NAN), 1) +
+                              L(" (brez kalibracije)", " (not calibrated)"));
   } else if (!strcmp(type, "open")) {
-    nex.text("tTs", "50 % po " + fmt((float)(r["t_open50"] | NAN) / 1000.0f, 1, " ms"));
-    nex.text("t3x", "90 % po " + fmt((float)(r["t_open90"] | NAN) / 1000.0f, 1, " ms"));
-    nex.text("tDin", "začetek " + fmt((float)(r["t_open_start"] | NAN) / 1000.0f, 1, " ms"));
+    nex.text("tTs", L("50 % po ", "50 % after ") + fmt((float)(r["t_open50"] | NAN) / 1000.0f, 1, " ms"));
+    nex.text("t3x", L("90 % po ", "90 % after ") + fmt((float)(r["t_open90"] | NAN) / 1000.0f, 1, " ms"));
+    nex.text("tDin", L("začetek ", "start ") + fmt((float)(r["t_open_start"] | NAN) / 1000.0f, 1, " ms"));
   } else if (!strcmp(type, "threshold")) {
-    nex.text("tTs", "Prag " + fmt(r["thr_ma"] | NAN, 1, " mA"));
-    nex.text("t3x", String((const char*)(r["note"] | "")));
-    nex.text("tDin", "utripanje " + String((int)(r["mod_hz"] | 0)) + " Hz");
+    nex.text("tTs", L("Prag ", "Threshold ") + fmt(r["thr_ma"] | NAN, 1, " mA"));
+    nex.text("t3x", note_text(r["note"] | ""));
+    nex.text("tDin", L("utripanje ", "modulation ") + String((int)(r["mod_hz"] | 0)) + " Hz");
   }
   show_verdict(r);
   draw_result_graph(r);
@@ -379,7 +436,7 @@ void show_main() {
   if (mode == LIVE) live_enter();
   else if (have_last) show_result(last);
   else nex.cmd("vis pVerdict,0");
-  if (mode != LIVE) status(pico.busy() ? String("Merim ...") : idle_text);
+  if (mode != LIVE) status(pico.busy() ? String(L("Merim ...", "Measuring ...")) : idle_text());
   draw_mask_head();
   update_icons();
   next_temp = 0;
@@ -387,9 +444,10 @@ void show_main() {
 
 // one line on the settings page; the details are on the WiFi page
 String wifi_line() {
-  if (net::is_ap()) return String("Dostopna točka ") + net::AP_SSID + " · " + net::ap_ip();
-  String s = net::sta_connected() ? net::home_ssid() + " · " + net::sta_ip() : "Povezujem: " + net::home_ssid();
-  if (net::ap_active()) s += " · + dostopna točka";
+  if (net::is_ap()) return String(L("Dostopna točka ", "Access point ")) + net::AP_SSID + " · " + net::ap_ip();
+  String s = net::sta_connected() ? net::home_ssid() + " · " + net::sta_ip()
+                                  : L("Povezujem: ", "Connecting: ") + net::home_ssid();
+  if (net::ap_active()) s += L(" · + dostopna točka", " · + access point");
   return s;
 }
 
@@ -415,8 +473,11 @@ void fill_wifi() {
   const String sig = String(sta ? "s" : "-") + (ap ? "a" : "-") + (net::is_ap() ? "f" : "-") + home + "|" + web_ip;
   if (sig == wifi_sig) return;
   wifi_sig = sig;
-  nex.text("wSsid", home.isEmpty() ? String("ni nastavljeno") : home);
-  nex.text("wMode", sta ? "povezano" : home.isEmpty() ? "–" : net::is_ap() ? "ni povezave" : "povezujem ...");
+  nex.text("wSsid", home.isEmpty() ? String(L("ni nastavljeno", "not set")) : home);
+  nex.text("wMode", sta              ? L("povezano", "connected")
+                    : home.isEmpty() ? "–"
+                    : net::is_ap()   ? L("ni povezave", "no connection")
+                                     : L("povezujem ...", "connecting ..."));
   nex.text("wIp", web_ip);
   nex.text("wHost", String(net::HOSTNAME) + ".local");
   nex.text("qWeb", "http://" + web_ip + "/");
@@ -425,18 +486,20 @@ void fill_wifi() {
     nex.text("qJoin", String("WIFI:T:WPA;S:") + net::AP_SSID + ";P:" + net::AP_PASS + ";;");
     nex.cmd("vis qJoin,1");
     nex.cmd("vis tJoinOff,0");
-    nex.text("wHint", String("Telefon poveži z ") + net::AP_SSID + " (geslo " + net::AP_PASS + "), nato odpri " +
-                          net::ap_ip() + ".");
+    nex.text("wHint", String(L("Telefon poveži z ", "Connect the phone to ")) + net::AP_SSID + L(" (geslo ", " (password ") +
+                          net::AP_PASS + L("), nato odpri ", "), then open ") + net::ap_ip() + ".");
   } else {
     nex.cmd("vis qJoin,0");
+    nex.text("tJoinOff", L("Dostopna točka je izklopljena", "Access point is off"));
     nex.cmd("vis tJoinOff,1");
-    nex.text("wHint", "Novo domače omrežje nastaviš v spletnem vmesniku; do njega prideš tudi prek dostopne točke.");
+    nex.text("wHint", L("Novo domače omrežje nastaviš v spletnem vmesniku; do njega prideš tudi prek dostopne točke.",
+                        "Set a new home network in the web interface; it is also reachable through the access point."));
   }
 }
 
 // --- history page (4): the last measurements from store's index -------------------------------------------
 String when(uint32_t t, uint32_t id) {
-  if (t < 1700000000u) return "meritev " + String(id);  // clock was not set
+  if (t < 1700000000u) return L("meritev ", "test ") + String(id);  // clock was not set
   const time_t tt = t;
   struct tm tmv;
   localtime_r(&tt, &tmv);
@@ -447,14 +510,15 @@ String when(uint32_t t, uint32_t id) {
 
 const char* mode_name(const char* type) {
   for (int i = 0; i < LIVE; i++)
-    if (!strcmp(type, MODE_CMD[i])) return MODE_NAME[i];
+    if (!strcmp(type, MODE_CMD[i])) return mode_text(i);
   return type;
 }
 
 String summary(JsonObjectConst e) {
   const char* type = e["type"] | "";
   if (!strcmp(type, "cycle"))
-    return "t_s " + fmt(e["ts"] | NAN, 1, " µs") + " · 90 % po " + fmt((float)(e["t_open90"] | NAN) / 1000.0f, 0, " ms");
+    return "t_s " + fmt(e["ts"] | NAN, 1, " µs") + L(" · 90 % po ", " · 90 % after ") +
+           fmt((float)(e["t_open90"] | NAN) / 1000.0f, 0, " ms");
   if (!strcmp(type, "darken")) {
     String s = "t_s " + fmt(e["ts"] | NAN, 1, " µs");
     const float din_l = e["din_l"] | NAN;
@@ -464,10 +528,10 @@ String summary(JsonObjectConst e) {
     return s;
   }
   if (!strcmp(type, "open"))
-    return "50 % po " + fmt((float)(e["t_open50"] | NAN) / 1000.0f, 1, " ms") + " · 90 % po " +
-           fmt((float)(e["t_open90"] | NAN) / 1000.0f, 1, " ms");
-  if (!strcmp(type, "threshold")) return "Prag " + fmt(e["thr_ma"] | NAN, 1, " mA");
-  return "brez rezultata";
+    return L("50 % po ", "50 % after ") + fmt((float)(e["t_open50"] | NAN) / 1000.0f, 1, " ms") +
+           L(" · 90 % po ", " · 90 % after ") + fmt((float)(e["t_open90"] | NAN) / 1000.0f, 1, " ms");
+  if (!strcmp(type, "threshold")) return L("Prag ", "Threshold ") + fmt(e["thr_ma"] | NAN, 1, " mA");
+  return L("brez rezultata", "no result");
 }
 
 void fill_history() {
@@ -480,7 +544,7 @@ void fill_history() {
     if (k < 0) {
       hist_ids[i] = 0;
       nex.text(na.c_str(), "");
-      nex.text(nb.c_str(), i == 0 ? "Ni shranjenih meritev" : "");
+      nex.text(nb.c_str(), i == 0 ? L("Ni shranjenih meritev", "No stored measurements") : "");
       continue;
     }
     JsonObjectConst e = a[k];
@@ -498,7 +562,7 @@ void open_history(int row) {
   have_last = true;
   full_view = false;
   show_main();
-  if (idle_text == "Pripravljen") status("Shranjena meritev " + String(hist_ids[row]));
+  if (!rated(last)) status(L("Shranjena meritev ", "Stored measurement ") + String(hist_ids[row]));
 }
 
 // --- mask page (5): profile, known light state, shade set on the filter --------------------------------
@@ -527,19 +591,20 @@ void fill_mask_page() {
   const int i = profile_index(p.as<JsonArrayConst>(), m.as<JsonVariantConst>());
   String name = String((const char*)(m["maker"] | "")) + " " + (const char*)(m["model"] | "");
   name.trim();
-  nex.text("tProf", name.length() ? name : String("brez maske"));
+  nex.text("tProf", name.length() ? name : String(L("brez maske", "no helmet")));
   String info;
   if (i >= 0) {
     JsonVariantConst pr = p[i];
-    if (!pr["manual"].isNull()) info = "ročno " + range_text(pr["manual"]);
-    if (!pr["auto"].isNull()) info += (info.length() ? " · samodejno " : "samodejno ") + range_text(pr["auto"]);
+    if (!pr["manual"].isNull()) info = L("ročno ", "manual ") + range_text(pr["manual"]);
+    if (!pr["auto"].isNull())
+      info += (info.length() ? L(" · samodejno ", " · auto ") : L("samodejno ", "auto ")) + range_text(pr["auto"]);
     const uint32_t ts = pr["ts_max_us"] | 0;
     if (ts) info += (info.length() ? " · t_s ≤ " : "t_s ≤ ") + String(ts) + " µs";
     if (!info.length()) info = String((const char*)(pr["note"] | ""));
   } else if (name.length()) {
-    info = "ni profila (vpisano v spletnem vmesniku)";
+    info = L("ni profila (vpisano v spletnem vmesniku)", "no profile (entered on the web page)");
   } else {
-    info = "Dotik odpre seznam profilov.";
+    info = L("Dotik odpre seznam profilov.", "Touch to open the profile list.");
   }
   nex.text("tInfo", info);
   const float light = m["din_light"] | 0.0f, shade = m["shade_set"] | 0.0f;
@@ -589,7 +654,7 @@ void fill_profiles() {
   for (int r = 0; r < PROF_ROWS; r++) {
     const int e = prof_page * PROF_ROWS + r;
     String t;
-    if (e == 0) t = "brez profila";
+    if (e == 0) t = L("brez profila", "no profile");
     else if (e < n) t = String((const char*)(profs[e - 1]["maker"] | "")) + " " + (const char*)(profs[e - 1]["model"] | "");
     t.trim();
     const String obj = "r" + String(r);
@@ -609,7 +674,7 @@ void open_profiles() {
   prof_page = (cur > 0 ? cur : 0) / PROF_ROWS;  // the screen with the current mask
   list_wiz = false;
   nex.page(P_PROFILES);
-  nex.text("tTitle", "Profil maske");
+  nex.text("tTitle", L("Profil maske", "Helmet profile"));
   fill_profiles();
 }
 
@@ -704,13 +769,15 @@ void save_settings() {
     p.putUInt("lim", limit_us);
     p.end();
     show_main();
-    status("Nastavitve shranjene");
+    status(L("Nastavitve shranjene", "Settings saved"));
   });
 }
 
+const char* busy_text() { return L("Meritev že poteka", "A test is already running"); }
+
 void start_measure() {
   if (sensor_taken()) {
-    status("Meritev že poteka");
+    status(busy_text());
     return;
   }
   had_error = false;
@@ -722,11 +789,11 @@ void start_measure() {
       live_led = true;
       live_send(false);
       live_grid();
-      status("Meri = IR blisk · dotik grafa = LED");
+      status(L("Meri = IR blisk · dotik grafa = LED", "Start = IR flash · touch graph = LED"));
     }
     return;
   }
-  if (!measure_cmd(MODE_CMD[mode])) status("Meritev že poteka");
+  if (!measure_cmd(MODE_CMD[mode])) status(busy_text());
 }
 
 // --- wizard: one mask from the maker to the result (firmware/README.md, "Čarovnik") -----------------------------
@@ -745,7 +812,8 @@ std::vector<String> wiz_items;    // rows of the list step, all screens
 std::vector<uint16_t> wiz_cols;   // their colours
 std::vector<int> wiz_ref;         // what a row stands for (profile index, shade x 2 ...), -1 = an action
 int wiz_page = 0;
-String wiz_err;                   // error of the last wizard test
+bool wiz_err = false;             // the last wizard test reported an error: its code and the Pico's message
+String wiz_err_code, wiz_err_msg;
 constexpr uint16_t COL_OK = 20047, COL_FAIL = 62090;
 
 void wiz_fill() {
@@ -810,17 +878,17 @@ void wiz_apply() {
 
 void wiz_run() {
   if (sensor_taken()) {
-    status("Meritev že poteka");
+    status(busy_text());
     return;
   }
   wiz_apply();
   wiz = W_RUN;
-  wiz_err = "";
+  wiz_err = false;
   list_wiz = false;
   live_stop();
   show_main();
   had_error = false;
-  status("Merim ...");
+  status(L("Merim ...", "Measuring ..."));
   measure_cmd("cycle");  // darkening + opening: the best check of a mask (after the room light, if that is on)
 }
 
@@ -830,31 +898,35 @@ void wiz_result() {
   wiz_ref.clear();
   const char* type = last["type"] | "";
   if (had_error || !have_last || strcmp(type, "cycle")) {
-    wiz_row("Test ni uspel" + (wiz_err.length() ? ": " + wiz_err : String()), -1, COL_FAIL);
+    wiz_row(L("Test ni uspel", "Test failed") +
+                (wiz_err ? ": " + err_text(wiz_err_code.c_str(), wiz_err_msg.c_str(), L("napaka", "error")) : String()),
+            -1, COL_FAIL);
     wiz_row("", -1);
-    wiz_row("Ponovi test", 1, COL_ACCENT);
-    wiz_row("Nazaj na pripravo", 2);
+    wiz_row(L("Ponovi test", "Repeat the test"), 1, COL_ACCENT);
+    wiz_row(L("Nazaj na pripravo", "Back to the preparation"), 2);
     wiz_row("", -1);
-    wiz_row("Konec", 3);
+    wiz_row(L("Konec", "Finish"), 3);
   } else {
     JsonVariantConst ev = last["eval"];
     const bool has_ts = !ev["ts_ok"].isNull(), has_shade = !ev["shade_ok"].isNull();
     const bool ok = (ev["ts_ok"] | true) && (ev["shade_ok"] | true);
-    if (!has_ts && !has_shade) wiz_row("Brez ocene (ni meje t_s ne stopnje)", -1);
-    else wiz_row(ok ? "USTREZA" : "NE USTREZA", -1, ok ? COL_OK : COL_FAIL);
+    if (!has_ts && !has_shade) wiz_row(L("Brez ocene (ni meje t_s ne stopnje)", "Not rated (no t_s limit, no shade set)"), -1);
+    else wiz_row(ok ? L("USTREZA", "PASS") : L("NE USTREZA", "FAIL"), -1, ok ? COL_OK : COL_FAIL);
     const uint32_t ts_max = ev["ts_max"] | 0;
-    wiz_row("t_s " + fmt(last["stats"]["ts"][0] | NAN, 1, " µs") + (ts_max ? " (meja " + String(ts_max) + " µs)" : String()), -1,
+    wiz_row("t_s " + fmt(last["stats"]["ts"][0] | NAN, 1, " µs") +
+                (ts_max ? L(" (meja ", " (limit ") + String(ts_max) + " µs)" : String()), -1,
             has_ts ? ((ev["ts_ok"] | true) ? COL_TEXT : COL_FAIL) : COL_TEXT);
     const float set = ev["shade_set"] | 0.0f;
-    wiz_row("Temno stanje DIN " + dark_text(last) + (set > 0 ? " (nastavljeno " + fmt_shade(set) + ")" : String()), -1,
+    wiz_row(L("Temno stanje DIN ", "Dark state DIN ") + dark_text(last) +
+                (set > 0 ? L(" (nastavljeno ", " (set ") + fmt_shade(set) + ")" : String()), -1,
             has_shade ? ((ev["shade_ok"] | true) ? COL_TEXT : COL_FAIL) : COL_TEXT);
-    if (last["dark_over"] | false) wiz_row("Zunaj merilnega območja: ni ocenjeno", -1);
-    wiz_row("Graf in podrobnosti", 4);
-    wiz_row("Naslednja maska istega modela", 5, COL_ACCENT);
-    wiz_row("Nova maska", 6);
+    if (last["dark_over"] | false) wiz_row(L("Zunaj merilnega območja: ni ocenjeno", "Beyond the measuring range: not rated"), -1);
+    wiz_row(L("Graf in podrobnosti", "Graph and details"), 4);
+    wiz_row(L("Naslednja maska istega modela", "Next helmet of the same model"), 5, COL_ACCENT);
+    wiz_row(L("Nova maska", "New helmet"), 6);
   }
   wiz_page = 0;
-  wiz_list("7/7 Rezultat");
+  wiz_list(L("7/7 Rezultat", "7/7 Result"));
 }
 
 void wiz_go(WizStep s) {
@@ -877,11 +949,11 @@ void wiz_go(WizStep s) {
       }
       std::sort(makers.begin(), makers.end(), [](const String& a, const String& b) { return strcasecmp(a.c_str(), b.c_str()) < 0; });
       for (const String& mk : makers) wiz_row(mk, 0, mk.equalsIgnoreCase(wd.maker) ? COL_ACCENT : COL_TEXT);
-      wiz_row("Drug proizvajalec ...", -1, COL_TEXT2);
-      wiz_list("1/7 Proizvajalec");
+      wiz_row(L("Drug proizvajalec ...", "Other manufacturer ..."), -1, COL_TEXT2);
+      wiz_list(L("1/7 Proizvajalec", "1/7 Manufacturer"));
       break;
     }
-    case W_MAKER_KB: wiz_kb("Proizvajalec", wd.maker); break;
+    case W_MAKER_KB: wiz_kb(L("Proizvajalec", "Manufacturer"), wd.maker); break;
     case W_MODEL: {
       std::vector<int> idx;
       for (size_t i = 0; i < profs.size(); i++)
@@ -892,15 +964,15 @@ void wiz_go(WizStep s) {
         wiz_row(String((const char*)(profs[i]["model"] | "")) + (*art ? String(" · ") + art : String()), i,
                 i == wd.prof ? COL_ACCENT : COL_TEXT);
       }
-      wiz_row("Drug model ...", -1, COL_TEXT2);
+      wiz_row(L("Drug model ...", "Other model ..."), -1, COL_TEXT2);
       wiz_list("2/7 Model");
       break;
     }
     case W_MODEL_KB: wiz_kb("Model", wd.model); break;
-    case W_SN: wiz_kb("3/7 Serijska številka", wd.sn); break;
+    case W_SN: wiz_kb(L("3/7 Serijska številka", "3/7 Serial number"), wd.sn); break;
     case W_OWNER:
       if (!wd.owner.length()) wd.owner = store.owner_of(wd.sn);  // a known mask: its customer
-      wiz_kb("4/7 Stranka (lastnik)", wd.owner);
+      wiz_kb(L("4/7 Stranka (lastnik)", "4/7 Customer (owner)"), wd.owner);
       break;
     case W_SHADE: {
       float lo = 5, hi = 14;
@@ -909,20 +981,20 @@ void wiz_go(WizStep s) {
         hi = floorf(profs[wd.prof]["manual"][1] | 14.0f);
       }
       for (float v = lo; v <= hi + 0.01f; v += 1.0f)
-        wiz_row("Stopnja " + fmt_shade(v), (int)lroundf(v * 2), fabsf(v - wd.shade) < 0.01f ? COL_ACCENT : COL_TEXT);
-      wiz_row("Brez stopnje (temno stanje ni ocenjeno)", 0, COL_TEXT2);
-      wiz_list("5/7 Stopnja");
+        wiz_row(L("Stopnja ", "Shade ") + fmt_shade(v), (int)lroundf(v * 2), fabsf(v - wd.shade) < 0.01f ? COL_ACCENT : COL_TEXT);
+      wiz_row(L("Brez stopnje (temno stanje ni ocenjeno)", "No shade (the dark state is not rated)"), 0, COL_TEXT2);
+      wiz_list(L("5/7 Stopnja", "5/7 Shade"));
       break;
     }
     case W_PREP: {
       const String sh = wd.shade > 0 ? fmt_shade(wd.shade) : String("-");
-      wiz_row("Maska ima sobno temperaturo", -1);
-      wiz_row("Na maski stopnja " + sh + ", samodejna izklopljena", -1);
-      wiz_row("Način varjenja (ne brušenje), maska vklopljena", -1);
-      wiz_row("Maska na glavi, nos na notranji leči", -1);
-      wiz_row("Stojalo k maski, cevka na zunanji leči", -1);
-      wiz_row("Začni test →", 1, COL_ACCENT);
-      wiz_list("6/7 Priprava");
+      wiz_row(L("Maska ima sobno temperaturo", "Helmet at room temperature"), -1);
+      wiz_row(L("Na maski stopnja ", "Helmet set to shade ") + sh + L(", samodejna izklopljena", ", auto shade off"), -1);
+      wiz_row(L("Način varjenja (ne brušenje), maska vklopljena", "Welding mode (not grinding), helmet on"), -1);
+      wiz_row(L("Maska na glavi, nos na notranji leči", "Helmet on the head, nose on the inner lens"), -1);
+      wiz_row(L("Stojalo k maski, cevka na zunanji leči", "Stand to the helmet, tube on the outer lens"), -1);
+      wiz_row(L("Začni test →", "Start the test →"), 1, COL_ACCENT);
+      wiz_list(L("6/7 Priprava", "6/7 Preparation"));
       break;
     }
     case W_RESULT: wiz_result(); break;
@@ -1093,8 +1165,8 @@ void on_touch(uint8_t page, uint8_t id) {
     if (id == 6) save_settings();
     else if (id == 7) {
       show_main();
-      status("Kalibracija: odstrani masko ...");
-      if (!measure_cmd("calibrate")) status("Meritev že poteka");
+      status(L("Kalibracija: odstrani masko ...", "Calibration: remove the helmet ..."));
+      if (!measure_cmd("calibrate")) status(busy_text());
     } else if (id == 8) {  // tWifi row
       nex.page(P_WIFI);
       wifi_sig = "";
@@ -1129,16 +1201,87 @@ void on_touch(uint8_t page, uint8_t id) {
     else if (id >= 2 && id < 2 + 2 * HISTORY_ROWS) open_history((id - 2) / 2);  // hA_i = 2 + 2i, hB_i = 3 + 2i
   }
 }
-// brightness, sleep timer and wake on touch: the display forgets them when it restarts
+
+void send_lang() { nex.cmd("main.vLang.val=" + String(disp_lang)); }
+
+// The current page once more after a language change: entering it runs its preinit, which picks the background
+// pictures by main.vLang; then its texts in the new language.
+void redraw() {
+  switch (nex.current_page()) {
+    case P_MAIN: show_main(); break;
+    case P_SETTINGS:  // its numbers and cEts are global and keep what was typed; only the WiFi line is ours
+      nex.page(P_SETTINGS);
+      nex.text("tWifi", wifi_line());
+      break;
+    case P_WIFI:
+      nex.page(P_WIFI);
+      wifi_sig = "";
+      fill_wifi();
+      break;
+    case P_HISTORY:
+      nex.page(P_HISTORY);
+      fill_history();
+      break;
+    case P_MASK:
+      nex.page(P_MASK);
+      fill_mask_page();
+      break;
+    case P_PROFILES:
+      nex.page(P_PROFILES);
+      if (list_wiz) {  // a wizard list: its rows again, on the same screen
+        const int pg = wiz_page;
+        wiz_go(wiz);
+        if (pg) {
+          wiz_page = pg;
+          wiz_fill();
+        }
+      } else {
+        nex.text("tTitle", L("Profil maske", "Helmet profile"));
+        fill_profiles();
+      }
+      break;
+    case P_KBD:  // a wizard text step: keep what was typed but not confirmed yet
+      if (wiz == W_OFF) {
+        show_main();
+        break;
+      }
+      nex.get_txt("kIn", [](bool ok, const String& typed) {
+        if (nex.current_page() != P_KBD || wiz == W_OFF) return;
+        wiz_go(wiz);
+        if (ok) nex.text("kIn", typed);
+      });
+      break;
+    default: break;  // the numpad: the Nextion fills it; the page opened next picks the language up
+  }
+}
+
+// brightness, sleep timer, wake on touch and the language: the display forgets them when it restarts
 void apply_display() {
   nex.cmd("dim=" + String(disp_dim));
   nex.cmd("thsp=" + String(disp_sleep));  // 0 = never; the display accepts 3..65535 s
   nex.cmd("thup=1");                       // a touch wakes it (that touch presses nothing, see Nextion::frame)
+  send_lang();
+}
+
+// the display is awake again (a touch, or START woke it): redraw what it may have missed
+void woke() {
+  if (lang_redraw) {  // the language changed while it slept
+    lang_redraw = false;
+    send_lang();
+    redraw();
+  } else if (nex.current_page() == P_MAIN) {
+    show_main();
+  }
 }
 
 void on_display(uint8_t code) {
-  if (code == 0x88) apply_display();  // the display restarted on its own (e.g. a dip of the power bank)
-  if ((code == 0x87 || code == 0x88) && nex.current_page() == P_MAIN) show_main();  // it may have missed updates
+  if (code == 0x88) {  // the display restarted on its own (e.g. a dip of the power bank)
+    apply_display();
+    lang_redraw = false;
+    show_main();  // it starts on page 0, before vLang is set again: enter it once more, whatever page we thought it on
+  } else if (code == 0x87) {
+    woke();
+  }
 }
 }  // namespace
 
@@ -1150,22 +1293,26 @@ void begin() {
   limit_us = p.getUInt("lim", 0);
   disp_dim = constrain(p.getInt("dim", 100), 10, 100);
   disp_sleep = constrain(p.getInt("sleep", 0), 0, 65535);
+  disp_lang = p.getUChar("lang", 1) ? 1 : 0;
   p.end();
   nex.begin(on_touch);
   nex.on_event(on_display);
   apply_display();
+  nex.page(P_MAIN);  // nex.begin opened it before vLang was set: again, so its preinit picks the language
   show_mode();
-  status("Zagon ...");
+  status(L("Zagon ...", "Starting ..."));
 }
 
-void set_display(int dim, int sleep_s) {
-  disp_new_sleep = sleep_s <= 0 ? 0 : constrain(sleep_s, 3, 65535);
-  disp_new_dim = constrain(dim, 10, 100);
+void set_display(int dim, int sleep_s, int lang) {
+  if (sleep_s >= 0) disp_new_sleep = sleep_s == 0 ? 0 : constrain(sleep_s, 3, 65535);
+  if (dim >= 0) disp_new_dim = constrain(dim, 10, 100);
+  if (lang >= 0) disp_new_lang = lang ? 1 : 0;
 }
 
 void display_json(JsonDocument& out) {
   out["dim"] = disp_dim;
   out["sleep_s"] = disp_sleep;
+  out["lang"] = disp_lang ? "en" : "sl";
   out["asleep"] = nex.asleep();
   JsonArray rx = out["rx"].to<JsonArray>();
   for (const auto& it : nex.rx_log()) rx.add(it.n > 1 ? it.s + "x" + String(it.n) : it.s);
@@ -1173,11 +1320,20 @@ void display_json(JsonDocument& out) {
 
 void loop() {
   nex.loop();
-  if (disp_new_dim >= 0) {  // from the web page
-    disp_sleep = disp_new_sleep;
-    disp_dim = disp_new_dim;
-    disp_new_dim = -1;
+  // from the web page
+  const int new_dim = disp_new_dim.exchange(-1), new_sleep = disp_new_sleep.exchange(-1);
+  const int new_lang = disp_new_lang.exchange(-1);
+  if (new_dim >= 0 || new_sleep >= 0) {
+    if (new_dim >= 0) disp_dim = new_dim;
+    if (new_sleep >= 0) disp_sleep = new_sleep;
     apply_display();
+    disp_save_at = millis() + 3000;
+  }
+  if (new_lang >= 0 && new_lang != disp_lang) {
+    disp_lang = new_lang;
+    send_lang();
+    if (nex.asleep()) lang_redraw = true;  // redrawn when it wakes
+    else redraw();
     disp_save_at = millis() + 3000;
   }
   if (disp_save_at && (int32_t)(millis() - disp_save_at) >= 0 && !pico.busy()) {
@@ -1186,6 +1342,7 @@ void loop() {
     p.begin("ui", false);
     p.putInt("dim", disp_dim);
     p.putInt("sleep", disp_sleep);
+    p.putUChar("lang", disp_lang);
     p.end();
   }
   static uint32_t next_second = 0;
@@ -1200,8 +1357,8 @@ void loop() {
   if (live_on && (int32_t)(millis() - live_keep_at) >= 0) live_send(false);
   if ((int32_t)(millis() - next_temp) >= 0 && nex.current_page() == P_MAIN) {
     next_temp = millis() + 3000;
-    String s = "Kaseta " + fmt(ntc_c, 1, " °C");
-    if (isfinite(ambient.celsius())) s += "  okolica " + fmt(ambient.celsius(), 1, " °C");
+    String s = L("Kaseta ", "Cassette ") + fmt(ntc_c, 1, " °C");
+    if (isfinite(ambient.celsius())) s += L("  okolica ", "  ambient ") + fmt(ambient.celsius(), 1, " °C");
     if (isfinite(ambient.humidity())) s += " " + fmt(ambient.humidity(), 0, " %");
     nex.text("tTemp", s);
   }
@@ -1211,16 +1368,17 @@ void on_pico_event(JsonDocument& ev) {
   const char* e = ev["ev"] | "";
   if (!strcmp(e, "button") && nex.asleep()) {  // START on the tester: someone is there, show what it does
     nex.wake();
-    if (nex.current_page() == P_MAIN) show_main();
+    woke();
   }
   if (!strcmp(e, "hello") || !strcmp(e, "pong")) {
-    if (!had_error) status(idle_text);
+    if (!had_error) status(idle_text());
   } else if (!strcmp(e, "busy")) {
-    status("Merim ...");
+    status(L("Merim ...", "Measuring ..."));
   } else if (!strcmp(e, "progress")) {
-    status("Merim " + String((int)(ev["run"] | 0)) + "/" + String((int)(ev["of"] | 0)));
+    status(L("Merim ", "Measuring ") + String((int)(ev["run"] | 0)) + "/" + String((int)(ev["of"] | 0)));
   } else if (!strcmp(e, "step")) {
-    status("Prag: " + fmt(ev["ma"] | NAN, 1, " mA") + ((ev["dark"] | false) ? " zatemni" : " ne zatemni"));
+    status(L("Prag: ", "Threshold: ") + fmt(ev["ma"] | NAN, 1, " mA") +
+           ((ev["dark"] | false) ? L(" zatemni", " darkens") : L(" ne zatemni", " does not darken")));
   } else if (!strcmp(e, "result")) {
     last.set(ev);
     have_last = true;
@@ -1228,38 +1386,42 @@ void on_pico_event(JsonDocument& ev) {
     if (nex.current_page() == P_MAIN) show_result(last);
   } else if (!strcmp(e, "error")) {
     had_error = true;
-    const char* s = short_error(ev["code"] | "");
-    status(String(s ? s : (const char*)(ev["msg"] | "Napaka")));
-    if (wiz == W_RUN) wiz_err = s ? s : (const char*)(ev["msg"] | "napaka");
+    status(err_text(ev["code"] | "", ev["msg"] | "", L("Napaka", "Error")));
+    if (wiz == W_RUN) {
+      wiz_err = true;
+      wiz_err_code = (const char*)(ev["code"] | "");
+      wiz_err_msg = (const char*)(ev["msg"] | "");
+    }
   } else if (!strcmp(e, "calibrated")) {
     iopen_na = ev["iopen_na"] | NAN;
-    status("Kalibrirano: brez maske " + fmt((float)(ev["iopen_na"] | NAN) / 1000.0f, 1, " µA"));
+    status(L("Kalibrirano: brez maske ", "Calibrated: no helmet ") + fmt((float)(ev["iopen_na"] | NAN) / 1000.0f, 1, " µA"));
   } else if (!strcmp(e, "light")) {
-    status("Svetloba " + fmt((float)(ev["i_l_na"] | NAN) / 1000.0f, 1, " µA") + ", obseg " +
+    status(L("Svetloba ", "Light ") + fmt((float)(ev["i_l_na"] | NAN) / 1000.0f, 1, " µA") + L(", obseg ", ", range ") +
            String((const char*)(ev["range"] | "")));
   } else if (!strcmp(e, "status")) {
     ntc_c = ev["ntc_c"] | NAN;
     iopen_na = (ev["cal"] | false) ? (float)(ev["iopen_na"] | NAN) : NAN;
   } else if (!strcmp(e, "done")) {
-    if (!had_error) status(idle_text);
+    if (!had_error) status(idle_text());
     if (wiz == W_RUN) wiz_go(W_RESULT);
   } else if (!strcmp(e, "live")) {  // also when the web page started it
     if (mode == LIVE && nex.current_page() == P_MAIN) live_show(ev);
   } else if (!strcmp(e, "live_end")) {
     live_on = false;
-    if (mode == LIVE && nex.current_page() == P_MAIN) status("Ustavljeno · Meri = začni");
+    if (mode == LIVE && nex.current_page() == P_MAIN) status(L("Ustavljeno · Meri = začni", "Stopped · Start = measure"));
   }
 }
 
 void on_saved(uint32_t id) { (void)id; }
 
-void notice(const String& s) { status(s); }
+void notice(const String& sl, const String& en) { status(disp_lang ? en : sl); }
 
 uint32_t ts_limit() { return limit_us; }
 
 void refresh() {
   nex.reinit();
   apply_display();
+  lang_redraw = false;
   show_main();
 }
 }  // namespace ui

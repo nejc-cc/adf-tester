@@ -135,6 +135,13 @@ void Nextion::frame() {
       poll_dark_ = false;
       if (event_) event_(0x86);
       break;
+    case 0x68:  // touch while asleep (x, y, press/release); with thup=1 it wakes, 0x87 may follow or not
+      note("68");
+      if (asleep_) {
+        woke_ms_ = millis() | 1;
+        woke();
+      }
+      break;
     case 0x87:  // woke up on a touch (thup=1)
       note("87");
       woke_ms_ = millis() | 1;

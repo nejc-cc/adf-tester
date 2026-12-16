@@ -50,6 +50,7 @@ def gerbers():
 
 
 def assembly():
+    # file names are Slovenian: zgoraj = top, spodaj = bottom
     for side, layers, extra in (("zgoraj", "Edge.Cuts,F.Mask,F.Silkscreen", []), ("spodaj", "Edge.Cuts,B.Mask,B.Silkscreen", ["--mirror"])):
         pdf = os.path.join(FAB, "%s_sestava_%s.pdf" % (NAME, side))
         run("pcb", "export", "pdf", "--layers", layers, "--mode-single",
@@ -60,6 +61,8 @@ def assembly():
 
 def parts_list():
     csv = os.path.join(FAB, NAME + "_BOM.csv")
+    # Slovenian column labels (Oznake = refs, Vrednost = value, Odtis = footprint, Kos = qty);
+    # make_sestava_karta.py reads the CSV by these names.
     run("sch", "export", "bom", "--fields", "Reference,Value,Footprint,MPN,${QUANTITY}",
         "--labels", "Oznake,Vrednost,Odtis,MPN,Kos", "--group-by", "Value,Footprint,MPN",
         "--ref-range-delimiter", "", "-o", csv, SCH)

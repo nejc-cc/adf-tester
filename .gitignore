@@ -34,3 +34,9 @@ ESP32-S3-Zero-Sch.pdf
 
 # Nextion: downloaded font archives (the generated .zi fonts are committed)
 firmware/nextion/*.zip
+
+# Python
+__pycache__/
+
+# Nextion: compiled display program (built from the .HMI in Nextion Editor)
+*.tft

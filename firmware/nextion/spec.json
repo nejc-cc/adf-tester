@@ -7,7 +7,11 @@
     "img/wifi_0.png", "img/wifi_1.png", "img/history_0.png", "img/history_1.png",
     "img/ic_wifi.png", "img/ic_ap.png", "img/ic_wifioff.png", "img/ic_pico.png", "img/ic_picooff.png", "img/ic_ok.png", "img/ic_fail.png",
     "img/mask_0.png", "img/mask_1.png", "img/profiles_0.png", "img/profiles_1.png",
-    "img/keyboard_0.png", "img/keyboard_1.png"
+    "img/keyboard_0.png", "img/keyboard_1.png",
+    "img/main_0_en.png", "img/main_1_en.png", "img/settings_0_en.png", "img/settings_1_en.png",
+    "img/numpad_0_en.png", "img/numpad_1_en.png", "img/wifi_0_en.png", "img/wifi_1_en.png",
+    "img/history_0_en.png", "img/history_1_en.png", "img/mask_0_en.png", "img/mask_1_en.png",
+    "img/profiles_0_en.png", "img/profiles_1_en.png", "img/keyboard_0_en.png", "img/keyboard_1_en.png"
   ],
   "fonts": ["inter_medium_24.zi", "inter_medium_16.zi", "inter_16.zi", "inter_40_stevilke.zi"],
   "program_s": [
@@ -34,7 +38,7 @@
   "pages": [
     {
       "name": "main", "atts": {"pic": 0},
-      "events": {"preinit": ["vis pVerdict,0"]},
+      "events": {"preinit": ["vis pVerdict,0", "if(main.vLang.val==1)", "{", "  main.pic=23", "  bMeasure.picc=23", "  bMeasure.picc2=24", "  bMode.picc=23", "  bMode.picc2=24", "  bSet.picc=23", "  bSet.picc2=24", "  bHist.picc=23", "  bHist.picc2=24", "  bWiz.picc=23", "  bWiz.picc2=24", "}"]},
       "components": [
         {"type": "text", "name": "tStat", "x": 8, "y": 86, "w": 292, "h": 17, "pco": 18014, "txt_maxl": 80},
         {"type": "text", "name": "tTs", "x": 8, "y": 22, "w": 262, "h": 28, "font": 0, "txt_maxl": 32},
@@ -50,32 +54,35 @@
         {"type": "picture", "name": "pPico", "x": 280, "y": 3, "w": 20, "h": 20, "pic": 14},
         {"type": "picture", "name": "pVerdict", "x": 274, "y": 23, "w": 26, "h": 26, "pic": 15},
         {"type": "hotspot", "name": "hGraph", "x": 0, "y": 120, "w": 480, "h": 200, "send_id": "release"},
-        {"type": "button", "name": "bWiz", "x": 424, "y": 6, "w": 48, "h": 56, "picc": 0, "picc2": 1, "send_id": "release"}
+        {"type": "button", "name": "bWiz", "x": 424, "y": 6, "w": 48, "h": 56, "picc": 0, "picc2": 1, "send_id": "release"},
+        {"type": "variable", "name": "vLang", "val": 1}
       ]
     },
     {
       "name": "settings", "atts": {"pic": 2},
+      "events": {"preinit": ["if(main.vLang.val==1)", "{", "  settings.pic=25", "  cEts.picc=25", "  cEts.picc2=26", "  bSave.picc=25", "  bSave.picc2=26", "  bCal.picc=25", "  bCal.picc2=26", "  bBack.picc=25", "  bBack.picc2=26", "  bMask.picc=25", "  bMask.picc2=26", "}"]},
       "components": [
         {"type": "number", "name": "nIr", "x": 148, "y": 68, "w": 76, "h": 32,
-         "events": {"release": ["numpad.kSrc.val=1", "numpad.kMin.val=0", "numpad.kMax.val=300", "numpad.kTitle.txt=\"Tok IR\"", "numpad.kHint.txt=\"mA, 0–300\"", "numpad.kShow.val=nIr.val", "numpad.kNew.val=1", "page numpad"]}},
+         "events": {"release": ["numpad.kSrc.val=1", "numpad.kMin.val=0", "numpad.kMax.val=300", "if(main.vLang.val==1)", "{", "  numpad.kTitle.txt=\"IR current\"", "  numpad.kHint.txt=\"mA, 0–300\"", "}else", "{", "  numpad.kTitle.txt=\"Tok IR\"", "  numpad.kHint.txt=\"mA, 0–300\"", "}", "numpad.kShow.val=nIr.val", "numpad.kNew.val=1", "page numpad"]}},
         {"type": "number", "name": "nHz", "x": 384, "y": 68, "w": 76, "h": 32,
-         "events": {"release": ["numpad.kSrc.val=2", "numpad.kMin.val=0", "numpad.kMax.val=20000", "numpad.kTitle.txt=\"Utripanje\"", "numpad.kHint.txt=\"Hz, 0 = trajno, do 20000\"", "numpad.kShow.val=nHz.val", "numpad.kNew.val=1", "page numpad"]}},
+         "events": {"release": ["numpad.kSrc.val=2", "numpad.kMin.val=0", "numpad.kMax.val=20000", "if(main.vLang.val==1)", "{", "  numpad.kTitle.txt=\"Modulation\"", "  numpad.kHint.txt=\"Hz, 0 = steady, up to 20000\"", "}else", "{", "  numpad.kTitle.txt=\"Utripanje\"", "  numpad.kHint.txt=\"Hz, 0 = trajno, do 20000\"", "}", "numpad.kShow.val=nHz.val", "numpad.kNew.val=1", "page numpad"]}},
         {"type": "number", "name": "nDuty", "x": 148, "y": 126, "w": 76, "h": 32,
-         "events": {"release": ["numpad.kSrc.val=3", "numpad.kMin.val=5", "numpad.kMax.val=95", "numpad.kTitle.txt=\"Vklop\"", "numpad.kHint.txt=\"% časa, 5–95\"", "numpad.kShow.val=nDuty.val", "numpad.kNew.val=1", "page numpad"]}},
+         "events": {"release": ["numpad.kSrc.val=3", "numpad.kMin.val=5", "numpad.kMax.val=95", "if(main.vLang.val==1)", "{", "  numpad.kTitle.txt=\"Duty cycle\"", "  numpad.kHint.txt=\"% of time, 5–95\"", "}else", "{", "  numpad.kTitle.txt=\"Vklop\"", "  numpad.kHint.txt=\"% časa, 5–95\"", "}", "numpad.kShow.val=nDuty.val", "numpad.kNew.val=1", "page numpad"]}},
         {"type": "number", "name": "nReps", "x": 384, "y": 126, "w": 76, "h": 32,
-         "events": {"release": ["numpad.kSrc.val=4", "numpad.kMin.val=1", "numpad.kMax.val=16", "numpad.kTitle.txt=\"Ponovitve\"", "numpad.kHint.txt=\"1–16\"", "numpad.kShow.val=nReps.val", "numpad.kNew.val=1", "page numpad"]}},
+         "events": {"release": ["numpad.kSrc.val=4", "numpad.kMin.val=1", "numpad.kMax.val=16", "if(main.vLang.val==1)", "{", "  numpad.kTitle.txt=\"Repetitions\"", "  numpad.kHint.txt=\"1–16\"", "}else", "{", "  numpad.kTitle.txt=\"Ponovitve\"", "  numpad.kHint.txt=\"1–16\"", "}", "numpad.kShow.val=nReps.val", "numpad.kNew.val=1", "page numpad"]}},
         {"type": "dual", "name": "cEts", "vscope": "global", "x": 148, "y": 176, "w": 84, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"},
         {"type": "button", "name": "bSave", "x": 244, "y": 270, "w": 228, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"},
         {"type": "button", "name": "bCal", "x": 8, "y": 270, "w": 228, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"},
         {"type": "text", "name": "tWifi", "vscope": "global", "x": 42, "y": 229, "w": 400, "h": 34, "bco": 6405, "txt_maxl": 80, "isbr": true, "send_id": "release"},
         {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"},
         {"type": "number", "name": "nLim", "x": 384, "y": 182, "w": 76, "h": 32,
-         "events": {"release": ["numpad.kSrc.val=5", "numpad.kMin.val=0", "numpad.kMax.val=99999", "numpad.kTitle.txt=\"Meja t_s\"", "numpad.kHint.txt=\"µs, 0 = brez ocene\"", "numpad.kShow.val=nLim.val", "numpad.kNew.val=1", "page numpad"]}},
+         "events": {"release": ["numpad.kSrc.val=5", "numpad.kMin.val=0", "numpad.kMax.val=99999", "if(main.vLang.val==1)", "{", "  numpad.kTitle.txt=\"t_s limit\"", "  numpad.kHint.txt=\"µs, 0 = no verdict\"", "}else", "{", "  numpad.kTitle.txt=\"Meja t_s\"", "  numpad.kHint.txt=\"µs, 0 = brez ocene\"", "}", "numpad.kShow.val=nLim.val", "numpad.kNew.val=1", "page numpad"]}},
         {"type": "button", "name": "bMask", "x": 344, "y": 4, "w": 128, "h": 44, "picc": 2, "picc2": 3, "send_id": "release"}
       ]
     },
     {
       "name": "numpad", "atts": {"pic": 4},
+      "events": {"preinit": ["if(main.vLang.val==1)", "{", "  numpad.pic=27", "  b1.picc=27", "  b1.picc2=28", "  b2.picc=27", "  b2.picc2=28", "  b3.picc=27", "  b3.picc2=28", "  b4.picc=27", "  b4.picc2=28", "  b5.picc=27", "  b5.picc2=28", "  b6.picc=27", "  b6.picc2=28", "  b7.picc=27", "  b7.picc2=28", "  b8.picc=27", "  b8.picc2=28", "  b9.picc=27", "  b9.picc2=28", "  bClr.picc=27", "  bClr.picc2=28", "  b0.picc=27", "  b0.picc2=28", "  bBks.picc=27", "  bBks.picc2=28", "  bOk.picc=27", "  bOk.picc2=28", "  bCancel.picc=27", "  bCancel.picc2=28", "}"]},
       "components": [
         {"type": "text", "name": "kTitle", "vscope": "global", "x": 8, "y": 8, "w": 216, "h": 20, "txt_maxl": 20},
         {"type": "text", "name": "kHint", "vscope": "global", "x": 8, "y": 30, "w": 216, "h": 16, "font": 2, "pco": 42326, "txt_maxl": 32},
@@ -112,6 +119,7 @@
     },
     {
       "name": "wifi", "atts": {"pic": 6},
+      "events": {"preinit": ["if(main.vLang.val==1)", "{", "  wifi.pic=29", "  bBack.picc=29", "  bBack.picc2=30", "  cAp.picc=29", "  cAp.picc2=30", "  tJoinOff.txt=\"Access point is off\"", "}"]},
       "components": [
         {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 6, "picc2": 7, "send_id": "release"},
         {"type": "dual", "name": "cAp", "vscope": "local", "x": 384, "y": 270, "w": 84, "h": 44, "picc": 6, "picc2": 7, "send_id": "release"},
@@ -127,6 +135,7 @@
     },
     {
       "name": "history", "atts": {"pic": 8},
+      "events": {"preinit": ["if(main.vLang.val==1)", "{", "  history.pic=31", "  bBack.picc=31", "  bBack.picc2=32", "}"]},
       "components": [
         {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 8, "picc2": 9, "send_id": "release"},
         {"type": "text", "name": "hA0", "x": 16, "y": 64, "w": 420, "h": 16, "font": 2, "bco": 6405, "pco": 42326, "txt_maxl": 40, "send_id": "release"},
@@ -143,6 +152,7 @@
     },
     {
       "name": "mask", "atts": {"pic": 17},
+      "events": {"preinit": ["if(main.vLang.val==1)", "{", "  mask.pic=33", "  bBack.picc=33", "  bBack.picc2=34", "  bPrev.picc=33", "  bPrev.picc2=34", "  bNext.picc=33", "  bNext.picc2=34", "  bLightDn.picc=33", "  bLightDn.picc2=34", "  bLightUp.picc=33", "  bLightUp.picc2=34", "  bShadeDn.picc=33", "  bShadeDn.picc2=34", "  bShadeUp.picc=33", "  bShadeUp.picc2=34", "  bClear.picc=33", "  bClear.picc2=34", "}"]},
       "components": [
         {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 17, "picc2": 18, "send_id": "release"},
         {"type": "button", "name": "bPrev", "x": 8, "y": 60, "w": 56, "h": 72, "picc": 17, "picc2": 18, "send_id": "release"},
@@ -161,6 +171,7 @@
     },
     {
       "name": "profiles", "atts": {"pic": 19},
+      "events": {"preinit": ["if(main.vLang.val==1)", "{", "  profiles.pic=35", "  bBack.picc=35", "  bBack.picc2=36", "  bUp.picc=35", "  bUp.picc2=36", "  bDn.picc=35", "  bDn.picc2=36", "  r0.picc=35", "  r0.picc2=36", "  r1.picc=35", "  r1.picc2=36", "  r2.picc=35", "  r2.picc2=36", "  r3.picc=35", "  r3.picc2=36", "  r4.picc=35", "  r4.picc2=36", "  r5.picc=35", "  r5.picc2=36", "}"]},
       "components": [
         {"type": "button", "name": "bBack", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 19, "picc2": 20, "send_id": "release"},
         {"type": "button", "name": "bUp", "x": 352, "y": 4, "w": 56, "h": 44, "picc": 19, "picc2": 20, "send_id": "release"},
@@ -177,6 +188,7 @@
     },
     {
       "name": "kbd", "atts": {"pic": 21},
+      "events": {"preinit": ["if(main.vLang.val==1)", "{", "  kbd.pic=37", "  bCancel.picc=37", "  bCancel.picc2=38", "  bOk.picc=37", "  bOk.picc2=38", "  d1.picc=37", "  d1.picc2=38", "  d2.picc=37", "  d2.picc2=38", "  d3.picc=37", "  d3.picc2=38", "  d4.picc=37", "  d4.picc2=38", "  d5.picc=37", "  d5.picc2=38", "  d6.picc=37", "  d6.picc2=38", "  d7.picc=37", "  d7.picc2=38", "  d8.picc=37", "  d8.picc2=38", "  d9.picc=37", "  d9.picc2=38", "  d0.picc=37", "  d0.picc2=38", "  kQ.picc=37", "  kQ.picc2=38", "  kW.picc=37", "  kW.picc2=38", "  kE.picc=37", "  kE.picc2=38", "  kR.picc=37", "  kR.picc2=38", "  kT.picc=37", "  kT.picc2=38", "  kY.picc=37", "  kY.picc2=38", "  kU.picc=37", "  kU.picc2=38", "  kI.picc=37", "  kI.picc2=38", "  kO.picc=37", "  kO.picc2=38", "  kP.picc=37", "  kP.picc2=38", "  kA.picc=37", "  kA.picc2=38", "  kS.picc=37", "  kS.picc2=38", "  kD.picc=37", "  kD.picc2=38", "  kF.picc=37", "  kF.picc2=38", "  kG.picc=37", "  kG.picc2=38", "  kH.picc=37", "  kH.picc2=38", "  kJ.picc=37", "  kJ.picc2=38", "  kK.picc=37", "  kK.picc2=38", "  kL.picc=37", "  kL.picc2=38", "  kMinus.picc=37", "  kMinus.picc2=38", "  kZ.picc=37", "  kZ.picc2=38", "  kX.picc=37", "  kX.picc2=38", "  kC.picc=37", "  kC.picc2=38", "  kV.picc=37", "  kV.picc2=38", "  kB.picc=37", "  kB.picc2=38", "  kN.picc=37", "  kN.picc2=38", "  kM.picc=37", "  kM.picc2=38", "  kSlash.picc=37", "  kSlash.picc2=38", "  kStar.picc=37", "  kStar.picc2=38", "  kDot.picc=37", "  kDot.picc2=38", "  kSpace.picc=37", "  kSpace.picc2=38", "  kBks.picc=37", "  kBks.picc2=38", "  kClr.picc=37", "  kClr.picc2=38", "}"]},
       "components": [
         {"type": "button", "name": "bCancel", "x": 8, "y": 4, "w": 56, "h": 44, "picc": 21, "picc2": 22, "send_id": "release"},
         {"type": "button", "name": "bOk", "x": 408, "y": 4, "w": 64, "h": 44, "picc": 21, "picc2": 22, "send_id": "release"},
